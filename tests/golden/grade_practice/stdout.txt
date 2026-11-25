@@ -1,0 +1,2 @@
+  ABCD1003: marking mock_exam_1_attempt.pdf against mock exam 1 (with your note mock_exam_1_attempt.txt)
+    ok ABCD1003_mock_exam_1_attempt.md: 6.5/10 (65%); time not recorded/20 min; 2 item(s) → error_log; 0 request(s) → handbook to-do; +1 mocks_done

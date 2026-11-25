@@ -601,13 +601,13 @@ Found in the 2026-11-15 audit and left out of the refactor on purpose. Each need
 - Lecture labels shift when a new file reuses a number (L12 becomes L12a and L12b), which breaks ticks, recall
   file names and attempt names. Store the labels once and keep them.
 - The nightly log is written partly in UTF-16 (PowerShell 5.1 `Tee-Object`).
-- `no_emoji` also changes `( ` to `(` across whole files.
 - The share's personal-data scan is pattern-based; consider an allow-list of exported sections instead.
 - The scripts write vault files with the platform's newlines (`write_text` without `newline=`), so the same run gives
   CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them.
 
 Fixed on 2026-11-25 (branch `fixes/queued`, each with a test):
 - temporary copies of `results.xlsx` are deleted after reading (`common.locked_copy`);
+- `no_emoji` tidies a bracket only where it removed an emoji (it changed every `( ` in a file);
 - a sat unit gets no weight in the study plan (found by the R0 golden test: it took a 25% share and skewed the
   allocation between the open units).
 

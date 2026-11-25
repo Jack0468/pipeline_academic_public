@@ -25,9 +25,12 @@ Grouped by what you need at the moment, following [Diátaxis](https://diataxis.f
 |---|---|
 | [EXAM_WRITING.md](EXAM_WRITING.md) | How mock exams are written and checked |
 | [QUESTION_GENERATION_RESEARCH.md](QUESTION_GENERATION_RESEARCH.md) | Research on generating exam questions |
+| [IDEAS_RESEARCH.md](IDEAS_RESEARCH.md) | The aim, and the evidence and decisions behind each feature idea |
 
 ## Plans
 
 | Document | Holds |
 |---|---|
 | [REFACTOR_PLAN.md](REFACTOR_PLAN.md) | The staged move to an installable package, and the peer share design |
+| [IDEAS_RESEARCH.md](IDEAS_RESEARCH.md) | The roadmap after the refactor, idea by idea |
+| [FRONTEND_OPTIONS.md](FRONTEND_OPTIONS.md) | Obsidian plugin, terminal, standalone app or agent: options and a recommendation |

@@ -15,6 +15,7 @@ What that requires:
 | **Honest** | Every generated file says what made it, and AI output is checked before it is trusted |
 | **Cheap to re-run** | Unchanged inputs cost no AI calls |
 | **Serves study** | Features are judged by time on retrieval and practice (README, "Design principle") |
+| **Private by default** | The repo is public: code, prompts, synthetic tests and generic docs only. Your config, notes, marks and planning live in your vault (`PIPELINE_CONFIG`, `PIPELINE_PRIVATE`, by default `<vault>/_pipeline/`) or in gitignored files beside the code (`.env`, `.secrets/`, `state/`, `out/`). Reports that hold marks are written there with `share: never`, and commands print counts, not marks |
 
 ## How it fits together
 

@@ -136,6 +136,10 @@ pipeline_academic/
 └── scratch/                       gitignored: Claude's working files (tests in progress, probes, temp output)
 ```
 
+Private data is outside this tree (since 2026-11-20, and the rule for every phase): the student's config, notes, marks
+and planning live in their vault (`PIPELINE_CONFIG`, `PIPELINE_PRIVATE`), and machine state in gitignored folders
+beside the code. Nothing personal is ever a default in code, a test fixture or a doc.
+
 Where each current module goes:
 
 | Now (`scripts/`) | Goes to |
@@ -598,12 +602,14 @@ Found in the 2026-11-15 audit and left out of the refactor on purpose. Each need
   file names and attempt names. Store the labels once and keep them.
 - The nightly log is written partly in UTF-16 (PowerShell 5.1 `Tee-Object`).
 - `no_emoji` also changes `( ` to `(` across whole files.
-- Temporary copies of `results.xlsx` are never deleted.
 - The share's personal-data scan is pattern-based; consider an allow-list of exported sections instead.
-- `plan_study.py` keeps a sat unit in its weights: the study plan's table gives it a "Share" (25% in the golden
-  world) though it gets no blocks, so the other units' shares read low. Found by the R0 golden test (2026-11-25).
 - The scripts write vault files with the platform's newlines (`write_text` without `newline=`), so the same run gives
   CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them.
+
+Fixed on 2026-11-25 (branch `fixes/queued`, each with a test):
+- temporary copies of `results.xlsx` are deleted after reading (`common.locked_copy`);
+- a sat unit gets no weight in the study plan (found by the R0 golden test: it took a 25% share and skewed the
+  allocation between the open units).
 
 Fixed in S0, so no longer queued:
 - the share sync deleted anything a classmate put in the folder;

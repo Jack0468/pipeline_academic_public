@@ -8,6 +8,27 @@ marking scanned attempts, and an exam handbook. Everything lands as Markdown in 
 It was built for one student's units at the University of Sydney and is being turned into something classmates can
 run on their own units, by changing configuration and not code. See [docs/REFACTOR_PLAN.md](docs/REFACTOR_PLAN.md).
 
+## Design principle
+
+**A closed feedback loop for a student's learning:** you attempt, the attempt is checked against the course's own
+material, you see exactly what you don't know yet, and you practise that, on a plan that keeps a steady routine
+instead of sprints and cramming. The rules that follow from it:
+
+- **The attempt comes first, by hand.** Doing a thing by hand and doing it with AI are different skills; solving by
+  hand when a machine could is how you build your own understanding. AI checks, explains and generates practice. It
+  does not do the work, and in practice it gives hints only (`prompts/hint_tutor.md`).
+- **Evidence over feeling.** What you know comes from your attempts (recall checks, marked practice, the error log),
+  never from re-reading or from work done with AI help (`knowledge_gaps.py`).
+- **A tutor between tutorials, not a replacement.** The system is an extra port of call, so the time with real
+  tutors goes to teaching and mentoring. Pen and paper stay.
+- **A sustainable routine.** Plan from before the semester starts, spread the load, keep rest days, and move peaks
+  earlier rather than cram (docs/IDEAS_RESEARCH.md, section 6).
+- **Your data stays yours.** The code is public; your notes, marks and config live in your vault and in gitignored
+  files beside the code. The group share holds practice material and class aggregates only.
+
+The research behind each feature and the roadmap: [docs/IDEAS_RESEARCH.md](docs/IDEAS_RESEARCH.md). The front-end
+decision: [docs/FRONTEND_OPTIONS.md](docs/FRONTEND_OPTIONS.md).
+
 ## What it does
 
 | Part | What | Command |
@@ -16,7 +37,10 @@ run on their own units, by changing configuration and not code. See [docs/REFACT
 | Mock exams | full papers in the real format, solutions re-solved by a second pass, never reusing practised problems | `gen_practice_exam.py` |
 | Marking | your scanned recall and practice attempts, marked per part, with the first error and the fix | `grade_recall.py`, `grade_practice.py` |
 | Study plan | blocks around your Google Calendar, weighted by the exam mark each unit needs | `plan_study.py`, `gcal_sync.py` |
-| Exam room | an open-book textbook with an A-Z index, and worked examples by question type | `build_handbook.py`, `worked_examples.py` |
+| Knowledge gaps | per lecture: gap, shaky, solid or untested, from your own checks and error log; the notes sheet spends its space on the gaps | `knowledge_gaps.py` |
+| Exam room | an open-book textbook with an A-Z index, worked examples by question type, and a restricted-exam notes sheet | `build_handbook.py`, `worked_examples.py`, `build_cheatsheet.py` |
+| Handwriting | your annotated notes transcribed to Markdown, reading your own shorthand (`notation:` in the unit config) | `extract_handwriting.py` |
+| Your results | private patterns across your units: by kind of assessment, coursework against exams | `results_insights.py` |
 | Peer share | a cleaned copy for classmates in a shared OneDrive folder; classmates send back practice marks with `peer.py`, and only class aggregates are published | `share_vault.py`, `peer.py` |
 
 ## Getting started

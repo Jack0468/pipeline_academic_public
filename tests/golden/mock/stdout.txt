@@ -1,0 +1,11 @@
+ABCD1003: 0 scope page(s), 2 lectures, 0 practice PDFs, 0 own-work PDFs, 0 handwritten transcription(s); exam intel: NO, outline: NO, canvas: NO  (full list: python scripts/unit_inputs.py --unit ABCD1003)
+  context sent to the writers: 2 PDF(s) + text blocks weak_points.md
+  mock 1: 2 section(s): A mc 20 marks, B written 40 marks
+    Section B (written): writing…
+    Section A (mc): writing…
+    Section A: round 1: rewriting 1 question(s): Q5
+    Section A: round 1: no complete rewrite (question and solution) for Q5; kept as they were
+    Section A: round 2: rewriting 1 question(s): Q5
+  mock 1: checking solutions…
+  ok mock_exam_1.md + mock_exam_1_solutions.md
+  generation log: state\mock_logs\2099_sc2_abcd1003\mock_exam_1.md (contains answers: read it after sitting)

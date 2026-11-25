@@ -8,7 +8,11 @@ git since 2026-11-20. **R2 is done on branch `refactor/r2-vault-formats`** (stac
 `scripts/vault/` (markdown, ledger, progress, paper, recall), not yet under `src/` because R1 needs an editable install
 in the conda env, which waits until after the exam; R1 moves the folder as a pure rename. `## Question` appears only in
 `vault/paper.py`; the append helpers, progress editors and front-matter parsers are gone; the golden files are
-unchanged except that the share now carries `vault/` next to `peer.py`; new mocks get `mock_uid`. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
+unchanged except that the share now carries `vault/` next to `peer.py`; new mocks get `mock_uid`. **R3 is mostly done
+on branch `refactor/r3-ai-layer`**: `scripts/ai/` (backend protocol with Gemini, fake and hand-off backends; schemas;
+validated tasks with one retry). Converted: the recall check, the practice check and the solution check (mocks and
+reconstructions). Open: the agy structured-output spike (needs real agy calls, so after the exam), then mock writing
+as a validated JSON list of questions. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
 [ARCHITECTURE.md](ARCHITECTURE.md), which also holds the project goal and the redundancy audit). R1's `settings.py`
 grows from `paths.py`. Checklist: BLUEPRINT.md, Track B, "R: Restructure the code" and "S: Peer share".
 

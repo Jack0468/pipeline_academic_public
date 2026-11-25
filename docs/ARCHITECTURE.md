@@ -28,6 +28,9 @@ results.xlsx         ─┘       one script per job
 ```
 
 Python does the deterministic work. AI is used only for judgement, through `gemini.py` and the versioned `prompts/`.
+`scripts/ai/` checks the replies that other steps depend on (a summary that breaks its schema in `ai/schemas/` is asked
+for again, then reported, never filed), and `scripts/vault/` is the one home of each vault format: front matter and
+sections, the append-once lines, `progress.md`, mock papers and recall problems.
 
 ## Repository layout
 

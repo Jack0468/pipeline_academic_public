@@ -138,6 +138,8 @@ def test_dashboards_and_weak_points_read_front_matter(unit_cfg, sandbox):
             "[[units/2099_sc2_abcd1003/recall_checks/recall_L3|recall_L3]] |") in recall_dash
     assert ("| ABCD1003 | mock exam 1 | 2099-11-14 | 31/60 (52%) | 118 min | "
             "[[units/2099_sc2_abcd1003/practice_checks/mock_1|mock_1]] |") in practice_dash
+    gaps = ("\n\nKnowledge gaps per lecture (put more of the paper on gap, shaky and untested lectures; solid ones "
+            "still get their share of the scope):\n- L3: shaky (recall 62%, practice -, 0 error-log line(s))")
     assert g.weak_points(u) == ("Scores, weakest first:\n- practice: mock exam 1 31/60 (52%)\n"
-                                "- recall check: L3 62% (5/8)\n\nHabits and misconceptions from marked attempts:\n"
-                                "- skipped the sketch (mock_1)\n- poles vs zeros (recall_L3)")
+                                "- recall check: L3 62% (5/8)" + gaps + "\n\nHabits and misconceptions from marked "
+                                "attempts:\n- skipped the sketch (mock_1)\n- poles vs zeros (recall_L3)")

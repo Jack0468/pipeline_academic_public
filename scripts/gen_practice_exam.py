@@ -37,6 +37,7 @@ from common import ALLOW_SAT_HELP, work_units
 from common import PROMPTS, STATE, TZ, fill, find_sources, intel_block, load_units, md_section, scope_files, unit_path
 import gemini
 import mock_log
+import knowledge_gaps
 import mock_writer
 from ai import tasks
 from ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
@@ -76,6 +77,10 @@ def weak_points(u, limit: int = 14000) -> str:
         if m:
             rows.append((int(m.group(1)), f"recall check: {f.get('lecture', p.stem)} {f['score']}"))
     out = ["Scores, weakest first:"] + [f"- {t}" for _, t in sorted(rows)]
+    gaps = knowledge_gaps.for_unit(u)              # before the long error log, so truncation never cuts it
+    if any(e.status != "untested" for e in gaps.values()):
+        out += ["", "Knowledge gaps per lecture (put more of the paper on gap, shaky and untested lectures; "
+                    "solid ones still get their share of the scope):", knowledge_gaps.summary(gaps)]
     log = unit_path(u, "error_log")
     if log.exists():
         items = []

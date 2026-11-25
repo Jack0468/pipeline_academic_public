@@ -71,3 +71,16 @@ def test_the_cheat_sheet_draft_gets_the_gaps(unit_cfg, sandbox):
     hb.write_text("# Book\n", "utf-8")
     block = next(t for t in build_cheatsheet.inputs(unit_cfg) if t.startswith("KNOWLEDGE GAPS"))
     assert "- L2: gap" in block and "- L1: solid" in block and "one-line reminder" in block
+
+
+def test_mocks_get_the_gaps_in_their_weak_points(unit_cfg, sandbox):
+    import gen_practice_exam
+    world(unit_cfg, sandbox)
+    wp = gen_practice_exam.weak_points(unit_cfg)
+    assert "Knowledge gaps per lecture" in wp and "- L2: gap" in wp and "- L4: untested" in wp
+    assert wp.index("Knowledge gaps") < wp.index("Error log")          # ahead of the long error log
+
+
+def test_no_gap_block_without_evidence(unit_cfg):
+    import gen_practice_exam
+    assert "Knowledge gaps" not in gen_practice_exam.weak_points(unit_cfg)

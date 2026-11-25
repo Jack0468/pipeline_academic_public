@@ -10,8 +10,8 @@ line-length = 120
 target-version = "py312"              # the conda env (environment.yml)
 extend-exclude = ["tests/golden"]     # recorded output, compared byte for byte
 src = ["scripts", "tests"]            # the scripts and test helpers are first-party imports
-# peer.py runs on classmates' machines with whatever Python they have, so it stays 3.10-compatible.
-per-file-target-version = { "scripts/peer.py" = "py310" }
+# peer.py and vault/ (copied beside it) run on classmates' machines with whatever Python they have: 3.10+.
+per-file-target-version = { "scripts/peer.py" = "py310", "scripts/vault/*.py" = "py310" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]

@@ -52,11 +52,14 @@ from datetime import datetime
 from pathlib import Path
 
 import peer
+from vault import paper
 from common import (CONFIG, ONEDRIVE_COURSEWORK, STATE, TZ, VAULT, exam_over, load_units, load_yaml, no_emoji,
                     unit_path, vault_unit_dir)
 
 MARKER = peer.MARKER
 PEER_SOURCE = Path(__file__).with_name("peer.py")
+# peer.py imports these, so they go next to it in the share (standard library only, Python 3.10+)
+PEER_LIBRARY = [Path(__file__).with_name("vault") / name for name in ("__init__.py", "markdown.py", "paper.py")]
 GENERIC_PERSONAL = [r"\b5\d{8}\b", r"[\w.+-]+@gmail\.com", r"(?i)file:///", r"(?i)\b[a-z]:\\users\\",
                     r"(?i)onedrive - the university"]          # SIDs, Gmail addresses, local links and user folders
 
@@ -81,7 +84,6 @@ ASSIGNMENT = re.compile(r"(?i)\bassignment\b|\bassgn?\b|\bA[1-9]\s*Q\d")
 MOCK_GUARD = [r"(?im)^\*Targets:", r"(?i)student record", r"(?i)marker (notes|comment|feedback)", r"(?i)\berror.?log\b",
               r"(?i)student notes", r"(?i)\bcontext_\d+", r"(?i)weak points?", r"(?i)\bassignment \d"]
 SOURCE_LINE = re.compile(r"(?m)^\*Source:\*?\s*(.*?)\s*\*?[ \t]*$")
-QUESTION = re.compile(r"^## Question (\d+)[^\n]*\n.*?(?=^## Question |^# |\Z)", re.S | re.M)
 
 
 def share_root() -> Path:
@@ -167,10 +169,10 @@ def mock_papers(d: Path) -> list[Path]:
 def assignment_questions(solutions: str) -> list[int]:
     """Questions whose source note says they mirror or adapt an assignment question."""
     out = []
-    for m in QUESTION.finditer(solutions):
-        src = SOURCE_LINE.search(m.group(0))
+    for k, block in paper.question_blocks(solutions).items():
+        src = SOURCE_LINE.search(block)
         if src and ASSIGNMENT.search(src.group(1)):
-            out.append(int(m.group(1)))
+            out.append(k)
     return out
 
 
@@ -407,6 +409,7 @@ def main() -> None:
     plan.append((Path("README.md"), TOP_README.format(units="\n".join(unit_rows), date=today, example=f"{code} {n}",
                                                       example_words=f"{code} mock exam {n}")))
     plan.append((Path("peer.py"), PEER_SOURCE.read_text("utf-8")))
+    plan += [(Path("vault") / lib.name, lib.read_text("utf-8")) for lib in PEER_LIBRARY]
 
     for dest, text in plan:
         hits = personal_hits(text)

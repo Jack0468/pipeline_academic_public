@@ -35,6 +35,15 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+# The paper format lives in vault/ (share_vault.py copies that folder next to this file). Python leaves the
+# script's own folder off the import path in isolated or safe-path mode, so it is added here. Some names are
+# re-exported for share_vault.py and the tests.
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from vault.markdown import front_matter  # noqa: E402,F401
+from vault.paper import (Part, label, mock_uid, parse_paper, parse_question, question_blocks,  # noqa: E402,F401
+                         seed_of, short_hash, text_version)
+
 SHARE_NAME = "usyd-course-notes"
 MARKER = ".peer_export"                 # written by share_vault.py; identifies the shared folder
 INBOX = "_submissions"                  # the only folder classmates can write to
@@ -178,127 +187,8 @@ def token(s: dict) -> str:
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# Mock papers: questions, parts and stable IDs
-
-QUESTION = re.compile(r"^## Question (\d+)[^\n]*\n?.*?(?=^## Question |^# |\Z)", re.S | re.M)
-HEAD_MARKS = re.compile(r"\(([\d.]+)\s*marks?(?:,\s*([\d.]+)\s*min)?", re.I)
-PART_START = re.compile(r"^\s*(?:#{2,4}\s*)?\**\(([a-z]|i{1,3}|iv|vi{0,3}|ix|x)\)\**\s")   # (a) or ### (a) Title
-PART_MARKS = re.compile(r"\[([\d.]+)\s*marks?\b[^\]\n]*\]", re.I)                         # [4 marks], [2 marks, 8 min]
-GROUP_HEADING = re.compile(r"^\s*(#|\*\*)")
-OPTION = re.compile(r"^\s*\**\(?([A-H])[.)]\**\s")
-ROMAN = ("i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x")
-FRONT = re.compile(r"\A---\n(.*?)\n---\n", re.S)
-
-
-@dataclass(frozen=True)
-class Part:
-    question: int
-    part: str                      # "" for a question without parts, else "a", "c.ii"
-    marks: float
-    minutes: float | None
-    multiple_choice: bool = False
-
-
-def question_blocks(md: str) -> dict[int, str]:
-    """'## Question k' blocks of a paper or its solutions, by question number."""
-    return {int(m.group(1)): m.group(0) for m in QUESTION.finditer(md)}
-
-
-def front_matter(md: str) -> dict[str, str]:
-    m = FRONT.match(md.replace("\r\n", "\n"))
-    if not m:
-        return {}
-    return {k.strip(): v.strip() for k, _, v in (ln.partition(":") for ln in m.group(1).splitlines()) if v}
-
-
-def _next_label(tok: str, letter: str) -> tuple[str, str] | None:
-    """(letter, roman) after a part marker; (i) is a letter only straight after (h), likewise (v) and (x)."""
-    if tok in ROMAN and not (letter and len(tok) == 1 and ord(tok) == ord(letter) + 1):
-        return (letter, tok)
-    return (tok, "") if len(tok) == 1 else None
-
-
-def _part_marks(block: str) -> dict[str, float]:
-    """Marks per part label from '[n marks]' tags, in paper order. Several tags inside one part (marks per bullet)
-    add up."""
-    marks: dict[str, float] = {}
-    letter = roman = ""
-    for line in block.splitlines()[1:]:
-        start = PART_START.match(line)
-        if start:
-            nxt = _next_label(start.group(1), letter)
-            if nxt:
-                letter, roman = nxt
-        elif GROUP_HEADING.match(line):           # '**Part 2: Reflector [3 marks]**' is a total, not a part's marks
-            continue
-        label = f"{letter}.{roman}" if letter and roman else letter or roman
-        for m in PART_MARKS.finditer(line):
-            if label:
-                marks[label] = marks.get(label, 0.0) + float(m.group(1))
-    for parent in [lab for lab in marks if "." not in lab]:       # (c) [8 marks] and also (c)(i), (c)(ii)
-        kids = [lab for lab in marks if lab.startswith(parent + ".")]
-        if kids and math.isclose(sum(marks[k] for k in kids), marks[parent]):
-            del marks[parent]
-        else:
-            for k in kids:
-                del marks[k]
-    return marks
-
-
-def parse_question(k: int, block: str) -> tuple[list[Part], str]:
-    """The parts of one question and a warning ('' if none). Falls back to the whole question when the part marks
-    are missing or don't add up to the heading's marks."""
-    head = HEAD_MARKS.search(block.splitlines()[0] if block else "")
-    if not head:
-        return [], f"Q{k}: no marks in the heading, left out of the results template"
-    total = float(head.group(1))
-    minutes = float(head.group(2)) if head.group(2) else None
-    mc = sum(1 for ln in block.splitlines() if OPTION.match(ln)) >= 2
-    marks = _part_marks(block)
-    if mc or not marks:
-        return [Part(k, "", total, minutes, mc)], ""
-    if not math.isclose(sum(marks.values()), total):
-        return [Part(k, "", total, minutes)], (f"Q{k}: part marks add up to {sum(marks.values()):g}, not {total:g}; "
-                                               "recorded as one question")
-    return [Part(k, lab, mk, minutes * mk / total if minutes else None) for lab, mk in marks.items()], ""
-
-
-def parse_paper(md: str) -> tuple[list[Part], list[str]]:
-    parts, warnings = [], []
-    for k, block in sorted(question_blocks(md).items()):
-        ps, warn = parse_question(k, block)
-        parts += ps
-        if warn:
-            warnings.append(warn)
-    return parts, warnings
-
-
-def short_hash(*items: str) -> str:
-    return hashlib.sha256("|".join(items).encode("utf-8")).hexdigest()[:6]
-
-
-def mock_uid(code: str, session: str, number: int, seed: str) -> str:
-    """A mock's stable ID: unit, session (2026-S2), mock number and generation seed. Never change this function:
-    classmates' submissions refer to its output (pinned in tests/test_peer.py)."""
-    return short_hash(code.upper(), session, str(number), str(seed))
-
-
-def text_version(block: str) -> str:
-    """Short hash of a question's text, ignoring blank lines, separators and spacing: a new version on any edit."""
-    lines = [" ".join(ln.split()) for ln in block.replace("\r\n", "\n").splitlines()]
-    return short_hash("\n".join(ln for ln in lines if ln and ln != "---"))
-
-
-def seed_of(solutions_md: str, paper_md: str) -> str:
-    """The mock's generation seed (solutions front matter), else its generation date, else ''."""
-    fs, fp = front_matter(solutions_md), front_matter(paper_md)
-    return fs.get("seed") or fp.get("seed") or fp.get("generated") or fs.get("generated") or ""
-
-
-def label(p: dict | Part) -> str:
-    """'Q1(c)(ii)' for display."""
-    q, part = (p.question, p.part) if isinstance(p, Part) else (p["question"], p["part"])
-    return f"Q{q}" + "".join(f"({x})" for x in part.split(".") if x)
+# Mock papers: questions, parts and stable IDs live in vault/paper.py (share_vault.py copies the vault/
+# folder next to this file)
 
 
 # ---------------------------------------------------------------------------------------------------------------

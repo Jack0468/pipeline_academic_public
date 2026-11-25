@@ -1,0 +1,1 @@
+(a copy of scripts/vault/paper.py)

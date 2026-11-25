@@ -8,7 +8,10 @@ After an intended output change, regenerate and review the diff in git:
 from __future__ import annotations
 
 import os
+import shutil
+import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -75,18 +78,40 @@ def test_marks_work_back_from_the_target(refreshed, sandbox):
 
 
 
-def test_share_export_matches_golden(refreshed, sandbox, monkeypatch, capsys):
+SCRIPTS = Path(__file__).parents[1] / "scripts"
+TOOL = ["peer.py", "vault/__init__.py", "vault/markdown.py", "vault/paper.py"]     # the classmates' tool
+
+
+@pytest.fixture
+def exported(refreshed, sandbox, monkeypatch, capsys):
     import peer
     import share_vault
     share = sandbox["out"].parent / "share"
     monkeypatch.setenv("SHARE_PATH", str(share))
     world.freeze(monkeypatch, share_vault, peer)
     run(monkeypatch, share_vault)
-    printed = world.normalise(capsys.readouterr().out)
+    return share, world.normalise(capsys.readouterr().out)
+
+
+def test_share_export_matches_golden(exported):
+    share, printed = exported
     snap = dict(world.snapshot(share), **{"stdout.txt": printed})
-    copied = snap["share/peer.py"].replace("\r\n", "\n")
-    assert copied == world.Path(peer.__file__).read_text("utf-8")      # an exact copy of the tool
-    snap["share/peer.py"] = "(a copy of scripts/peer.py)"
+    for rel in TOOL:                    # exact copies of the code; stored as a note so a code edit isn't a diff here
+        assert snap[f"share/{rel}"].replace("\r\n", "\n") == (SCRIPTS / rel).read_text("utf-8"), rel
+        snap[f"share/{rel}"] = f"(a copy of scripts/{rel})"
     diffs = world.compare_golden("share", snap, UPDATE)
     assert not diffs, "\n".join(diffs[:30])
     assert not any("_submissions/" in rel and rel.endswith(".csv") for rel in snap)
+
+
+def test_the_shared_tool_runs_on_its_own(exported, tmp_path):
+    """A classmate runs the copy in the share, with nothing installed and none of the pipeline beside it."""
+    share, _ = exported
+    alone = tmp_path / "share"
+    shutil.copytree(share, alone)
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "SHARE_PATH")}
+    env["PEER_HOME"] = str(tmp_path / "home")
+    out = subprocess.run([sys.executable, "-I", str(alone / "peer.py"), "where"], cwd=tmp_path,
+                         capture_output=True, text=True, encoding="utf-8", env=env)
+    assert out.returncode == 0, out.stderr
+    assert str(alone) in out.stdout                                    # found the folder it is in

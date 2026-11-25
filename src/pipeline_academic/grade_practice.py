@@ -171,6 +171,102 @@ def dashboard() -> None:
     (VAULT / "00_dashboard" / "practice_checks.md").write_text("\n".join(L) + "\n", "utf-8")
 
 
+def attempt_note(att: Path) -> Path | None:
+    """Your note on the attempt, if any: same name, .log/.txt/.md (conditions, timing, what you skipped)."""
+    return next((att.with_suffix(x) for x in (".log", ".txt", ".md") if att.with_suffix(x).exists()), None)
+
+
+def ask(u: dict, att: Path, title: str, ref_text: str, slides: list[Path], note: Path | None,
+        template: str) -> tuple[str, dict, str]:
+    """(marking Markdown, validated summary or {}, why it is unusable or ''). Raises DailyQuotaExhausted."""
+    prompt = fill(template, unit_code=u["code"], unit_name=u["name"], what=title, title=title,
+                  slides_note=("**The lecture slides**: the authority for methods and page references."
+                               if slides else "(No slides attached: use the reference solutions.)"))
+    try:
+        note_text = ([f"STUDENT'S NOTE ON THIS ATTEMPT ({note.name}): how it was sat. Use it for the timing "
+                      "and treat questions it says were not attempted as not attempted.\n\n"
+                      + note.read_text("utf-8", errors="replace").strip()] if note else [])
+        md, d = tasks.run(tasks.PRACTICE_CHECK, gemini.generate, [att] + slides, prompt,
+                          texts=[f"REFERENCE ({title}):\n\n{ref_text}"] + note_text, temperature=0.1)
+        return md, d, ""
+    except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
+        return tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
+
+
+def marks_and_time(d: dict, previous: str) -> tuple[str, str, bool]:
+    """('6.5/10 (65%)', '42/60 min', whether the time is your own). Your reported time (time_reported: in the
+    previous check) beats the AI's reading of the clock notes, and survives a re-mark."""
+    aw, av = d.get("awarded"), d.get("available")
+    marks = f"{aw:g}/{av:g} ({100 * aw / av:.0f}%)" if aw is not None and av else ""
+    used, alloc = d.get("used_min"), d.get("allocated_min")
+    tm = f"{used:g}/{alloc:g} min" if used is not None and alloc else (f"not recorded/{alloc:g} min" if alloc else "")
+    rep = re.search(r"^time_reported: *(.+)$", previous, re.M)
+    return marks, (rep.group(1).strip() if rep else tm), bool(rep)
+
+
+def check_note(u: dict, title: str, att: Path, slides: list[Path], md: str, when: str, marks: str, tm: str,
+               reported: bool) -> str:
+    front = (["---", f"unit: {u['code']}", "type: practice check", f"reference: {title}", "source: practice-check",
+              f"attempt_date: {when}", f"marks: {marks}", f"time: {tm}"] + ([f"time_reported: {tm}"] if reported else [])
+             + [f"model: {gemini.used_model()}", f"attempt: \"{file_uri(att)}\""]
+             + ([f"slides: \"{file_uri(slides[0])}\""] if slides else [])
+             + ["---", "", f"> [!check] AI marking of your handwritten attempt. If a mark looks wrong, the slide "
+                f"page is the authority. [Your attempt]({file_uri(att)})", "", ""])
+    return "\n".join(front) + md + "\n"
+
+
+def file_result(u: dict, att: Path, title: str, d: dict, when: str, counter: str, first: bool, marks: str,
+                tm: str, out: Path) -> None:
+    """The per-part data (joined later with the mock generation logs: are replaced questions harder?), the error-log
+    lines, the handbook to-dos, the counter (once per attempt file) and the summary line."""
+    data_dir = STATE / "practice_check_data" / u["id"]
+    data_dir.mkdir(parents=True, exist_ok=True)
+    (data_dir / f"{att.stem}.json").write_text(json.dumps(     # d already holds used_min/allocated_min
+        {**d, "unit": u["code"], "attempt": att.name, "reference": title, "attempt_date": when},
+        indent=1, ensure_ascii=False), "utf-8")
+    n_log = append_log(u, att.stem, title, d, when)
+    n_req = append_requests(u, att.stem, d)
+    bumped = first and bump(u, counter)
+    print(f"    ok {out.name}: {marks or '?'}; time {tm or '?'}; {n_log} item(s) → error_log; {n_req} request(s) → "
+          "handbook to-do" + (f"; +1 {'practice_blocks_done' if counter == 'practice' else 'mocks_done'}"
+                              if bumped else ""))
+
+
+def mark_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, manifest: Manifest, args) -> bool:
+    """Mark one scanned attempt (skipped when it and its note are unchanged). False when the AI quota stops the run."""
+    ref = reference(u, att, by_label)
+    if not ref:
+        print(f"  ? {u['code']}: {att.name}: no matching reference (expected L<n>_practice_<k>.pdf or "
+              "mock_exam_<n>_attempt.pdf, with that recall file or mock existing)")
+        return True
+    title, ref_text, slides, counter = ref
+    note = attempt_note(att)
+    h, key = file_hash(att) + (f"+{file_hash(note)[:8]}" if note else ""), f"{u['code']}:{att.name}"
+    out = unit_path(u, "practice_checks") / f"{u['code']}_{att.stem}.md"
+    if not args.force and out.exists() and manifest.done(key, h):
+        return True
+    print(f"  {u['code']}: marking {att.name} against {title}" + (f" (with your note {note.name})" if note else ""))
+    if args.dry_run:
+        return True
+    try:
+        md, d, why = ask(u, att, title, ref_text, slides, note, template)
+    except gemini.DailyQuotaExhausted as e:
+        print(f"STOPPED: {e}")
+        return False
+    when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
+    marks, tm, reported = marks_and_time(d, out.read_text("utf-8") if out.exists() else "")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(check_note(u, title, att, slides, md, when, marks, tm, reported), "utf-8")
+    if not d:                          # no usable summary: keep the text, but don't file it as done
+        print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no marks, error-log "
+              "entries or counter bump. Saved as is; it is marked again on the next run.")
+        return True
+    first = not manifest.data.get(key)                      # count each attempt file once
+    manifest.mark(key, h, out=str(out), marks=marks, counted=True)
+    file_result(u, att, title, d, when, counter, first, marks, tm, out)
+    return True
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -184,74 +280,10 @@ def main() -> None:
     for u in work_units(args.unit, args.allow_sat):
         if not (u.get("sources") or {}).get("practice_attempts"):
             u.setdefault("sources", {})["practice_attempts"] = [DEFAULT_GLOB]
-        lectures = find_sources(u, "lectures")
-        by_label = {lab: p for p, lab in lecture_labels(lectures).items()}
+        by_label = {lab: p for p, lab in lecture_labels(find_sources(u, "lectures")).items()}
         for att in find_sources(u, "practice_attempts"):
-            ref = reference(u, att, by_label)
-            if not ref:
-                print(f"  ? {u['code']}: {att.name}: no matching reference (expected L<n>_practice_<k>.pdf or "
-                      "mock_exam_<n>_attempt.pdf, with that recall file or mock existing)")
-                continue
-            title, ref_text, slides, counter = ref
-            # your note on the attempt, if any: same name, .log/.txt/.md (conditions, timing, what you skipped)
-            note = next((att.with_suffix(x) for x in (".log", ".txt", ".md") if att.with_suffix(x).exists()), None)
-            h, key = file_hash(att) + (f"+{file_hash(note)[:8]}" if note else ""), f"{u['code']}:{att.name}"
-            out = unit_path(u, "practice_checks") / f"{u['code']}_{att.stem}.md"
-            if not args.force and out.exists() and manifest.done(key, h):
-                continue
-            print(f"  {u['code']}: marking {att.name} against {title}" + (f" (with your note {note.name})" if note else ""))
-            if args.dry_run:
-                continue
-            prompt = fill(template, unit_code=u["code"], unit_name=u["name"], what=title, title=title,
-                          slides_note=("**The lecture slides**: the authority for methods and page references."
-                                       if slides else "(No slides attached: use the reference solutions.)"))
-            try:
-                note_text = ([f"STUDENT'S NOTE ON THIS ATTEMPT ({note.name}): how it was sat. Use it for the timing "
-                              "and treat questions it says were not attempted as not attempted.\n\n"
-                              + note.read_text("utf-8", errors="replace").strip()] if note else [])
-                md, d = tasks.run(tasks.PRACTICE_CHECK, gemini.generate, [att] + slides, prompt,
-                                  texts=[f"REFERENCE ({title}):\n\n{ref_text}"] + note_text, temperature=0.1)
-                why = ""
-            except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
-                md, d, why = tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
-            except gemini.DailyQuotaExhausted as e:
-                print(f"STOPPED: {e}")
+            if not mark_attempt(u, att, by_label, template, manifest, args):
                 return
-            when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
-            aw, av = d.get("awarded"), d.get("available")
-            marks = f"{aw:g}/{av:g} ({100 * aw / av:.0f}%)" if aw is not None and av else ""
-            used, alloc = d.get("used_min"), d.get("allocated_min")
-            tm = (f"{used:g}/{alloc:g} min" if used is not None and alloc else (f"not recorded/{alloc:g} min" if alloc else ""))
-            # your own reported time beats the AI's reading of the clock notes, and survives a re-mark
-            prev = out.read_text("utf-8") if out.exists() else ""
-            rep = re.search(r"^time_reported: *(.+)$", prev, re.M)
-            if rep:
-                tm = rep.group(1).strip()
-            front = ["---", f"unit: {u['code']}", "type: practice check", f"reference: {title}", "source: practice-check",
-                     f"attempt_date: {when}", f"marks: {marks}", f"time: {tm}"] +                     ([f"time_reported: {tm}"] if rep else []) + [f"model: {gemini.used_model()}",
-                     f"attempt: \"{file_uri(att)}\""] + ([f"slides: \"{file_uri(slides[0])}\""] if slides else []) + \
-                    ["---", "", f"> [!check] AI marking of your handwritten attempt. If a mark looks wrong, the slide "
-                     f"page is the authority. [Your attempt]({file_uri(att)})", "", ""]
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text("\n".join(front) + md + "\n", "utf-8")
-            if not d:                          # no JSON summary: keep the text, but don't file it as done
-                print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no marks, error-log "
-                      "entries or counter bump. Saved as is; it is marked again on the next run.")
-                continue
-            first = not manifest.data.get(key)                      # count each attempt file once
-            manifest.mark(key, h, out=str(out), marks=marks, counted=True)
-            # per-part marks, kept as data so mock_log's generation logs can be joined with how you did on each
-            # question (are replaced questions harder?)
-            data_dir = STATE / "practice_check_data" / u["id"]
-            data_dir.mkdir(parents=True, exist_ok=True)
-            (data_dir / f"{att.stem}.json").write_text(json.dumps(     # d already holds used_min/allocated_min
-                {**d, "unit": u["code"], "attempt": att.name, "reference": title, "attempt_date": when},
-                indent=1, ensure_ascii=False), "utf-8")
-            n_log = append_log(u, att.stem, title, d, when)
-            n_req = append_requests(u, att.stem, d)
-            bumped = first and bump(u, counter)
-            print(f"    ok {out.name}: {marks or '?'}; time {tm or '?'}; {n_log} item(s) → error_log; {n_req} request(s) → handbook to-do"
-                  + (f"; +1 {'practice_blocks_done' if counter == 'practice' else 'mocks_done'}" if bumped else ""))
     if not args.dry_run:
         dashboard()
 

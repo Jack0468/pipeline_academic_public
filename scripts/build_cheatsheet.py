@@ -32,6 +32,7 @@ import pdf_tools
 from build_handbook import check_own_traps, math_outside
 from common import ALLOW_SAT_HELP, PROMPTS, TZ, fill, intel_block, md_section, no_emoji, unit_path, work_units
 from pace_recall import pace
+from vault.markdown import strip_front
 
 WORDS_PER_SIDE = 1800          # three columns at 6.5 pt with inline maths (measured on the first sheet, 2026-11-20)
 SIZES = (7.0, 6.5, 6.0, 5.5)   # pt, tried largest first; below 5.5 pt a printed sheet stops being readable
@@ -51,7 +52,7 @@ def inputs(u) -> list[str]:
     texts = []
     own = unit_path(u, "notes_sheet")
     if own.exists():
-        own_md = re.sub(r"\A---\n.*?\n---\n", "", own.read_text("utf-8"), flags=re.S)
+        own_md = strip_front(own.read_text("utf-8"))
         texts.append("STUDENT'S OWN NOTES SHEET DRAFT:\n\n" + own_md)
     hb = unit_path(u, "handbook")
     if not hb.exists():
@@ -123,7 +124,7 @@ TABLE_SEP = re.compile(r"^\|?\s*:?-{3,}")
 def prepare(md: str) -> str:
     """cheatsheet.md -> pandoc Markdown for print: no front matter, tables become lines (tables can't sit in
     columns), display maths becomes inline, and each bold label starts its own paragraph."""
-    md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.S)
+    md = strip_front(md)
     md = re.sub(r"\[\[[^|\]\n]*\|([^\]\n]*)\]\]", r"\1", md)
     md = re.sub(r"\[\[([^\]\n]*)\]\]", r"\1", md)
     md = re.sub(r"<!--.*?-->", "", md, flags=re.S)

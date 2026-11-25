@@ -19,11 +19,12 @@ from pathlib import Path
 
 from common import VAULT, file_hash, load_units, vault_unit_dir
 from paths import PDF_FOLDERS, ROOT_NOTES, UNIT_FOLDERS, layout
+from vault import markdown
 
 SUPERSEDED = re.compile(r"_superseded|_previous|_as_generated", re.I)
 WIKILINK = re.compile(r"\[\[([^\[\]|#\n\\]+)(?:#[^\[\]|\n\\]*)?(?:\\?\|[^\[\]\n]*)?\]\]")
 FILE_LINK = re.compile(r"file:///([^)\s>\"]+)")
-FRONT = re.compile(r"\A---\r?\n(.*?)\r?\n---\r?\n", re.S)
+FRONT = markdown.FRONT
 
 
 def live_files(root: Path) -> list[Path]:

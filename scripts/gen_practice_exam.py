@@ -38,10 +38,12 @@ from common import PROMPTS, STATE, TZ, fill, find_sources, intel_block, load_uni
 import gemini
 import mock_log
 import mock_writer
+from vault import paper
+from vault.markdown import front_matter
 import unit_inputs
 from pace_recall import pace
 
-SPLIT = "=====SOLUTIONS====="
+SPLIT = paper.SPLIT
 MAX_PRACTICE_MB = 60          # cap on tutorial/quiz/assignment PDFs per call
 MAX_OWN_MB = 40               # cap on the student's own submitted work per call
 MAX_REFERENCE_MB = 30         # cap on third-party reference notes (xtra_resources/) per call
@@ -55,11 +57,6 @@ OWN_NOTE = ("STUDENT'S OWN SUBMITTED WORK (typed answer sheets, assignment submi
             "test exactly that skill again, in a new context. Files: {names}")
 
 
-def _front(md: str) -> dict:
-    m = re.match(r"\A---\n(.*?)\n---", md, re.S)
-    return dict(re.findall(r"^(\w+):\s*(.*)$", m.group(1), re.M)) if m else {}
-
-
 _section = md_section
 
 
@@ -67,12 +64,12 @@ def weak_points(u, limit: int = 14000) -> str:
     """WEAK POINTS block: scores per lecture (weakest first), error-log entries, habits from marked attempts."""
     rows = []
     for p in sorted(unit_path(u, "practice_checks").glob("*.md")):
-        f = _front(p.read_text("utf-8"))
+        f = front_matter(p.read_text("utf-8"))
         m = re.search(r"\((\d+)%\)", f.get("marks", ""))
         if m:
             rows.append((int(m.group(1)), f"practice: {f.get('reference', p.stem)} {f['marks']}"))
     for p in sorted(unit_path(u, "recall_checks").glob("*.md")):
-        f = _front(p.read_text("utf-8"))
+        f = front_matter(p.read_text("utf-8"))
         m = re.match(r"(\d+)%", f.get("score", ""))
         if m:
             rows.append((int(m.group(1)), f"recall check: {f.get('lecture', p.stem)} {f['score']}"))
@@ -118,7 +115,7 @@ def draws(rng, k: int = 40) -> str:
 
 def key_mismatch(solutions: str, key: list[str]) -> list[str]:
     got = {}
-    for q, body in re.findall(r"^## Question (\d+)[^\n]*\n(.*?)(?=^## Question |\Z)", solutions, re.S | re.M):
+    for q, body in paper.question_runs(solutions).items():
         m = re.search(r"correct\s+answer\W{0,6}\s*\(?([A-D])\b", body, re.I)
         if m:
             got[q] = m.group(1).upper()
@@ -128,8 +125,7 @@ def key_mismatch(solutions: str, key: list[str]) -> list[str]:
 def mc_cues(questions: str, solutions: str) -> dict:
     """Test-wiseness check on the multiple-choice questions: how often the correct option is the longest,
     and how the correct letters are spread. Chance level for 'longest' is 25%."""
-    qs = dict(re.findall(r"^## Question (\d+)[^\n]*\n(.*?)(?=^## Question |\Z)", questions, re.S | re.M))
-    sol = dict(re.findall(r"^## Question (\d+)[^\n]*\n(.*?)(?=^## Question |\Z)", solutions, re.S | re.M))
+    qs, sol = paper.question_runs(questions), paper.question_runs(solutions)
     n = longest = shortest = 0
     letters = []
     for k, body in qs.items():
@@ -165,7 +161,7 @@ def cue_note(c: dict) -> str:
 # Lines that state an answer ("**Correct Answer: B**", "Answer: (C)", "Answer key: DDAB..."), not stems that merely
 # say "select the correct option".
 ANSWER_LEAK = re.compile(r"(?im)^[\s>*_]*(?:(?:correct\s+)?(?:answer|option)|answer\s+key|mc_key)[\s*_]*[:=][^\n]*(?:\n|\Z)"
-                         r"|^[^\n]*=====SOLUTIONS=====[^\n]*(?:\n|\Z)")
+                         "|" + paper.SPLIT_LINE)
 
 
 def strip_answer_leaks(paper: str, key: str = "") -> tuple[str, int]:

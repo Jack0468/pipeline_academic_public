@@ -93,10 +93,13 @@ def section_text(md: str, letter: str) -> str | None:
 
 def split_reply(text: str) -> tuple[str, str]:
     """(questions, solutions) of one model reply. Raises ValueError when there is no separator."""
-    m = SPLIT_RE.search(text)
-    if not m:
-        raise ValueError("no solutions separator in the reply")
-    return text[:m.start()].strip(), text[m.end():].strip()
+    m = SPLIT_RE.search(text)                  # whole separator line, including any bold or spacing around it
+    if m:
+        return text[:m.start()].strip(), text[m.end():].strip()
+    if SPLIT in text:                          # the exact separator inside a longer line
+        q, s = text.split(SPLIT, 1)
+        return q.strip(), s.strip()
+    raise ValueError("no solutions separator in the reply")
 
 
 def set_heading_times(md: str, minutes: Callable[[float], str]) -> str:

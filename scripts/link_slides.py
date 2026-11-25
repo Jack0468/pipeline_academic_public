@@ -24,6 +24,7 @@ from pathlib import Path
 
 from common import unit_path, ALLOW_SAT_HELP, work_units
 from common import VAULT, find_sources, load_units, prune_cache, vault_unit_dir
+from vault.markdown import split_front
 
 PAGE = re.compile(r"(?<![|\w#=])(pp?)\.\s?(\d{1,3})((?:\s?(?:,|–|-|and)\s?\d{1,3})*)(?![\w\]])")
 
@@ -52,7 +53,7 @@ def slide_of(md: str) -> str | None:
 
 def link(md: str, target: str) -> str:
     """Rewrite page refs outside the frontmatter and outside existing wikilinks."""
-    head, sep, body = md.partition("\n---\n") if md.startswith("---") else ("", "", md)
+    head, body = split_front(md)
 
     def one(n: str, label: str) -> str:
         return f"[[{target}#page={n}|{label}]]"
@@ -69,7 +70,7 @@ def link(md: str, target: str) -> str:
 
     chunks = re.split(r"(\[\[[^\]]*\]\])", body)                          # don't touch existing links
     body = "".join(c if c.startswith("[[") else PAGE.sub(sub, c) for c in chunks)
-    return head + sep + body
+    return head + body
 
 
 def main() -> None:

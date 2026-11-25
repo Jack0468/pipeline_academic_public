@@ -52,7 +52,7 @@ from datetime import datetime
 from pathlib import Path
 
 import peer
-from vault import paper
+from vault import markdown, paper
 from common import (CONFIG, ONEDRIVE_COURSEWORK, STATE, TZ, VAULT, exam_over, load_units, load_yaml, no_emoji,
                     unit_path, vault_unit_dir)
 
@@ -93,20 +93,8 @@ def share_root() -> Path:
     return peer.find_share() or ONEDRIVE_COURSEWORK.parent / "SHARED" / peer.SHARE_NAME
 
 
-def with_front(md: str, key: str, value: str) -> str:
-    """md with `key: value` added at the top of its front matter (or in a new one)."""
-    if re.match(r"---\r?\n", md):
-        return re.sub(r"\A---\r?\n", f"---\n{key}: {value}\n", md, count=1)
-    return f"---\n{key}: {value}\n---\n" + md
-
-
-def set_front(md: str, key: str, value: str) -> str:
-    """md with front-matter `key` set to value, replacing an existing one."""
-    m = re.match(r"---\r?\n(.*?)\r?\n---\r?\n", md, re.S)
-    if m and re.search(rf"(?m)^{re.escape(key)}:", m.group(1)):
-        body = re.sub(rf"(?m)^{re.escape(key)}:.*$", f"{key}: {value}", m.group(1), count=1)
-        return md[:m.start(1)] + body + md[m.end(1):]
-    return with_front(md, key, value)
+with_front = markdown.add_property
+set_front = markdown.set_property
 
 
 def mock_results(code: str, session: str, n: int, q_md: str, s_md: str, inbox: Path,
@@ -149,7 +137,7 @@ def errata_review(inbox: Path) -> list[str]:
         except OSError:
             continue
         fm = peer.front_matter(text)
-        body = " ".join(re.sub(r"\A---\n.*?\n---\n", "", text.replace("\r\n", "\n"), flags=re.S).split())
+        body = " ".join(markdown.strip_front(text.replace("\r\n", "\n")).split())
         lines.append(f"- {fm.get('date', '?')} {fm.get('unit', '?')} mock {fm.get('mock', '?')} "
                      f"{fm.get('question', '?')}: {body} ({f.relative_to(inbox)})")
     if lines:
@@ -205,10 +193,7 @@ def session_dir(u) -> str:
 
 def clean(md: str, recall_names: set[str]) -> str:
     """Strip personal links/metadata and vault-only syntax."""
-    if md.startswith("---"):
-        _, fm, body = md.split("---", 2)
-        keep = [l for l in fm.strip().splitlines() if l.split(":", 1)[0].strip() in KEEP_FRONT]
-        md = "---\n" + "\n".join(keep) + "\n---" + body
+    md = markdown.keep_properties(md, KEEP_FRONT)
     md = re.sub(r"\[([^\]]*)\]\(file:///[^)]*\)", r"\1", md)                  # [text](file:///...) → text
     md = re.sub(r"\s*·?\s*\[Open slides\]", "", md)
 

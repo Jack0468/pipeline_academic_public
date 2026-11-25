@@ -30,10 +30,11 @@ from common import (ALLOW_SAT_HELP, CONFIG, TZ, VAULT, file_uri, find_sources, l
                     work_units)
 from paths import BACKUP_DIR, CURRENT_LAYOUT, LAYOUTS, MIGRATION_DIR, ROOT_NOTES, layout, note_type
 from scaffold_vault import hub_entries
+from vault import markdown
 
 SUPERSEDED = re.compile(r"_superseded|_previous|_as_generated", re.I)
 WIKILINK = re.compile(r"\[\[([^\[\]|#\n\\]+)(#[^\[\]|\n\\]*)?(\\?\|[^\[\]\n]*)?\]\]")
-FRONT = re.compile(r"\A---(\r?\n)(.*?)(\r?\n)---(\r?\n)", re.S)
+FRONT = markdown.FRONT_RAW                # keeps each file's own newlines
 HUB_SLIDE = re.compile(r"\[pdf\]\(file:///([^)]+)\)")
 FILE_LINK = re.compile(r"file:///([^)\s>\"]+)")
 

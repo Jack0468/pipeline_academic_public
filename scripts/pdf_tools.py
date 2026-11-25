@@ -11,13 +11,13 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from vault import markdown
 
 PANDOC_PAGE = ["-V", "geometry:a4paper,margin=15mm", "-V", "fontsize=10pt", "-V", "mainfont=Calibri",
                "-V", "documentclass=article", "-V", "colorlinks=true"]
 
 
-def strip_front(md: str) -> str:
-    return re.sub(r"\A---\r?\n.*?\r?\n---\r?\n", "", md, flags=re.S)
+strip_front = markdown.strip_front
 
 
 def strip_title(md: str) -> str:

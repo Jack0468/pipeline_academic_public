@@ -53,3 +53,30 @@ def section(md: str, title: str) -> str:
 def drop_sections(md: str, pattern: str) -> str:
     """md without every `## ` section whose title matches the regex `pattern` (heading and body)."""
     return re.sub(rf"(?ms)^## (?:{pattern})\b.*?(?=^## |\Z)", "", md)
+
+
+# --- editing properties ------------------------------------------------------------------------------------------
+
+def add_property(md: str, key: str, value: str) -> str:
+    """md with `key: value` added at the top of its front matter (or in a new one)."""
+    if re.match(r"---\r?\n", md):
+        return re.sub(r"\A---\r?\n", f"---\n{key}: {value}\n", md, count=1)
+    return f"---\n{key}: {value}\n---\n" + md
+
+
+def set_property(md: str, key: str, value: str) -> str:
+    """md with front-matter `key` set to value, replacing an existing one."""
+    m = re.match(r"---\r?\n(.*?)\r?\n---\r?\n", md, re.S)
+    if m and re.search(rf"(?m)^{re.escape(key)}:", m.group(1)):
+        body = re.sub(rf"(?m)^{re.escape(key)}:.*$", f"{key}: {value}", m.group(1), count=1)
+        return md[:m.start(1)] + body + md[m.end(1):]
+    return add_property(md, key, value)
+
+
+def keep_properties(md: str, keys: set[str]) -> str:
+    """md with only the listed properties left in its front matter (unchanged without one)."""
+    if not md.startswith("---"):
+        return md
+    _, fm, body = md.split("---", 2)
+    keep = [ln for ln in fm.strip().splitlines() if ln.split(":", 1)[0].strip() in keys]
+    return "---\n" + "\n".join(keep) + "\n---" + body

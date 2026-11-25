@@ -35,6 +35,7 @@ from common import ALLOW_SAT_HELP, work_units
 import pdf_tools
 from common import PROMPTS, TZ, fill, intel_block, load_units, md_section, no_emoji, unit_path
 from pace_recall import pace
+from vault import markdown
 
 
 section = md_section
@@ -327,7 +328,7 @@ def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None 
     """handbook.md → pandoc Markdown. With tag=True every content line carries \\label{gl<line>} (its
     printed page, for the index and headers), Lookup rows get the target section's page number, and each
     section gets a pointer to its slide-figure pages."""
-    m = re.match(r"\A---\n.*?\n---\n", md, flags=re.S)                     # frontmatter → blank lines,
+    m = markdown.FRONT.match(md)                                            # frontmatter → blank lines,
     if m:                                                                   # so line numbers still match
         md = "\n" * m.group(0).count("\n") + md[m.end():]
     md = re.sub(r"\[\[[^|\]\n]*\|([^\]\n]*)\]\]", r"\1", md)                  # wikilinks → label

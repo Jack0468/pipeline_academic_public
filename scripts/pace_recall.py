@@ -19,11 +19,11 @@ import sys
 
 from common import ALLOW_SAT_HELP, work_units
 from common import load_units, unit_path
+from vault import paper
+from vault.markdown import section_span
 
-SW = chr(0x23F1)                    # the stopwatch used by an earlier format (built at runtime: no emoji in source)
-OLD = r"(?:\s*(?:·\s*" + SW + r"|,)\s*[\d.]+\s*min)?"   # earlier formats, so re-runs convert them
+SW, OLD = paper.SW, paper.OLD_TIME      # the earlier stopwatch and time formats, so re-runs convert them
 MARKS = re.compile(r"\[(\d+(?:\.\d+)?)\s*marks?" + OLD + r"\]", re.I)
-HEAD = re.compile(r"^(## Question \d+\s*)\((\d+(?:\.\d+)?)\s*marks?" + OLD + r"\)", re.I | re.M)
 PACE_LINE = re.compile(r"^> \[!info\] (?:" + SW + r" )?Exam pace.*(?:\r?\n)?", re.M)
 
 
@@ -51,12 +51,11 @@ def tag(n: float, mpm: float) -> str:
 
 
 def pace_recall(md: str, mpm: float, desc: str) -> str:
-    m = re.search(r"^## Exam-style problems[^\n]*\n", md, re.M)
-    if not m:
+    span = section_span(md, "Exam-style problems")
+    if not span:
         return md
-    end = re.search(r"^## ", md[m.end():], re.M)
-    end = m.end() + (end.start() if end else len(md) - m.end())
-    sec = TOTAL_LINE.sub("", PACE_LINE.sub("", md[m.end():end]))
+    start, end = span
+    sec = TOTAL_LINE.sub("", PACE_LINE.sub("", md[start:end]))
     chunks = PROBLEM.split(sec)
     out, totals = [], []
     for ch in chunks:
@@ -74,11 +73,11 @@ def pace_recall(md: str, mpm: float, desc: str) -> str:
     total = sum(totals)
     line = (f"> [!info] Exam pace: {desc}. These {len(totals)} problems: {total:g} marks ≈ "
             f"{fmt_min(total * mpm)} min. Time yourself and stop at each allocation; that's the exam skill.\n\n")
-    return md[:m.end()] + "\n" + line + "".join(out).lstrip("\n") + md[end:]
+    return md[:start] + "\n" + line + "".join(out).lstrip("\n") + md[end:]
 
 
 def pace_mock(md: str, mpm: float) -> str:
-    return HEAD.sub(lambda mm: f"{mm.group(1)}({mm.group(2)} marks, {fmt_min(float(mm.group(2)) * mpm)} min)", md)
+    return paper.set_heading_times(md, lambda marks: fmt_min(marks * mpm))
 
 
 def main() -> None:

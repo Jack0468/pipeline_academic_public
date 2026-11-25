@@ -23,8 +23,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from common import PROMPTS, fill, unit_path
+from vault import paper, recall
 
-SPLIT = "=====SOLUTIONS====="
+SPLIT = paper.SPLIT
 MAX_ROUNDS = 3
 # Calibrated on mock 1 against the 50 practised recall problems (2026-11-14): unrelated pairs have a median
 # overlap of 0.03; true repeats scored 0.47-0.53 (Q4 = L2 problem 2 with the same 30 and 45 degree beamwidths;
@@ -32,7 +33,6 @@ MAX_ROUNDS = 3
 SIM_FLAG = 0.45          # content-word overlap (Jaccard) at which two questions count as the same question
 SIM_WITH_NUMBERS = 0.25  # lower bar when they also share >= 2 specific numbers (the same givens reused)
 MAX_LECTURE_SHARE = 0.20
-QBLOCK = re.compile(r"^## Question (\d+)[^\n]*\n.*?(?=^## Question |^# |\Z)", re.S | re.M)
 STOP = set("""about above after again against also because been before being below between both each from have
 having here into itself more most only other over same should some such than that their them then there these
 they this those through under until very what when where which while with would your given find calculate
@@ -43,12 +43,11 @@ state explain shown write""".split())
 # --- parsing ---------------------------------------------------------------------------------------
 
 def blocks(md: str) -> dict[int, str]:
-    return {int(m.group(1)): m.group(0).rstrip() for m in QBLOCK.finditer(md)}
+    return {k: b.rstrip() for k, b in paper.question_blocks(md).items()}
 
 
-def heading(md: str) -> str:
-    m = re.search(r"^# Section[^\n]*\n(?:(?!^## ).*\n)*", md, re.M)
-    return m.group(0).rstrip() if m else ""
+heading = paper.section_heading
+split_reply = paper.split_reply
 
 
 def content_words(t: str) -> set[str]:
@@ -67,7 +66,7 @@ TRIVIAL = {"0", "1", "2", "3", "4", "5", "10", "100", "0.5", "8", "12", "20", "9
 def numbers(t: str) -> set[str]:
     """Specific given values (not 0, 1, 2, powers of ten or right angles), normalised: '30.0' == '30'."""
     out = set()
-    for x in re.findall(r"(?<![A-Za-z_^{])\d+(?:\.\d+)?", re.sub(r"## Question \d+[^\n]*", "", t)):
+    for x in re.findall(r"(?<![A-Za-z_^{])\d+(?:\.\d+)?", paper.without_question_headings(t)):
         x = x.rstrip("0").rstrip(".") if "." in x else x
         if x not in TRIVIAL:
             out.add(x)
@@ -88,12 +87,7 @@ def practised(u) -> list[tuple[str, str]]:
     """(label, text) of every exam-style problem in the recall files: questions the student has seen."""
     out = []
     for p in sorted(unit_path(u, "recall").glob("*.md")):
-        sec = re.search(r"^## Exam-style problems.*?(?=^## (?!Exam-style)|\Z)", p.read_text("utf-8"), re.S | re.M)
-        if not sec:
-            continue
-        for m in re.finditer(r"^(\d+)\. (.*?)(?=^\d+\. |\Z)", sec.group(0), re.S | re.M):
-            body = re.split(r"\*\*Problem total|> \[!answer\]", m.group(2))[0]
-            out.append((f"{p.stem.split('_')[-1]} problem {m.group(1)}", body))
+        out += [(f"{p.stem.split('_')[-1]} problem {n}", body) for n, body in recall.problems(p.read_text("utf-8"))]
     return out
 
 
@@ -272,7 +266,7 @@ def profile(q: str | None, s: str | None = None) -> dict | None:
     compared with what it replaced. Proxies only: the real test is your marks on it (practice checks)."""
     if not q:
         return None
-    stem = re.sub(r"^## Question[^\n]*\n", "", q)
+    stem = paper.without_heading(q)
     prose = re.sub(r"\$\$.*?\$\$|\$[^$]*\$", " ", stem, flags=re.S)
     m = re.search(r"\((\d+(?:\.\d+)?)\s*marks?", q)
     s = s or ""
@@ -298,21 +292,6 @@ def provenance(sid: str, qs: dict[int, str], history: list[dict]) -> dict[int, d
         out[k] = dict(section=sid, status=status, times_sent_back=len([h for h in recs if h["status"] != "unresolved"]),
                       reasons=[h["reason"] for h in recs])
     return out
-
-
-# The separator the prompts ask for, plus the near-misses models write instead ("===== SOLUTIONS =====",
-# "**=====SOLUTIONS=====**", a "# Solutions" heading).
-SPLIT_RE = re.compile(r"(?im)^[ \t*_>]*=+[ \t]*SOLUTIONS?[ \t]*=+[ \t*_]*$|^#{1,2}[ \t]+(?:worked[ \t]+)?solutions?\b[^\n]*$")
-
-
-def split_reply(text: str) -> tuple[str, str]:
-    m = SPLIT_RE.search(text)                  # whole separator line, including any bold or spacing around it
-    if m:
-        return text[:m.start()].strip(), text[m.end():].strip()
-    if SPLIT in text:                          # the exact separator inside a longer line
-        q, s = text.split(SPLIT, 1)
-        return q.strip(), s.strip()
-    raise ValueError("no solutions separator in the reply")
 
 
 def save_checkpoint(path: Path | None, base: dict, done: dict, unresolved: list, rng, journal: dict | None = None) -> None:

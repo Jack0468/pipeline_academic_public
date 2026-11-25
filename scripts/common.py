@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from vault import markdown
 from paths import (CALENDAR_DIR, CONFIG, CURRENT_LAYOUT, EXAMS_ICS, LAYOUTS, ONEDRIVE_COURSEWORK, OUT, PROMPTS, REPO,
                    STATE, STUDY_ICS, VAULT, layout, unit_rel)
 
@@ -99,10 +100,7 @@ def unit_link(u: dict, key: str, label: str, table: bool = False) -> str:
     return f"[[{target}{sep}{label}]]"
 
 
-def md_section(md: str, title: str) -> str:
-    """Body of the `## title` section of a Markdown note ('' if there is none)."""
-    m = re.search(rf"^## {re.escape(title)}[^\n]*\n(.*?)(?=^## |\Z)", md, re.S | re.M)
-    return m.group(1).strip() if m else ""
+md_section = markdown.section           # body of a note's `## title` section ('' if there is none)
 
 
 _num = re.compile(r"(\d+)")
@@ -373,8 +371,7 @@ def unit_plan(u: dict) -> tuple[Path, str]:
     p = unit_path(u, "plan")
     if not p.exists():
         return p, ""
-    m = re.search(r"^## Summary[^\n]*\n(.*?)(?=^## |\Z)", p.read_text("utf-8"), re.S | re.M)
-    return p, m.group(1).strip() if m else ""
+    return p, markdown.section(p.read_text("utf-8"), "Summary")
 
 
 INTEL_RULES = {
@@ -399,8 +396,8 @@ def intel_block(u: dict, use: str) -> str:
     p = unit_path(u, "intel")
     if not p.exists():
         return ""
-    md = re.sub(r"\A---\n.*?\n---\n", "", p.read_text("utf-8"), flags=re.S)
-    md = re.sub(r"(?ms)^## (Suggested config notes|Items on file)\b.*?(?=^## |\Z)", "", md).strip()
+    md = markdown.drop_sections(markdown.strip_front(p.read_text("utf-8")), "Suggested config notes|Items on file")
+    md = md.strip()
     return ("EXAM INTEL (word on the street: unverified student reports about past papers, with each claim's "
             "confidence; it ranks below the official scope and outline). " + INTEL_RULES[use] + "\n\n" + md[:30000])
 

@@ -25,6 +25,7 @@ from pypdf import PdfReader, PdfWriter
 
 from common import ALLOW_SAT_HELP, work_units
 from common import PROMPTS, STATE, TZ, Manifest, file_hash, file_uri, fill, find_sources, load_units, unit_path
+import notation
 from common import transcription_content, transcription_for
 import gemini
 
@@ -79,7 +80,8 @@ def main() -> None:
                     return f"  = p{a}-{b} (cached)"
                 if stop.is_set():
                     return f"  … p{a}-{b} left for the next run"
-                prompt = fill(template, first=a, last=b, offset=a - 1, unit_code=u["code"], unit_name=u["name"])
+                prompt = (fill(template, first=a, last=b, offset=a - 1, unit_code=u["code"], unit_name=u["name"])
+                          + "\n\n" + notation.legend(u))         # your shorthand; cached parts are not redone
                 try:
                     text = gemini.pdf_to_markdown(cpdf, prompt, temperature=0.1)
                 except gemini.DailyQuotaExhausted as e:

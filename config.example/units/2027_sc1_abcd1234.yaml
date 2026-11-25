@@ -27,6 +27,8 @@ onenote:                         # export_onenote.py publishes these sections to
   notebook: ABCD1234_EXAMPLE
   sections: [LECTURE, tutorial]
   attempt_sections: [recall]       # from-memory attempts, one PDF per page: 'L 3' -> recall_L3.pdf, 'L 3 qs' -> L3_practice_1.pdf
+notation:                        # your own shorthand for this unit (scripts/notation.py has the common ones)
+  - {symbol: "a Y with a dot under it", write: "ant", means: "antenna"}
 references:                      # textbooks or sites mocks may draw on (--research)
   - "A textbook, edition, author"
 sources:                         # globs under the unit's OneDrive folder (${STATE} allowed)

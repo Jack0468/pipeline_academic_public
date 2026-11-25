@@ -36,6 +36,7 @@ UNIT = {
         "sources": {"type": "object"},
         "onenote": {"type": "object"},
         "references": STRINGS,
+        "notation": {"type": "array", "items": {"type": "object", "required": ["write"]}},
         "share": {"type": "object"},
     },
 }

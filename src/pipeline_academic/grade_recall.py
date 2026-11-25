@@ -137,6 +137,85 @@ def dashboard() -> None:
     (VAULT / "00_dashboard" / "recall_checks.md").write_text("\n".join(L) + "\n", "utf-8")
 
 
+def ask(u: dict, label: str, att: Path, slides_pdf: Path, recall_file: Path, template: str) -> tuple[str, dict, str]:
+    """(check Markdown, validated summary or {}, why it is unusable or ''). The slides sent are only the pages the
+    prompts cite. Raises DailyQuotaExhausted."""
+    prompt = fill(template, unit_code=u["code"], unit_name=u["name"], label=label)
+    texts = [f"RECALL FILE for {label}:\n\n{recall_file.read_text('utf-8')}"] if recall_file.exists() else []
+    try:
+        cited = pdf_tools.referenced_pages(md_section(recall_file.read_text("utf-8"), "Free-recall prompts")) \
+            if recall_file.exists() else set()
+        slides = pdf_tools.slide_subset(slides_pdf, cited)    # only the pages the prompts cite
+        if slides != slides_pdf:
+            texts.append(f"NOTE: the slides attached are only the pages the prompts cite (with a page either "
+                         f"side), in order: original pages {sorted(cited)}. Cite ORIGINAL page numbers as the "
+                         "recall file does.")
+        md, data = tasks.run(tasks.RECALL_CHECK, gemini.generate, [att, slides], prompt, texts=texts, temperature=0.1)
+        return md, data, ""
+    except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
+        return tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
+
+
+def tally_of(data: dict) -> str:
+    return (f"{data.get('correct', 0)}/{data.get('partial', 0)}/{data.get('wrong', 0)}/{data.get('missing', 0)}"
+            f"/{data.get('deferred', 0)}" if data else "")
+
+
+def check_note(u: dict, label: str, att: Path, slides_pdf: Path, md: str, data: dict, when: str) -> str:
+    sc = score(data)
+    front = ["---", f"unit: {u['code']}", "type: recall check", f"lecture: {label}", "source: recall-check",
+             f"attempt_date: {when}", f"score: {'' if sc is None else f'{sc:.0%}'}", f"tally: {tally_of(data)}",
+             f"model: {gemini.used_model()}", f"attempt: \"{file_uri(att)}\"",
+             f"slides: \"{file_uri(slides_pdf)}\"", "---", "",
+             f"> [!check] AI check of your handwriting against the slides. If a verdict looks wrong, "
+             f"the slide page is the authority. [Your attempt]({file_uri(att)}) · "
+             f"[[units/{u['id']}/recall/{u['code']}_{label}|recall prompts]]", "", ""]
+    return "\n".join(front) + md + "\n"
+
+
+def file_result(u: dict, att: Path, label: str, data: dict, out: Path, when: str, passmark: float) -> None:
+    """The error-log and notes-sheet lines, the progress tick at the pass mark, and the summary line."""
+    sc = score(data)
+    n_err = append_errors(u, att.stem, label, data, when)
+    n_sheet = append_notes_sheet(u, att.stem, label, data)
+    ticked = sc is not None and sc >= passmark and tick(u, label)
+    print(f"    ok {out.name}: score {'?' if sc is None else f'{sc:.0%}'} ({tally_of(data)} correct/partial/wrong/"
+          f"not attempted/deferred), {n_err} item(s) → error_log, {n_sheet} → notes_sheet"
+          + (f", ticked {label} in progress.md" if ticked else f" (not ticked: below {passmark:.0%})"))
+
+
+def check_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, manifest: Manifest, args,
+                  passmark: float) -> bool:
+    """Check one scanned attempt (skipped when unchanged). False when the AI quota stops the run."""
+    label = attempt_label(att, set(by_label))
+    if not label:
+        print(f"  ? {u['code']}: {att.name}: no lecture label in the name (expected recall_L<n>.pdf)")
+        return True
+    h, key = file_hash(att), f"{u['code']}:{att.name}"
+    out = unit_path(u, "recall_checks") / f"{u['code']}_{att.stem}.md"
+    if not args.force and out.exists() and manifest.done(key, h):
+        return True
+    recall_file = unit_path(u, "recall") / f"{u['code']}_{label}.md"
+    print(f"  {u['code']} {label}: checking {att.name}" + ("" if recall_file.exists() else " (no recall file yet)"))
+    if args.dry_run:
+        return True
+    try:
+        md, data, why = ask(u, label, att, by_label[label], recall_file, template)
+    except gemini.DailyQuotaExhausted as e:
+        print(f"STOPPED: {e}")
+        return False
+    when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(check_note(u, label, att, by_label[label], md, data, when), "utf-8")
+    if not data:                       # no usable summary: keep the text, but don't file it as done
+        print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no score, error-log "
+              "entries or tick. Saved as is; it is checked again on the next run.")
+        return True
+    manifest.mark(key, h, out=str(out), score=score(data))
+    file_result(u, att, label, data, out, when, passmark)
+    return True
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -151,64 +230,11 @@ def main() -> None:
     for u in work_units(args.unit, args.allow_sat):
         if not (u.get("sources") or {}).get("recall_attempts"):
             u.setdefault("sources", {})["recall_attempts"] = [DEFAULT_GLOB]
-        lectures = find_sources(u, "lectures")
-        labels = lecture_labels(lectures)
+        labels = lecture_labels(find_sources(u, "lectures"))
         by_label = {lab: p for p, lab in labels.items()}
         for att in find_sources(u, "recall_attempts"):
-            label = attempt_label(att, set(by_label))
-            if not label:
-                print(f"  ? {u['code']}: {att.name}: no lecture label in the name (expected recall_L<n>.pdf)")
-                continue
-            h, key = file_hash(att), f"{u['code']}:{att.name}"
-            out = unit_path(u, "recall_checks") / f"{u['code']}_{att.stem}.md"
-            if not args.force and out.exists() and manifest.done(key, h):
-                continue
-            recall_file = unit_path(u, "recall") / f"{u['code']}_{label}.md"
-            print(f"  {u['code']} {label}: checking {att.name}" + ("" if recall_file.exists() else " (no recall file yet)"))
-            if args.dry_run:
-                continue
-            prompt = fill(template, unit_code=u["code"], unit_name=u["name"], label=label)
-            texts = [f"RECALL FILE for {label}:\n\n{recall_file.read_text('utf-8')}"] if recall_file.exists() else []
-            try:
-                cited = pdf_tools.referenced_pages(md_section(recall_file.read_text("utf-8"), "Free-recall prompts")) \
-                    if recall_file.exists() else set()
-                slides = pdf_tools.slide_subset(by_label[label], cited)    # only the pages the prompts cite
-                if slides != by_label[label]:
-                    texts.append(f"NOTE: the slides attached are only the pages the prompts cite (with a page either "
-                                 f"side), in order: original pages {sorted(cited)}. Cite ORIGINAL page numbers as the "
-                                 "recall file does.")
-                md, data = tasks.run(tasks.RECALL_CHECK, gemini.generate, [att, slides], prompt, texts=texts,
-                                     temperature=0.1)
-                why = ""
-            except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
-                md, data, why = tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
-            except gemini.DailyQuotaExhausted as e:
-                print(f"STOPPED: {e}")
+            if not check_attempt(u, att, by_label, template, manifest, args, passmark):
                 return
-            sc = score(data)
-            when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
-            tally = (f"{data.get('correct', 0)}/{data.get('partial', 0)}/{data.get('wrong', 0)}/{data.get('missing', 0)}"
-                     f"/{data.get('deferred', 0)}" if data else "")
-            front = ["---", f"unit: {u['code']}", "type: recall check", f"lecture: {label}", "source: recall-check", f"attempt_date: {when}",
-                     f"score: {'' if sc is None else f'{sc:.0%}'}", f"tally: {tally}",
-                     f"model: {gemini.used_model()}", f"attempt: \"{file_uri(att)}\"",
-                     f"slides: \"{file_uri(by_label[label])}\"", "---", "",
-                     f"> [!check] AI check of your handwriting against the slides. If a verdict looks wrong, "
-                     f"the slide page is the authority. [Your attempt]({file_uri(att)}) · "
-                     f"[[units/{u['id']}/recall/{u['code']}_{label}|recall prompts]]", "", ""]
-            out.parent.mkdir(parents=True, exist_ok=True)
-            out.write_text("\n".join(front) + md + "\n", "utf-8")
-            if not data:                       # no JSON summary: keep the text, but don't file it as done
-                print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no score, error-log "
-                      "entries or tick. Saved as is; it is checked again on the next run.")
-                continue
-            manifest.mark(key, h, out=str(out), score=sc)
-            n_err = append_errors(u, att.stem, label, data, when)
-            n_sheet = append_notes_sheet(u, att.stem, label, data)
-            ticked = sc is not None and sc >= passmark and tick(u, label)
-            print(f"    ok {out.name}: score {'?' if sc is None else f'{sc:.0%}'} ({tally} correct/partial/wrong/not attempted/deferred), "
-                  f"{n_err} item(s) → error_log, {n_sheet} → notes_sheet"
-                  + (f", ticked {label} in progress.md" if ticked else f" (not ticked: below {passmark:.0%})"))
     if not args.dry_run:
         dashboard()
 

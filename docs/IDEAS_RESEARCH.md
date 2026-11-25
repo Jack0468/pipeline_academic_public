@@ -26,9 +26,9 @@ marks lost (traced through each mock question's `*Source:*` line) and the error-
 **untested**. Untested is kept apart because no evidence is not the same as known. Only the student's own attempts
 count, not assignments done with AI help.
 
-**Built.** `scripts/knowledge_gaps.py` writes `practice/knowledge_gaps.md` on every refresh (zero AI). Mocks get it in their weak points (2026-11-25). The
-cheat-sheet draft reads it. Next: mocks target gap and untested lectures first (`gen_practice_exam.py` already
-gets weak points; it should get the table), and the planner gives gap lectures more blocks.
+**Built.** `scripts/knowledge_gaps.py` writes `practice/knowledge_gaps.md` on every refresh (zero AI). The
+cheat-sheet draft reads it, and mocks get it in their weak points, so more of a paper lands on gap, shaky and
+untested lectures. Next: the planner gives gap lectures more blocks.
 
 ## 2. The one-page cheat sheet
 

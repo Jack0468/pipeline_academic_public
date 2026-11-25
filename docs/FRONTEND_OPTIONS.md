@@ -41,6 +41,45 @@ interface (A).**
 Why: the feedback loop happens in the vault (attempt, check, gaps, practice), so the controls belong there. It is the
 smallest amount of new code that makes the system usable by someone who is not its author.
 
+## Design of the plugin (decided 2026-11-25, after research)
+
+What the research says about who will use it:
+- **Setup is what stops students.** Study tools lose people at setup: making the cards took longer than studying
+  with them, and the tools that spread are the ones that ask for a test date and build the plan themselves.
+- **Uptake is uneven even where a tool is known to help.** In one medical school cohort, a third of students never
+  used Anki for any exam.
+- **Automation can make learners passive.** AI study tools work better when they stay editable and transparent and
+  prompt reflection.
+
+So the bar is minutes to a first result, with no terminal, for an engineer and a nursing student alike, and with the
+student's own attempt always at the centre.
+
+1. **First run is a checklist, not a manual.** The plugin finds Python itself (the `py` launcher, `python3`, or a path
+   in its settings) and opens a "Get started" view that runs `pipeline.py doctor`. Each check shows a plain-words fix
+   and a "Check again" button. Nothing else asks for setup.
+2. **Three actions, in the student's words:**
+   - "Update my plan" runs `refresh` and needs no AI.
+   - "Check my attempts" runs `mark`.
+   - "Practise my gaps" runs `practice`, after picking a unit.
+
+   The notes sheet and handbook sit under "More", because they are for a few weeks of the year. There is no
+   pipeline jargon (manifest, backend, glob) in the interface.
+3. **One panel in the right sidebar.** Each unit gets a card: days to the exam, its gaps as labelled chips (gap,
+   shaky, untested, never colour alone) that open the gap note, and the next study blocks. It is read from
+   `status --json`, and it updates after every action.
+4. **Long actions never block.** A notice says what is running, a log shows progress line by line, a "Stop" button
+   ends it, and a quota stop is explained in words ("AI quota used up for today: try again after ...").
+5. **Transparent and editable.** Every action ends with links to the notes it wrote. The pipeline never overwrites the
+   student's notes, so they keep editing, ticking and correcting as now.
+6. **Attempt first.** "Practise my gaps" opens the paper only. The solutions open only from inside the paper.
+7. **Obsidian's conventions.** Sentence case, every action in the command palette, no default hotkeys, theme colours
+   only (CSS variables), and keyboard reachable.
+8. **Private and local.** The plugin makes no network calls of its own and stores no secrets: its settings are the
+   Python path and the pipeline folder. AI calls happen only inside the pipeline, as today.
+9. **Desktop only** (`isDesktopOnly`). On a phone the same notes are read in Obsidian as usual.
+10. **Any discipline.** The words are unit, lecture, attempt, practice, gap. Nothing assumes circuits or code; later, a
+    unit's `discipline:` field can change examples and prompts, never the interface.
+
 ## Steps (after R1 and R4)
 
 1. The command line, with a JSON answer for `status`, `refresh`, `mark` and `practice`.

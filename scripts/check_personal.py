@@ -21,10 +21,16 @@ from common import CONFIG, REPO, load_yaml
 
 GENERIC = [r"\b5\d{8}\b", r"[\w.+-]+@gmail\.com", r"(?i)\b[a-z]:\\users\\(?!<)", r"(?i)/users/[a-z]"]
 HOOK = """#!/bin/sh
-# Installed by scripts/check_personal.py: refuses commits that contain personal data, and emojis.
+# Installed by scripts/check_personal.py: refuses commits that contain personal data or emojis, and, when Python
+# files change, commits that fail ruff or the tests (docs/REFACTOR_PLAN.md, R0).
 PY="${PIPELINE_PYTHON:-$USERPROFILE/.conda/envs/pipeline_academic/python.exe}"
 "$PY" scripts/check_personal.py --staged || exit 1
 "$PY" scripts/check_no_emoji.py $(git diff --cached --name-only --diff-filter=ACMR) || exit 1
+PYFILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')
+if [ -n "$PYFILES" ]; then
+    "$PY" -m ruff check $PYFILES || exit 1
+    "$PY" -m pytest -q -x -p no:cacheprovider || exit 1
+fi
 """
 
 

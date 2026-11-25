@@ -1,8 +1,9 @@
 """build_cheatsheet.py: the page budget and the print preparation (no AI, no LaTeX)."""
 from __future__ import annotations
 
-import build_cheatsheet as bc
 import pytest
+
+import build_cheatsheet as bc
 
 
 def unit(sheet: str) -> dict:

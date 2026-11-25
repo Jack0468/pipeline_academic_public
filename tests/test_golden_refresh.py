@@ -11,7 +11,6 @@ import os
 import sys
 
 import pytest
-import world
 
 import common
 import link_slides
@@ -19,6 +18,7 @@ import marks
 import pace_recall
 import plan_study
 import scaffold_vault
+import world
 
 UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 

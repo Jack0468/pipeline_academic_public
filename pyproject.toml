@@ -7,7 +7,21 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"   # peer.py runs on classmates' machines, so new code stays 3.10-compatible
+target-version = "py312"              # the conda env (environment.yml)
+extend-exclude = ["tests/golden"]     # recorded output, compared byte for byte
+src = ["scripts", "tests"]            # the scripts and test helpers are first-party imports
+# peer.py runs on classmates' machines with whatever Python they have, so it stays 3.10-compatible.
+per-file-target-version = { "scripts/peer.py" = "py310" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]
+
+[tool.ruff.lint.per-file-ignores]
+# Known issues in the pipeline scripts as of R0 (2026-11-25), so `ruff check` is clean and any NEW issue shows.
+# Each one goes in a later phase; remove it from this list when it does:
+#   E501 long lines, E731 lambdas in variables, E741 short names, F401/I001 unused and unsorted imports,
+#   B023 loop variables in closures, B905 zip without strict, B007, B033, B904, F541, UP037,
+#   UP017 (datetime.UTC)  -> R4
+# F401 needs care: several scripts import names from common that other scripts then import from them.
+"scripts/*.py" = ["E501", "E731", "E741", "F401", "I001", "B023", "B905", "B007", "B033", "B904", "F541", "UP037",
+                  "UP017"]

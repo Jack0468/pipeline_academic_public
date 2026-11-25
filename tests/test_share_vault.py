@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import peer
 import pytest
+
+import peer
 import share_vault as sv
 
 

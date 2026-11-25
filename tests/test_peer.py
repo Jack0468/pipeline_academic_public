@@ -5,8 +5,9 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-import peer
 import pytest
+
+import peer
 
 # ---------------------------------------------------------------------------------------------------------------
 # Question IDs and parsing

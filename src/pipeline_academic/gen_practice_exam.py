@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini, knowledge_gaps, mock_log, mock_writer, unit_inputs
+from pipeline_academic import diag, gemini, knowledge_gaps, mock_log, mock_writer, unit_inputs
 from pipeline_academic.ai import tasks
 from pipeline_academic.ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
 from pipeline_academic.common import (
@@ -192,7 +192,7 @@ def readable(p) -> bool:
     try:
         from pypdf import PdfReader
         return len(PdfReader(str(p)).pages) > 0
-    except Exception:
+    except Exception:  # noqa: BLE001  (a readability probe: pypdf raises its own errors, KeyError and more on bad files)
         return False
 
 
@@ -436,7 +436,8 @@ def log_generation(u: dict, n: int, res: dict, unchecked: str, solutions: str, c
         logged = mock_log.write(u, n, res, meta, verify, issues)
         print(f"  generation log: {logged.relative_to(STATE.parent)} (contains answers: read it after sitting)",
               flush=True)
-    except Exception as e:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001  (the mock is saved; the log must not lose it)
+        diag.record(__name__, e)
         print(f"  WARN generation log not written: {e}", flush=True)
 
 

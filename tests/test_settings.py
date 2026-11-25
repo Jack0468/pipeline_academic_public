@@ -50,3 +50,13 @@ def test_the_defaults_are_sydney():
     from pipeline_academic import common, fetch_unit_outline
     assert str(common.TZ) == "Australia/Sydney"
     assert fetch_unit_outline.BASE == "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"
+
+
+def test_diag_records_the_traceback(sandbox):
+    from pipeline_academic import diag
+    try:
+        raise ValueError("odd course")
+    except ValueError as e:
+        diag.record("canvas_sync", e)
+    log = (sandbox["state"] / "logs" / "errors.log").read_text("utf-8")
+    assert "canvas_sync" in log and "ValueError: odd course" in log and "Traceback" in log

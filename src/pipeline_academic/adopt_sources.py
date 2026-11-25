@@ -74,7 +74,7 @@ def pages(p: Path) -> int | None:
     try:
         with pymupdf.open(str(p)) as d:
             return d.page_count
-    except Exception:
+    except (RuntimeError, ValueError, OSError):
         return None
 
 

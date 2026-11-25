@@ -89,7 +89,7 @@ def delete_uploads(uploaded: list) -> None:
     for f in uploaded:
         try:
             client().files.delete(name=f.name)
-        except Exception:
+        except Exception:  # noqa: BLE001  (best-effort cleanup)
             pass
 
 

@@ -25,6 +25,7 @@ from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
+from pipeline_academic import diag
 from pipeline_academic.paths import CONFIG, COURSE_INVENTORY, ONEDRIVE_COURSEWORK, STATE, VAULT
 
 CODE = re.compile(r"\b([A-Z]{4}\d{4})\b")
@@ -246,6 +247,7 @@ def main() -> None:
         results = from_results()
         sources["results"] = f"{len(results)} rows"
     except Exception as e:      # a missing sheet or config shouldn't stop the other checks
+        diag.record(__name__, e)       # the traceback, for later
         results, sources["results"] = [], f"not read ({type(e).__name__})"
     canvas = []
     if a.no_canvas:
@@ -257,6 +259,7 @@ def main() -> None:
         except SystemExit as e:
             sources["Canvas"] = f"not read ({e})"
         except Exception as e:
+            diag.record(__name__, e)       # the traceback, for later
             sources["Canvas"] = f"not read ({type(e).__name__})"
     onedrive, other = from_onedrive()
     sources["OneDrive"] = f"{len(onedrive)} unit folders"

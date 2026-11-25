@@ -17,7 +17,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-from pipeline_academic import gemini
+from pipeline_academic import diag, gemini
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -110,6 +110,7 @@ def main() -> None:
             except gemini.DailyQuotaExhausted as e:
                 quota_msg, skipped = str(e), skipped + 1
             except Exception as e:
+                diag.record(__name__, e)       # the traceback, for later
                 print(f"  FAIL {code} {label}: {str(e)[:200]}", flush=True)
                 fail += 1
     print(f"done: {ok} ok, {fail} failed, {skipped} left for the next run")

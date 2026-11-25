@@ -130,7 +130,7 @@ def tutorial_questions(sheets: dict[int, list[Path]], sols: dict[int, list[tuple
         try:
             with pymupdf.open(str(src)) as d:
                 text = "".join(pg.get_text() for i, pg in enumerate(d) if last is None or i < last)
-        except Exception:
+        except (RuntimeError, ValueError, OSError):
             continue
         qs = ta.sheet_questions(text)
         if qs:

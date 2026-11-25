@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini
+from pipeline_academic import diag, gemini
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -177,6 +177,7 @@ def main() -> None:
                     print(f"    STOPPED: {e}")
                     break
                 except Exception as e:
+                    diag.record(__name__, e)       # the traceback, for later
                     print(f"    FAIL {labels[futs[f]]}: {str(e)[:160]}")
         done = []
         for pdf in lectures:

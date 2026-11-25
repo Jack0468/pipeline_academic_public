@@ -48,6 +48,7 @@ import urllib.request
 from datetime import datetime
 from pathlib import Path
 
+from pipeline_academic import diag
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     STATE,
@@ -235,6 +236,7 @@ def sync_module_files(u: dict, cid: int, videos: bool = False) -> dict:
             with request(f["url"]) as r:
                 data = r.read()
         except Exception as e:
+            diag.record(__name__, e)       # the traceback, for later
             counts["failed"] += 1
             rows.append({**row, "status": "failed", "path": "", "error": str(e)[:120]})
             continue
@@ -281,7 +283,7 @@ def sync_unit(u: dict, course: dict, files: bool, videos: bool = False) -> dict:
             try:
                 f = get(f"courses/{cid}/files/{fid}")
                 atts.append({"name": f.get("display_name"), "url": f.get("url")})
-            except Exception:
+            except (OSError, ValueError):        # a deleted or forbidden file linked in the message
                 pass
         announcements.append({"id": an["id"], "title": an["title"], "posted": (an.get("posted_at") or "")[:10],
                               "author": (an.get("author") or {}).get("display_name"), "text": body,
@@ -304,6 +306,7 @@ def sync_unit(u: dict, course: dict, files: bool, videos: bool = False) -> dict:
                             dst = pdf
                     x["local"] = str(dst)
                 except Exception as e:
+                    diag.record(__name__, e)       # the traceback, for later
                     x["error"] = str(e)[:120]
     return {"course": {"id": cid, "code": course.get("course_code"), "name": course.get("name")},
             "fetched": datetime.now(TZ).isoformat(timespec="seconds"), "assignments": marked,
@@ -454,6 +457,7 @@ def sync_past(only: list[str] | None, dry_run: bool, videos: bool) -> None:
             print(f"  ok {u['id']}: {c['new']} new, {c['updated']} updated, {c['unchanged']} unchanged, "
                   f"{c['skipped']} skipped, {c['failed']} failed ({size / 1e6:.0f} MB)")
         except Exception as e:      # one closed or odd course must not stop the rest
+            diag.record(__name__, e)       # the traceback, for later
             print(f"  FAIL {u['id']}: {str(e)[:200]}")
     print(f"total {total / 1e6:.0f} MB")
 
@@ -482,6 +486,7 @@ def main() -> None:
         try:
             d = sync_unit(u, course, not args.no_files, args.videos)
         except Exception as e:
+            diag.record(__name__, e)       # the traceback, for later
             print(f"  FAIL {u['code']}: {str(e)[:200]}")
             continue
         out = STATE / "canvas" / f"{u['code']}.json"

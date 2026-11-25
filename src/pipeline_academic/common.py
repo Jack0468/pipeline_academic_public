@@ -222,7 +222,7 @@ def doc_profile(p: Path) -> tuple[str, str]:
     try:
         with pymupdf.open(str(p)) as d:
             pages = [pg.get_text() for pg in d]
-    except Exception:
+    except (RuntimeError, ValueError, OSError):
         return "unreadable", ""
     start = solutions_start(pages, p.name)
     return ("solutions" if start else "sheet"), "".join(pages[: start - 1] if start else pages).strip()
@@ -270,7 +270,7 @@ def tutorial_solutions(u: dict) -> list[tuple[Path, int]]:
         try:
             with pymupdf.open(str(p)) as d:
                 start = solutions_start([page.get_text() for page in d], p.name)
-        except Exception as e:                  # a locked or half-synced OneDrive file: say so, keep going
+        except (RuntimeError, ValueError, OSError) as e:   # a locked or half-synced OneDrive file: say so, go on
             print(f"  WARN {u['code']}: can't read {p.name} ({e.__class__.__name__}); skipped")
             continue
         if start:

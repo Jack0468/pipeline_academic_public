@@ -38,6 +38,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
 
+from pipeline_academic import diag
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     STATE,
@@ -269,6 +270,7 @@ def main() -> None:
             try:
                 out, msg = build(svg, outdir, unit_dir(u))
             except Exception as e:
+                diag.record(__name__, e)       # the traceback, for later
                 print(f"{u['code']}: FAIL {svg.name}: {e}")
                 continue
             manifest.mark(key, h, out=str(out))

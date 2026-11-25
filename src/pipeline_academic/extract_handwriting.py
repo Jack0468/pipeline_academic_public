@@ -23,7 +23,7 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
-from pipeline_academic import gemini, notation
+from pipeline_academic import diag, gemini, notation
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -111,6 +111,7 @@ def main() -> None:
                         new_parts |= res.startswith("  ok")
                         print(res, flush=True)
                     except Exception as e:
+                        diag.record(__name__, e)       # the traceback, for later
                         print(f"  FAIL {str(e)[:200]}", flush=True)
 
             parts = sorted(part_dir.glob("p*.md"))

@@ -26,6 +26,7 @@ import sys
 import urllib.request
 from datetime import datetime
 
+from pipeline_academic import diag
 from pipeline_academic.common import ALLOW_SAT_HELP, STATE, TZ, UNIT_OUTLINE_URL, unit_path, work_units
 
 BASE = UNIT_OUTLINE_URL                     # settings (paths.py); Sydney's pattern by default
@@ -217,6 +218,7 @@ def main() -> None:
         try:
             html = raw.read_text("utf-8") if args.offline and raw.exists() else fetch(url)
         except Exception as e:
+            diag.record(__name__, e)       # the traceback, for later
             print(f"  FAIL {u['code']}: {url}: {e}")
             continue
         raw.write_text(html, "utf-8")

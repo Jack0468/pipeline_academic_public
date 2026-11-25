@@ -87,11 +87,12 @@ def parse_canvas_course(c: dict) -> dict | None:
 def from_results() -> list[dict]:
     """Rows of the results totals sheet: unit, year, session, cp, level (never marks)."""
     import openpyxl
-    from common import copy_locked, expand, load_yaml
+    from common import expand, load_yaml, locked_copy
     cfg = load_yaml(CONFIG / "targets.yaml")
-    wb = openpyxl.load_workbook(copy_locked(Path(expand(cfg["results_xlsx"]))), data_only=True, read_only=True)
-    ws = wb[cfg["results_total_sheet"]]
-    rows = list(ws.iter_rows(values_only=True))
+    with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards
+        wb = openpyxl.load_workbook(copy, data_only=True, read_only=True)
+        rows = list(wb[cfg["results_total_sheet"]].iter_rows(values_only=True))
+        wb.close()
     heads = [i for i, row in enumerate(rows[:10]) if "unit" in [str(v or "").strip().lower() for v in row]]
     if not heads:
         raise SystemExit(f"no 'unit' header in the first 10 rows of {cfg['results_total_sheet']!r}")

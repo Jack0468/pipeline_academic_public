@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -318,6 +319,17 @@ def copy_locked(src: Path) -> Path:
             check=True,
         )
     return dst
+
+
+@contextmanager
+def locked_copy(src: Path):
+    """copy_locked as a context: the temporary copy is deleted afterwards (a workbook opened read-only must be
+    closed inside the block)."""
+    dst = copy_locked(src)
+    try:
+        yield dst
+    finally:
+        shutil.rmtree(dst.parent, ignore_errors=True)
 
 
 def file_uri(p: Path) -> str:

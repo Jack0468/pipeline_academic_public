@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -34,7 +35,8 @@ def run(monkeypatch, module, *args):
 @pytest.fixture
 def refreshed(sandbox, monkeypatch, capsys):
     world.freeze(monkeypatch, common, marks, plan_study, scaffold_vault)
-    monkeypatch.setattr(marks, "copy_locked", lambda p: p)        # read the workbook in place: no temp copies
+    monkeypatch.setattr(tempfile, "tempdir", str(sandbox["out"].parent / "tmp"))   # temp copies land here
+    (sandbox["out"].parent / "tmp").mkdir(exist_ok=True)
     world.build(sandbox)
     for m in (marks, plan_study, scaffold_vault, pace_recall, link_slides):
         run(monkeypatch, m)
@@ -115,3 +117,8 @@ def test_the_shared_tool_runs_on_its_own(exported, tmp_path):
                          capture_output=True, text=True, encoding="utf-8", env=env)
     assert out.returncode == 0, out.stderr
     assert str(alone) in out.stdout                                    # found the folder it is in
+
+
+def test_marks_leaves_no_temporary_copy_of_the_results_sheet(refreshed, sandbox):
+    """Queued fix (2026-11-15 audit): the temporary copies of results.xlsx were never deleted."""
+    assert list((sandbox["out"].parent / "tmp").iterdir()) == []

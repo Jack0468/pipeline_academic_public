@@ -16,7 +16,7 @@ from pathlib import Path
 
 import openpyxl
 
-from common import STATE, TZ, VAULT, CONFIG, copy_locked, expand, load_units, load_yaml
+from common import STATE, TZ, VAULT, CONFIG, expand, load_units, load_yaml, locked_copy
 
 EXAM_WORD = "exam"
 
@@ -94,7 +94,8 @@ def main() -> None:
     cfg = load_yaml(CONFIG / "targets.yaml")
     target = args.target or float(cfg["target_eihwam"])
     lw = {int(k): v for k, v in cfg["level_weight"].items()}
-    wb = openpyxl.load_workbook(copy_locked(Path(expand(cfg["results_xlsx"]))), data_only=True)
+    with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards
+        wb = openpyxl.load_workbook(copy, data_only=True)
 
     num, den = completed_eihwam(wb[cfg["results_total_sheet"]], lw)
     units = load_units()

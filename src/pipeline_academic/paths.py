@@ -15,14 +15,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from dotenv import load_dotenv
-
 REPO = Path(__file__).resolve().parents[2]          # src/pipeline_academic/paths.py -> the repo
 PROMPTS = REPO / "prompts"
 
-load_dotenv(REPO / ".env")
-# Fall back to the shared key file in my_ai_skills (never printed).
-load_dotenv(REPO.parent / "my_ai_skills" / "my_ai_skills" / ".env")
+# The values come from the environment. A command's entry point loads .env into it first (settings.load_env);
+# importing this module reads no file.
 
 CONFIG = Path(os.environ.get("PIPELINE_CONFIG", str(REPO / "config")))
 STATE = Path(os.environ.get("PIPELINE_STATE", str(REPO / "state")))      # caches and machine state: safe to rebuild

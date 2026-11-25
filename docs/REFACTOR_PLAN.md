@@ -12,7 +12,7 @@ unchanged except that the share now carries `vault/` next to `peer.py`; new mock
 on branch `refactor/r3-ai-layer`**: `scripts/ai/` (backend protocol with Gemini, fake and hand-off backends; schemas;
 validated tasks with one retry). Converted: the recall check, the practice check and the solution check (mocks and
 reconstructions). Open: the agy structured-output spike (needs real agy calls, so after the exam), then mock writing
-as a validated JSON list of questions. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
+as a validated JSON list of questions. **R1 is done on `refactor/r1-config` and `refactor/r1-package`**: unit configs are validated on load; the code is the `pipeline_academic` package in `src/` with `scripts/` shims, `python -m pipeline_academic`, package metadata and a console script; `.env` is loaded only by entry points (`settings.load_env`). Left for R4: the path constants become a settings object the commands receive; `pip install -e .` in the conda env after the merge. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
 [ARCHITECTURE.md](ARCHITECTURE.md), which also holds the project goal and the redundancy audit). R1's `settings.py`
 grows from `paths.py`. Checklist: BLUEPRINT.md, Track B, "R: Restructure the code" and "S: Peer share".
 

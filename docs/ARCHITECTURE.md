@@ -37,7 +37,8 @@ sections, the append-once lines, `progress.md`, mock papers and recall problems.
 
 | Path | Holds | In git |
 |---|---|---|
-| `scripts/` | The pipeline | yes |
+| `src/pipeline_academic/` | The pipeline: one package (`vault/` formats, `ai/` checked AI tasks, one module per job); `python -m pipeline_academic --help` lists the commands | yes |
+| `scripts/` | The commands as before (`python scripts/<command>.py`: each a shim that loads `.env` and runs the module), and the PowerShell runners | yes |
 | `prompts/` | AI task instructions | yes |
 | `config/` | Units, targets, study plan settings | yes |
 | `docs/` | Guides, standards, designs ([index](README.md)) | yes |

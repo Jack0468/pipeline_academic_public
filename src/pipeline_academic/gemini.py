@@ -22,7 +22,7 @@ import re
 import time
 from pathlib import Path
 
-from pipeline_academic import common  # noqa: F401  (loads .env files)
+from pipeline_academic import common
 
 mimetypes.add_type("image/webp", ".webp")       # missing from some Windows registries
 

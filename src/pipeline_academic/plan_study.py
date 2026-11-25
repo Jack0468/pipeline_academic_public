@@ -19,6 +19,7 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
@@ -111,6 +112,99 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     return blocks, reviews
 
 
+@dataclass(frozen=True)
+class Rules:
+    """The fixed rules of one plan: when study may happen and what it must stay clear of."""
+    now: datetime
+    last: datetime                                   # the last exam's start
+    blocked: list[tuple[datetime, datetime]]         # padded busy events, exams with their buffers, blocks under way
+    late_events: list[datetime]                      # ends of events that may push the next morning back
+    brk: timedelta
+    wake_t: time
+    bed_t: time
+    min_sleep: timedelta
+    morning: timedelta
+    wind: timedelta
+    reflow_len: timedelta
+
+    def overlaps(self, s: datetime, e: datetime) -> bool:
+        return any(s < be and e > bs for bs, be in self.blocked)
+
+    def bed(self, day: date) -> datetime:
+        """Bedtime belonging to `day` (after midnight: the next date)."""
+        return at(day + timedelta(days=1) if self.bed_t <= self.wake_t else day, self.bed_t)
+
+
+def plan_rules(cfg, units, now: datetime, under_way) -> Rules:
+    raw = [(datetime.fromisoformat(str(b["start"])).replace(tzinfo=TZ),
+            datetime.fromisoformat(str(b["end"])).replace(tzinfo=TZ)) for b in cfg.get("busy") or []]
+    raw += gcal_busy()
+    pad = timedelta(minutes=cfg.get("busy_buffer_min", 30))
+    bb, ba = timedelta(minutes=cfg["exam_buffer_before_min"]), timedelta(minutes=cfg["exam_buffer_after_min"])
+    brk = timedelta(minutes=cfg.get("break_min", 30))
+    blocked = [(s - pad, e + pad) for s, e in raw] + [(s - bb, e + ba) for s, e in map(exam_window, units)]
+    blocked += [(k["start"] - brk, k["end"] + brk) for k in under_way]
+    sl = cfg.get("sleep") or {}
+    return Rules(now=now, last=max(exam_window(u)[0] for u in units), blocked=blocked,
+                 late_events=[e for s, e in raw] + [e for s, e in map(exam_window, units)], brk=brk,
+                 wake_t=hm(sl.get("wake", "07:30")), bed_t=hm(sl.get("bed", "23:30")),
+                 min_sleep=timedelta(hours=sl.get("min_sleep_hours", 8)),
+                 morning=timedelta(minutes=sl.get("morning_buffer_min", 60)),
+                 wind=timedelta(minutes=sl.get("wind_down_min", 60)),
+                 reflow_len=timedelta(minutes=cfg.get("reflow_block_min", 90)))
+
+
+def day_window(r: Rules, d: date) -> tuple[datetime, datetime]:
+    """(earliest start, latest end) of study on day d: wake + morning buffer to bed - wind-down. A late event last
+    night pushes the wake time to its end + min_sleep_hours."""
+    wake = at(d, r.wake_t)
+    for e in r.late_events:
+        if r.bed(d - timedelta(days=1)) < e < wake + timedelta(hours=4):
+            wake = max(wake, e + r.min_sleep)
+    return wake + r.morning, r.bed(d) - r.wind
+
+
+def fits(r: Rules, window: tuple[datetime, datetime], s: datetime, e: datetime, chosen) -> bool:
+    day_start, day_end = window
+    return (s >= r.now and s >= day_start and e <= day_end and e <= r.last and not r.overlaps(s, e)
+            and all(e + r.brk <= cs or s >= ce + r.brk for cs, ce in chosen))
+
+
+def pack(r: Rules, window: tuple[datetime, datetime], target: int, chosen: list) -> list:
+    """Greedily fill the day's free gaps with reflow-length blocks, on quarter hours, up to `target` blocks."""
+    day_start, day_end = window
+    t = max(day_start, r.now)
+    if t.second or t.microsecond:                        # events can end at odd seconds
+        t = t.replace(second=0, microsecond=0) + timedelta(minutes=1)
+    t = t + timedelta(minutes=(-t.minute) % 15)          # quarter-hour starts
+    while t + r.reflow_len <= day_end and len(chosen) < target:
+        if fits(r, window, t, t + r.reflow_len, chosen):
+            chosen.append((t, t + r.reflow_len))
+            t += r.reflow_len + r.brk
+        else:
+            t += timedelta(minutes=15)
+    return chosen
+
+
+def day_blocks(r: Rules, cfg, d: date, window, under_way) -> tuple[list, list]:
+    """(chosen blocks, preferred blocks) for day d: the preferred times that fit, then reflow into the gaps; on a busy
+    day, packing from the start of the day instead when that gives more blocks."""
+    keep = cfg.get("day_overrides", {}).get(WEEKDAYS[d.weekday()])
+    prefs = [(at(d, hm(a)), at(d, hm(b))) for i, (a, b) in enumerate(cfg["blocks"]) if keep is None or i in keep]
+    target = min(len(prefs), cfg.get("max_blocks_per_day", len(prefs)))
+    target -= sum(1 for k in under_way if k["start"].date() == d and k.get("title"))    # blocks under way today
+    chosen = []
+    for s, e in prefs:
+        if len(chosen) < target and fits(r, window, s, e, chosen):
+            chosen.append((s, e))
+    if cfg.get("reflow", True) and len(chosen) < target:
+        chosen = pack(r, window, target, chosen)
+        alt = pack(r, window, target, [])
+        if len(alt) > len(chosen):
+            chosen = alt
+    return chosen, prefs
+
+
 def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
     """Free blocks from *now* (rolling re-plan: missed blocks simply drop off) to the last exam.
 
@@ -124,73 +218,16 @@ def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
       is moved to another free gap the same day (keeping `break_min` between blocks), so the day
       still gets its usual number of blocks where possible.
     """
-    last = max(exam_window(u)[0] for u in units)
+    r = plan_rules(cfg, units, now, under_way)
     d = max(date.fromisoformat(str(cfg["start_date"])), now.date())
-    raw = [(datetime.fromisoformat(str(b["start"])).replace(tzinfo=TZ),
-            datetime.fromisoformat(str(b["end"])).replace(tzinfo=TZ)) for b in cfg.get("busy") or []]
-    raw += gcal_busy()
-    pad = timedelta(minutes=cfg.get("busy_buffer_min", 30))
-    bb, ba = timedelta(minutes=cfg["exam_buffer_before_min"]), timedelta(minutes=cfg["exam_buffer_after_min"])
-    brk = timedelta(minutes=cfg.get("break_min", 30))
-    blocked = [(s - pad, e + pad) for s, e in raw] + [(s - bb, e + ba) for s, e in map(exam_window, units)]
-    blocked += [(k["start"] - brk, k["end"] + brk) for k in under_way]
-    def overlaps(s, e):
-        return any(s < be and e > bs for bs, be in blocked)
-
-    sl = cfg.get("sleep") or {}
-    wake_t, bed_t = hm(sl.get("wake", "07:30")), hm(sl.get("bed", "23:30"))
-    min_sleep = timedelta(hours=sl.get("min_sleep_hours", 8))
-    morning, wind = timedelta(minutes=sl.get("morning_buffer_min", 60)), timedelta(minutes=sl.get("wind_down_min", 60))
-    reflow_len = timedelta(minutes=cfg.get("reflow_block_min", 90))
-    late_events = [e for s, e in raw] + [e for s, e in map(exam_window, units)]
-
-    def bed(day):                        # bedtime belonging to `day` (after midnight → next date)
-        return at(day + timedelta(days=1) if bed_t <= wake_t else day, bed_t)
-
     slots, reviews = [], []
-    while d <= last.date():
-        wake = at(d, wake_t)
-        for e in late_events:            # late night yesterday → sleep in today
-            if bed(d - timedelta(days=1)) < e < wake + timedelta(hours=4):
-                wake = max(wake, e + min_sleep)
-        day_start, day_end = wake + morning, bed(d) - wind
-        keep = cfg.get("day_overrides", {}).get(WEEKDAYS[d.weekday()])
-        prefs = [(at(d, hm(a)), at(d, hm(b))) for i, (a, b) in enumerate(cfg["blocks"]) if keep is None or i in keep]
-        target = min(len(prefs), cfg.get("max_blocks_per_day", len(prefs)))
-        target -= sum(1 for k in under_way if k["start"].date() == d and k.get("title"))    # blocks under way today
-
-        def fits(s, e, chosen):
-            return (s >= now and s >= day_start and e <= day_end and e <= last and not overlaps(s, e)
-                    and all(e + brk <= cs or s >= ce + brk for cs, ce in chosen))
-
-        def pack(chosen):                # greedily fill free gaps with reflow-length blocks
-            t = max(day_start, now)
-            if t.second or t.microsecond:                        # events can end at odd seconds
-                t = t.replace(second=0, microsecond=0) + timedelta(minutes=1)
-            t = t + timedelta(minutes=(-t.minute) % 15)          # quarter-hour starts
-            while t + reflow_len <= day_end and len(chosen) < target:
-                if fits(t, t + reflow_len, chosen):
-                    chosen.append((t, t + reflow_len))
-                    t += reflow_len + brk
-                else:
-                    t += timedelta(minutes=15)
-            return chosen
-
-        chosen = []
-        for s, e in prefs:               # A: preferred times, then reflow into gaps
-            if len(chosen) < target and fits(s, e, chosen):
-                chosen.append((s, e))
-        if cfg.get("reflow", True) and len(chosen) < target:
-            chosen = pack(chosen)
-            alt = pack([])               # B: busy day: pack from the start of the day instead
-            if len(alt) > len(chosen):
-                chosen = alt
-        def free(s, e):
-            return fits(s, e, chosen)
+    while d <= r.last.date():
+        window = day_window(r, d)
+        chosen, prefs = day_blocks(r, cfg, d, window, under_way)
         slots += [{"start": s, "end": e, "moved": (s, e) not in prefs} for s, e in sorted(chosen)]
         if cfg.get("review_block"):
             s, e = at(d, hm(cfg["review_block"][0])), at(d, hm(cfg["review_block"][1]))
-            if free(s, e):
+            if fits(r, window, s, e, chosen):
                 reviews.append({"start": s, "end": e})
         d += timedelta(days=1)
     return slots, reviews

@@ -20,10 +20,24 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from pipeline_academic.fsutil import atomic_write_text
-
+# Re-exported: many modules import these locations from common (R4 passes them in as settings instead).
+from pipeline_academic.paths import (  # noqa: F401
+    CALENDAR_DIR,
+    CONFIG,
+    CURRENT_LAYOUT,
+    EXAMS_ICS,
+    LAYOUTS,
+    ONEDRIVE_COURSEWORK,
+    OUT,
+    PROMPTS,
+    REPO,
+    STATE,
+    STUDY_ICS,
+    VAULT,
+    layout,
+    unit_rel,
+)
 from pipeline_academic.vault import markdown
-from pipeline_academic.paths import (CALENDAR_DIR, CONFIG, CURRENT_LAYOUT, EXAMS_ICS, LAYOUTS, ONEDRIVE_COURSEWORK, OUT, PROMPTS, REPO,
-                   STATE, STUDY_ICS, VAULT, layout, unit_rel)
 
 TZ = ZoneInfo("Australia/Sydney")
 

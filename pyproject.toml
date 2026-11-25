@@ -50,9 +50,7 @@ select = ["E", "F", "W", "B", "I", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # Known issues in the pipeline modules as of R0 (2026-11-25), so `ruff check` is clean and any NEW issue shows.
 # Each one goes in a later phase; remove it from this list when it does:
-#   E501 long lines, E731 lambdas in variables, E741 short names, F401/I001 unused and unsorted imports,
-#   B023 loop variables in closures, B905 zip without strict, B007, B033, B904, F541, UP037,
-#   UP017 (datetime.UTC)  -> R4
-# F401 needs care: several modules import names from common that other modules then import from them.
-"src/pipeline_academic/*.py" = ["E501", "E731", "E741", "F401", "I001", "B023", "B905", "B007", "B033", "B904",
-                                "F541", "UP037", "UP017"]
+#   E501 long lines, E731 lambdas in variables, E741 short names, B023 loop variables in closures,
+#   B905 zip without strict, B007 unused loop variables, B904 raise without from  -> R4
+# Cleared 2026-11-26: F401/I001 (unused and unsorted imports), B033, F541, UP037, UP017.
+"src/pipeline_academic/*.py" = ["E501", "E731", "E741", "B023", "B905", "B007", "B904"]

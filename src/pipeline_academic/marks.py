@@ -16,7 +16,7 @@ from pathlib import Path
 
 import openpyxl
 
-from pipeline_academic.common import STATE, TZ, VAULT, CONFIG, expand, load_units, load_yaml, locked_copy
+from pipeline_academic.common import CONFIG, STATE, TZ, VAULT, expand, load_units, load_yaml, locked_copy
 
 EXAM_WORD = "exam"
 

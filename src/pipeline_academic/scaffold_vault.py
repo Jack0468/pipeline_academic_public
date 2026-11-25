@@ -11,9 +11,20 @@ import sys
 from datetime import datetime
 
 from pipeline_academic import progress
-
-from pipeline_academic.common import (ONEDRIVE_COURSEWORK, STATE, TZ, VAULT, exam_over, file_uri, find_sources, lecture_labels, load_units,
-                    unit_link, unit_path, write_if_absent)
+from pipeline_academic.common import (
+    ONEDRIVE_COURSEWORK,
+    STATE,
+    TZ,
+    VAULT,
+    exam_over,
+    file_uri,
+    find_sources,
+    lecture_labels,
+    load_units,
+    unit_link,
+    unit_path,
+    write_if_absent,
+)
 from pipeline_academic.paths import layout
 
 CALLOUT_CSS = """/* pipeline_academic callouts: enable in Settings > Appearance > CSS snippets */

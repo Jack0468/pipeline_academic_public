@@ -27,13 +27,21 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini
-from pipeline_academic import pdf_tools
+from pipeline_academic import gemini, knowledge_gaps, pdf_tools
 from pipeline_academic.build_handbook import check_own_traps, math_outside
-from pipeline_academic.common import ALLOW_SAT_HELP, PROMPTS, TZ, fill, intel_block, md_section, no_emoji, unit_path, work_units
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    TZ,
+    fill,
+    intel_block,
+    md_section,
+    no_emoji,
+    unit_path,
+    work_units,
+)
 from pipeline_academic.pace_recall import pace
 from pipeline_academic.vault.markdown import strip_front
-from pipeline_academic import knowledge_gaps
 
 WORDS_PER_SIDE = 1800          # three columns at 6.5 pt with inline maths (measured on the first sheet, 2026-11-20)
 # The sheet should hold what the student does not know (docs/IDEAS_RESEARCH.md): space follows the evidence.

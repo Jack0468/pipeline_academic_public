@@ -19,11 +19,24 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 
 from pipeline_academic import progress
-from pipeline_academic.common import CALENDAR_DIR, CONFIG, EXAMS_ICS, STATE, STUDY_ICS, TZ, VAULT, find_sources, lecture_labels, load_units, load_yaml, unit_plan
+from pipeline_academic.common import (
+    CALENDAR_DIR,
+    CONFIG,
+    EXAMS_ICS,
+    STATE,
+    STUDY_ICS,
+    TZ,
+    VAULT,
+    find_sources,
+    lecture_labels,
+    load_units,
+    load_yaml,
+    unit_plan,
+)
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -80,7 +93,7 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     if not p.exists():
         return [], []
     from pipeline_academic.gcal_sync import parse_ics
-    t = lambda v: datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+    t = lambda v: datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
     blocks, reviews = [], []
     for e in parse_ics(p):
         if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
@@ -298,7 +311,7 @@ def ics_fold(line: str) -> str:
 
 
 def utc(dt: datetime) -> str:
-    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    return dt.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
 
 
 def vevent(uid, start, end, summary, desc="", location="", alarms=()):

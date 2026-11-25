@@ -38,8 +38,15 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter, Transformation
 from pypdf.generic import ArrayObject, DecodedStreamObject, DictionaryObject, FloatObject, NameObject
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import STATE, Manifest, file_hash, find_sources, load_units, unit_dir
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    STATE,
+    Manifest,
+    file_hash,
+    find_sources,
+    unit_dir,
+    work_units,
+)
 
 SVG_NS, XLINK = "http://www.w3.org/2000/svg", "http://www.w3.org/1999/xlink"
 ET.register_namespace("", SVG_NS)

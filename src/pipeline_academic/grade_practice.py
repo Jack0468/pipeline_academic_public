@@ -26,13 +26,24 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini
-from pipeline_academic import pdf_tools
-from pipeline_academic import progress
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import (PROMPTS, STATE, TZ, VAULT, Manifest, file_hash, file_uri, fill, find_sources, lecture_labels,
-                    load_units, unit_path)
+from pipeline_academic import gemini, pdf_tools, progress
 from pipeline_academic.ai import tasks
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    STATE,
+    TZ,
+    VAULT,
+    Manifest,
+    file_hash,
+    file_uri,
+    fill,
+    find_sources,
+    lecture_labels,
+    load_units,
+    unit_path,
+    work_units,
+)
 from pipeline_academic.vault import ledger, paper, recall
 from pipeline_academic.vault import progress as progress_md
 from pipeline_academic.vault.markdown import front_matter

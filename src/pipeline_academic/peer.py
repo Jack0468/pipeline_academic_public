@@ -22,7 +22,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import hashlib
 import io
 import json
 import math
@@ -40,14 +39,32 @@ from pathlib import Path
 # the shared folder adds it. Some names are re-exported for share_vault.py and the tests.
 if __package__:
     from .vault.markdown import front_matter  # noqa: F401
-    from .vault.paper import (Part, label, mock_uid, parse_paper, parse_question, question_blocks,  # noqa: F401
-                              seed_of, short_hash, text_version)
+    from .vault.paper import (  # noqa: F401
+        Part,
+        label,
+        mock_uid,
+        parse_paper,
+        parse_question,
+        question_blocks,
+        seed_of,
+        short_hash,
+        text_version,
+    )
 else:
     if str(Path(__file__).resolve().parent) not in sys.path:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
     from vault.markdown import front_matter  # noqa: F401
-    from vault.paper import (Part, label, mock_uid, parse_paper, parse_question, question_blocks,  # noqa: F401
-                             seed_of, short_hash, text_version)
+    from vault.paper import (  # noqa: F401
+        Part,
+        label,
+        mock_uid,
+        parse_paper,
+        parse_question,
+        question_blocks,
+        seed_of,
+        short_hash,
+        text_version,
+    )
 
 SHARE_NAME = "usyd-course-notes"
 MARKER = ".peer_export"                 # written by share_vault.py; identifies the shared folder

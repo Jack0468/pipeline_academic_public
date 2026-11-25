@@ -22,8 +22,15 @@ import sys
 import urllib.parse
 from pathlib import Path
 
-from pipeline_academic.common import unit_path, ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import VAULT, find_sources, load_units, prune_cache, vault_unit_dir
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    VAULT,
+    find_sources,
+    prune_cache,
+    unit_path,
+    vault_unit_dir,
+    work_units,
+)
 from pipeline_academic.vault.markdown import split_front
 
 PAGE = re.compile(r"(?<![|\w#=])(pp?)\.\s?(\d{1,3})((?:\s?(?:,|–|-|and)\s?\d{1,3})*)(?![\w\]])")

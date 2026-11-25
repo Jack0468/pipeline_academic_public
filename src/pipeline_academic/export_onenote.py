@@ -29,9 +29,9 @@ import re
 import subprocess
 import sys
 import tempfile
+from datetime import UTC
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import REPO, STATE, load_units
+from pipeline_academic.common import ALLOW_SAT_HELP, REPO, STATE, work_units
 
 HELPER = REPO / "scripts" / "onenote_publish.ps1"
 
@@ -62,7 +62,7 @@ def attempt_jobs(units: list[dict], force: bool) -> list[dict]:
     """One job per changed page of each `onenote.attempt_sections` section. OneNote's own per-page modified time
     decides what changed (a re-exported PDF's bytes and even its page size differ every time, so file hashes can't),
     so an unchanged page is never exported again and never re-marked."""
-    from datetime import datetime, timezone
+    from datetime import datetime
     asks = [{"notebook": u["onenote"]["notebook"], "section": s, "unit": u}
             for u in units for s in (u.get("onenote") or {}).get("attempt_sections") or []]
     if not asks:
@@ -83,10 +83,10 @@ def attempt_jobs(units: list[dict], force: bool) -> list[dict]:
                 continue
             dst = base / name
             changed = datetime.fromisoformat(p["modified"].replace("Z", "+00:00"))
-            if dst.exists() and not force and datetime.fromtimestamp(dst.stat().st_mtime, timezone.utc) > changed:
+            if dst.exists() and not force and datetime.fromtimestamp(dst.stat().st_mtime, UTC) > changed:
                 continue
             settle = float((u.get("onenote") or {}).get("attempt_settle_minutes", 60))
-            age = (datetime.now(timezone.utc) - changed).total_seconds() / 60
+            age = (datetime.now(UTC) - changed).total_seconds() / 60
             if age < settle and not force:         # still being written: marking a half page records false misses
                 print(f"  … {u['code']} {a['section']}/{p['name']}: changed {age:.0f} min ago; exported once it has "
                       f"been left for {settle:.0f} min (--force to export now)")

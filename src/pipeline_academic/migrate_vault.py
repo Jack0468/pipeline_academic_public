@@ -26,8 +26,18 @@ import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic.common import (ALLOW_SAT_HELP, CONFIG, TZ, VAULT, file_uri, find_sources, load_units, unit_link, vault_unit_dir,
-                    work_units)
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    CONFIG,
+    TZ,
+    VAULT,
+    file_uri,
+    find_sources,
+    load_units,
+    unit_link,
+    vault_unit_dir,
+    work_units,
+)
 from pipeline_academic.paths import BACKUP_DIR, CURRENT_LAYOUT, LAYOUTS, MIGRATION_DIR, ROOT_NOTES, layout, note_type
 from pipeline_academic.scaffold_vault import hub_entries
 from pipeline_academic.vault import markdown

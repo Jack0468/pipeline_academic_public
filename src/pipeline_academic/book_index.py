@@ -25,7 +25,7 @@ STOP_CAPS = {"NOT", "AND", "OR", "ALWAYS", "NEVER", "ONLY", "NO", "DO", "ALL", "
 STOP_NAMES = {"Use", "Steps", "Trap", "Section", "Lecture", "Lectures", "Question", "Option", "Note",
               "Check", "Then", "For", "The", "This", "When", "With", "Not", "Always", "Never", "Only",
               "Add", "See", "Go", "If", "In", "On", "At", "By", "To", "From", "And", "Or", "But", "Both",
-              "Each", "All", "Any", "One", "Two", "Do", "Is", "Are", "Use", "Compute", "Find", "Calculate",
+              "Each", "All", "Any", "One", "Two", "Do", "Is", "Are", "Compute", "Find", "Calculate",
               "Identify", "Apply", "Set", "Solve", "Convert", "Read", "Pick", "Choose", "Determine",
               "Evaluate", "Recall", "Substitute", "Normal", "Table", "Figure", "Fig", "Front", "Concepts", "Pos",
               # unit names are not index terms

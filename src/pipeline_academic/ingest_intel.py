@@ -39,9 +39,22 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_academic import gemini
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import (PROMPTS, STATE, TZ, Manifest, VAULT, file_hash, file_uri, fill, find_sources,
-                    load_units, scope_files, unit_path, unit_link)
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    STATE,
+    TZ,
+    VAULT,
+    Manifest,
+    file_hash,
+    file_uri,
+    fill,
+    find_sources,
+    scope_files,
+    unit_link,
+    unit_path,
+    work_units,
+)
 from pipeline_academic.gen_practice_exam import _section, with_retries
 
 ATTACH = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"}      # sent as files (agy reads images and PDFs)

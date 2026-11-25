@@ -32,12 +32,24 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini
-from pipeline_academic import mock_writer
-from pipeline_academic.common import unit_path, PROMPTS, STATE, TZ, Manifest, VAULT, file_hash, fill, find_sources, load_units, scope_files, vault_unit_dir
+from pipeline_academic import gemini, mock_writer
 from pipeline_academic.ai import tasks
 from pipeline_academic.ai.backend import retrying
-from pipeline_academic.gen_practice_exam import SPLIT, strip_answer_leaks, with_retries
+from pipeline_academic.common import (
+    PROMPTS,
+    STATE,
+    TZ,
+    VAULT,
+    Manifest,
+    file_hash,
+    fill,
+    find_sources,
+    load_units,
+    scope_files,
+    unit_path,
+    vault_unit_dir,
+)
+from pipeline_academic.gen_practice_exam import strip_answer_leaks, with_retries
 from pipeline_academic.pace_recall import pace
 
 DEFAULT_GLOB = "EXAM_*/*recall*.md"

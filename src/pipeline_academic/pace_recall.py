@@ -17,8 +17,7 @@ import argparse
 import re
 import sys
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import load_units, unit_path
+from pipeline_academic.common import ALLOW_SAT_HELP, unit_path, work_units
 from pipeline_academic.vault import paper
 from pipeline_academic.vault.markdown import section_span
 

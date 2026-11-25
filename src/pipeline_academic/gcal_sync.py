@@ -24,7 +24,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from pipeline_academic.common import REPO, STATE, STUDY_ICS, TZ, load_units
@@ -185,7 +185,7 @@ def parse_ics(path: Path) -> list[dict]:
 
 
 def ics_time(v: str) -> str:
-    return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat()
+    return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).isoformat()
 
 
 def desired_events() -> dict[str, dict]:

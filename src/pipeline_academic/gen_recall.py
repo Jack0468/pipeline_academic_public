@@ -17,9 +17,20 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import PROMPTS, TZ, Manifest, fill, file_hash, file_uri, find_sources, lecture_labels, load_units, unit_path
 from pipeline_academic import gemini
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    TZ,
+    Manifest,
+    file_hash,
+    file_uri,
+    fill,
+    find_sources,
+    lecture_labels,
+    unit_path,
+    work_units,
+)
 
 _lock = threading.Lock()
 

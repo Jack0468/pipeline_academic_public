@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+
 from pipeline_academic.vault import markdown
 
 PANDOC_PAGE = ["-V", "geometry:a4paper,margin=15mm", "-V", "fontsize=10pt", "-V", "mainfont=Calibri",
@@ -71,6 +72,7 @@ def slide_subset(pdf: Path, pages: set[int], pad: int = 1) -> Path:
     import hashlib
 
     import pymupdf
+
     from pipeline_academic.paths import STATE
     with pymupdf.open(str(pdf)) as d:
         n = d.page_count

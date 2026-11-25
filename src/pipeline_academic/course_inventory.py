@@ -87,6 +87,7 @@ def parse_canvas_course(c: dict) -> dict | None:
 def from_results() -> list[dict]:
     """Rows of the results totals sheet: unit, year, session, cp, level (never marks)."""
     import openpyxl
+
     from pipeline_academic.common import expand, load_yaml, locked_copy
     cfg = load_yaml(CONFIG / "targets.yaml")
     with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards

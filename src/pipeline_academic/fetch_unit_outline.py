@@ -26,8 +26,7 @@ import sys
 import urllib.request
 from datetime import datetime
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import STATE, TZ, load_units, unit_path
+from pipeline_academic.common import ALLOW_SAT_HELP, STATE, TZ, unit_path, work_units
 
 BASE = "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"
 OUT = STATE / "outlines"

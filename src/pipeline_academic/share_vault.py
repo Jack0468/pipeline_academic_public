@@ -52,9 +52,20 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_academic import peer
+from pipeline_academic.common import (
+    CONFIG,
+    ONEDRIVE_COURSEWORK,
+    STATE,
+    TZ,
+    VAULT,
+    exam_over,
+    load_units,
+    load_yaml,
+    no_emoji,
+    unit_path,
+    vault_unit_dir,
+)
 from pipeline_academic.vault import markdown, paper
-from pipeline_academic.common import (CONFIG, ONEDRIVE_COURSEWORK, STATE, TZ, VAULT, exam_over, load_units, load_yaml, no_emoji,
-                    unit_path, vault_unit_dir)
 
 MARKER = peer.MARKER
 PEER_SOURCE = Path(__file__).with_name("peer.py")
@@ -233,7 +244,7 @@ def readme_unit(u, files: dict[str, list[str]], outline: str) -> str:
          f"answers (collapsed), notes-sheet candidates, common traps | {len(files.get('recall', []))} |",
          f"| `mock_exams/` | full mock exams in the real format, with solutions, a results template and (once "
          f"classmates send marks back) class results | {len(files.get('mock_exams', []))} |",
-         f"| `outline.md` | official outline: learning outcomes, assessment, weekly schedule | 1 |"]
+         "| `outline.md` | official outline: learning outcomes, assessment, weekly schedule | 1 |"]
     if files.get("handbook"):
         L.append("| `handbook.md` | exam lookup handbook: formulas with units and conditions, traps, concepts | 1 |")
     if files.get("notes"):

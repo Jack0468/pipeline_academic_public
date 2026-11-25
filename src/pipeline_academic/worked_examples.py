@@ -26,11 +26,18 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini
-from pipeline_academic import mock_writer
-from pipeline_academic import pdf_tools
-from pipeline_academic import unit_inputs
-from pipeline_academic.common import ALLOW_SAT_HELP, PROMPTS, STATE, TZ, fill, intel_block, no_emoji, unit_path, work_units
+from pipeline_academic import gemini, mock_writer, pdf_tools, unit_inputs
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    STATE,
+    TZ,
+    fill,
+    intel_block,
+    no_emoji,
+    unit_path,
+    work_units,
+)
 from pipeline_academic.gen_practice_exam import _section, with_retries
 from pipeline_academic.pace_recall import pace
 from pipeline_academic.pdf_tools import math_problems

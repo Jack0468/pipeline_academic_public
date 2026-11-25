@@ -30,21 +30,25 @@ import json
 import random
 import re
 import sys
-import time
 from datetime import datetime
 
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic.common import PROMPTS, STATE, TZ, fill, find_sources, intel_block, load_units, md_section, scope_files, unit_path
-from pipeline_academic import gemini
-from pipeline_academic import mock_log
-from pipeline_academic import knowledge_gaps
-from pipeline_academic import mock_writer
+from pipeline_academic import gemini, knowledge_gaps, mock_log, mock_writer, unit_inputs
 from pipeline_academic.ai import tasks
 from pipeline_academic.ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    STATE,
+    TZ,
+    fill,
+    intel_block,
+    md_section,
+    unit_path,
+    work_units,
+)
+from pipeline_academic.pace_recall import pace
 from pipeline_academic.vault import paper
 from pipeline_academic.vault.markdown import front_matter
-from pipeline_academic import unit_inputs
-from pipeline_academic.pace_recall import pace
 
 SPLIT = paper.SPLIT
 MAX_PRACTICE_MB = 60          # cap on tutorial/quiz/assignment PDFs per call
@@ -200,7 +204,7 @@ def capped(paths, mb):
     return out
 
 
-def inputs(u, inp: "unit_inputs.Inputs | None" = None):
+def inputs(u, inp: unit_inputs.Inputs | None = None):
     """Everything a mock is written from, resolved by unit_inputs.resolve() (the single source of truth for inputs)."""
     inp = inp or unit_inputs.resolve(u)
     scope, lectures, hand = inp.scope, inp.lectures, inp.transcriptions

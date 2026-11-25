@@ -23,10 +23,22 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pipeline_academic.common import unit_path, STATE, expand, file_hash, find_sources, lecture_labels, load_units, scope_files, unit_dir, vault_unit_dir
-from pipeline_academic.common import doc_relation, name_key, transcription_for, tutorial_solutions
-
-
+from pipeline_academic.common import (
+    STATE,
+    doc_relation,
+    expand,
+    file_hash,
+    find_sources,
+    lecture_labels,
+    load_units,
+    name_key,
+    scope_files,
+    transcription_for,
+    tutorial_solutions,
+    unit_dir,
+    unit_path,
+    vault_unit_dir,
+)
 
 OPTIONAL_KINDS = {"recall_attempts", "practice_attempts"}
 

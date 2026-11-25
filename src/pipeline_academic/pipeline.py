@@ -18,7 +18,7 @@ import os
 import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"     # the command shims (refresh.ps1 runs the same)
@@ -50,8 +50,7 @@ def doctor() -> list[dict]:
     out.append(check("at least one unit", bool(units),
                      "Add one file per unit to config/units/ (config.example/units/ shows every field)."))
     if units:
-        from pipeline_academic import common
-        from pipeline_academic import unit_config
+        from pipeline_academic import common, unit_config
         bad = [p.name for p in units if unit_config.problems(common.load_yaml(p))]
         out.append(check("unit configs are valid", not bad, "Fix " + ", ".join(bad) + ": run `python scripts/"
                          "pipeline.py status` to see each problem."))
@@ -78,7 +77,6 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
     from pipeline_academic import paths
     if not paths.STUDY_ICS.exists():
         return []
-    from datetime import timezone
 
     from pipeline_academic.common import TZ
     from pipeline_academic.gcal_sync import parse_ics
@@ -86,8 +84,8 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
     for e in parse_ics(paths.STUDY_ICS):
         if "DTSTART" not in e or e.get("SUMMARY", "").startswith("EXAM"):
             continue
-        start = datetime.strptime(e["DTSTART"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
-        end = datetime.strptime(e["DTEND"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+        start = datetime.strptime(e["DTSTART"], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
+        end = datetime.strptime(e["DTEND"], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
         if end > now:
             out.append({"title": e.get("SUMMARY", ""), "start": start.isoformat(timespec="minutes"),
                         "end": end.isoformat(timespec="minutes")})
@@ -95,9 +93,7 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
 
 
 def status(now: datetime | None = None) -> dict:
-    from pipeline_academic import common
-    from pipeline_academic import knowledge_gaps
-    from pipeline_academic import paths
+    from pipeline_academic import common, knowledge_gaps, paths
     now = now or datetime.now(common.TZ)
     units = []
     for u in common.load_units():

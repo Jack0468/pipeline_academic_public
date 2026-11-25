@@ -29,14 +29,20 @@ import tempfile
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import book_index
-from pipeline_academic import gemini
-from pipeline_academic.common import ALLOW_SAT_HELP, work_units
-from pipeline_academic import pdf_tools
-from pipeline_academic.common import PROMPTS, TZ, fill, intel_block, load_units, md_section, no_emoji, unit_path
+from pipeline_academic import book_index, gemini, pdf_tools
+from pipeline_academic.common import (
+    ALLOW_SAT_HELP,
+    PROMPTS,
+    TZ,
+    fill,
+    intel_block,
+    md_section,
+    no_emoji,
+    unit_path,
+    work_units,
+)
 from pipeline_academic.pace_recall import pace
 from pipeline_academic.vault import markdown
-
 
 section = md_section
 
@@ -569,6 +575,7 @@ def appendix(u, md: str, out: Path) -> list[tuple[str, str, int, int]]:
     exports reuse the same subset-font names across decks. Title/divider slides are skipped.
     Returns what was placed: (section key, lecture label, slide page, appendix page index)."""
     import pymupdf
+
     from pipeline_academic.common import find_sources, lecture_labels
     by_label = {lab: p for p, lab in lecture_labels(find_sources(u, "lectures")).items()}
     W, H = pymupdf.paper_size("a4")

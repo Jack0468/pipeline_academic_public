@@ -402,7 +402,10 @@ def main() -> None:
                 # The answer key and the seed (which regenerates the key) go in the solutions only, never the paper.
                 secret = ([f"seed: {seed}"] + ([f"mc_key: {res['key']}"] if key else [])
                           + [f"context: [{', '.join(context)}]", f"pdfs: {len(pdfs)}"]) if kind == "mock solutions" else []
-                return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"mock: {n}", "source: ai", "rank: 6",
+                # mock_uid: the stable ID classmates' results refer to (REFACTOR_PLAN R2), the same one the share uses
+                uid = paper.mock_uid(u["code"], paper.session_label(u.get("session")), n, str(seed))
+                return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"mock: {n}", f"mock_uid: {uid}",
+                                  "source: ai", "rank: 6",
                                   f"model: {gemini.used_model()}", f"research: {str(args.research).lower()}",
                                   f"generated: {datetime.now(TZ):%Y-%m-%d}"] + secret
                                  + [f"open_issues: {len(issues)}", "---", ""])

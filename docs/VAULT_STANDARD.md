@@ -76,6 +76,10 @@ Every live note starts with YAML front matter.
 | `model`, `generated` | AI output | `agy:gemini-3.8-flash-medium`, `2026-11-18` |
 | `share` | when it must stay private | `never` |
 | `edits` | when generated text is changed by hand | one line per change, naming who |
+| `mock_uid` | mocks made since 2026-11-25 (both files) | `0de12e`: the stable ID classmates' results refer to (`vault/paper.py`); never edit it |
+
+The formats themselves (front matter, sections, the append-once lines, `progress.md`, mock papers, recall problems)
+are each read and written in one module under `scripts/vault/`.
 
 Your own words go in `> [!mine]` callouts, things you didn't understand in `> [!confused]`, and disagreements between
 sources in `> [!check]`. Facts in a plan carry their origin: [official], [config], [intel: confidence], [notes p.N],

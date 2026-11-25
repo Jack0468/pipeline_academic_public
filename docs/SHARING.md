@@ -43,6 +43,8 @@ Then, once, in OneDrive on the web:
 3. Check with one classmate that they can write in `_submissions` and nowhere else.
 
 Classmates add the folder to their own OneDrive ("Add shortcut to My files") and run `python peer.py ...` from it.
+`peer.py` needs the `vault/` folder beside it (the paper format and question IDs, standard library only); the export
+writes both, so classmates still need nothing but Python 3.10 or newer.
 The export finds the folder on your machine by its `.peer_export` marker, so `SHARE_PATH` is only needed if it
 lives somewhere unusual. A guide for classmates follows once the pilot has settled.
 

@@ -187,8 +187,7 @@ def clean_mock(md: str) -> str:
 
 
 def session_dir(u) -> str:
-    m = re.match(r"(\d{4})_s[c]?(\d)", str(u.get("session", "")).lower())
-    return f"{m.group(1)}-S{m.group(2)}" if m else str(u.get("session", "session"))
+    return paper.session_label(u.get("session"))
 
 
 def clean(md: str, recall_names: set[str]) -> str:
@@ -365,7 +364,7 @@ def main() -> None:
             uid, extras, msgs = mock_results(u["code"], session_dir(u), n, q_md, s_md, inbox, today)
             notes += msgs
             for p, raw in ((q, q_md), (s, s_md)):
-                text = clean(clean_mock(with_front(raw, "mock_uid", uid) if uid else raw), names)
+                text = clean(clean_mock(set_front(raw, "mock_uid", uid) if uid else raw), names)   # new mocks have it
                 plan.append((base / "mock_exams" / p.name, text))
                 guard = [g for g in MOCK_GUARD if re.search(g, text)]
                 if guard:

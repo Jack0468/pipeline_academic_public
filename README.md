@@ -58,7 +58,7 @@ without putting any course material on the internet.
 |---|---|---|
 | **This repo** | anyone | the code, prompts, tests, generic docs and `config.example/`. No course content, no marks, no names. Each commit is checked for personal data |
 | **Your vault** (an Obsidian folder on your machine) | you | everything that is yours: your notes, recall files, mocks, marking, error log, your real marks and your config (for example `_pipeline/config/`, set `PIPELINE_CONFIG` to it). Put it under git for history, but keep it private. Machine secrets and caches (`.env`, `.secrets/`, `state/`) stay beside the code, gitignored |
-| **The shared folder** (OneDrive, or any synced folder you can share) | the friends you invite | the group's material: a cleaned export of your recall files, mocks with solutions and outlines, `peer.py`, and the class results. Friends write only in `_submissions/`: their practice marks and error reports |
+| **The shared folder** (OneDrive, or any synced folder you can share) | the friends you invite | the group's material: a cleaned export of your recall files, mocks with solutions and outlines, `peer.py` (with the `vault/` folder it imports), and the class results. Friends write only in `_submissions/`: their practice marks and error reports |
 
 **Your own group: one person sets up a shared folder and invites their friends.** Nobody else can see it, and your
 course content never touches the internet beyond the OneDrive accounts you chose to share with.

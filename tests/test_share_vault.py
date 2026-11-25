@@ -137,3 +137,22 @@ def test_cleaned_fixture_mock_passes_the_guards(mock_md):
         out = sv.clean(sv.clean_mock(raw), set())
         assert not [g for g in sv.MOCK_GUARD if re.search(g, out)] and not sv.personal_hits(out)
         assert len(re.findall(r"^## Question \d+", raw, re.M)) == len(re.findall(r"^## Question \d+", out, re.M))
+
+
+def test_a_mock_uid_written_at_generation_matches_the_share(mock_md, tmp_path):
+    """gen_practice_exam writes mock_uid into new mocks (R2); the export must compute the same ID and set it once."""
+    from vault import markdown, paper
+    q_md, s_md = mock_md
+    seed = paper.seed_of(s_md, q_md)
+    uid = paper.mock_uid("TEST1001", paper.session_label("2026_sc2"), 1, seed)
+    q_new, s_new = (markdown.add_property(t, "mock_uid", uid) for t in (q_md, s_md))
+    got, _, _ = sv.mock_results("TEST1001", "2026-S2", 1, q_new, s_new, tmp_path, "2026-11-25")
+    assert got == uid
+    exported = sv.set_front(q_new, "mock_uid", got)
+    assert exported == q_new and exported.count("mock_uid:") == 1
+
+
+def test_session_labels():
+    from vault import paper
+    assert paper.session_label("2026_sc2") == "2026-S2" and paper.session_label("2027_s1") == "2027-S1"
+    assert paper.session_label("odd") == "odd" and paper.session_label(None) == "session"

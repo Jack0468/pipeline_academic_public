@@ -186,6 +186,12 @@ def short_hash(*items: str) -> str:
     return hashlib.sha256("|".join(items).encode("utf-8")).hexdigest()[:6]
 
 
+def session_label(session: str | None) -> str:
+    """A unit config's session ('2026_sc2') as the share and the IDs write it ('2026-S2')."""
+    m = re.match(r"(\d{4})_s[c]?(\d)", str(session or "").lower())
+    return f"{m.group(1)}-S{m.group(2)}" if m else str(session if session is not None else "session")
+
+
 def mock_uid(code: str, session: str, number: int, seed: str) -> str:
     """A mock's stable ID: unit, session (2026-S2), mock number and generation seed. Never change this function:
     classmates' submissions refer to its output (pinned in tests/test_peer.py)."""

@@ -4,7 +4,11 @@ Status (2026-11-25): **S0 is built. R0 is done on branch `refactor/r0-safety-net
 exam): a test sandbox, the 15 scratch tests ported, golden files for the refresh chain and the share export, saved
 model replies, ruff clean with the scripts' known issues listed in `pyproject.toml`, and a hook template that runs ruff
 and the tests (installed after the merge, because hooks are shared with the live checkout). The vault has been under
-git since 2026-11-20. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
+git since 2026-11-20. **R2 is done on branch `refactor/r2-vault-formats`** (stacked on R0): the formats live in
+`scripts/vault/` (markdown, ledger, progress, paper, recall), not yet under `src/` because R1 needs an editable install
+in the conda env, which waits until after the exam; R1 moves the folder as a pure rename. `## Question` appears only in
+`vault/paper.py`; the append helpers, progress editors and front-matter parsers are gone; the golden files are
+unchanged except that the share now carries `vault/` next to `peer.py`; new mocks get `mock_uid`. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
 [ARCHITECTURE.md](ARCHITECTURE.md), which also holds the project goal and the redundancy audit). R1's `settings.py`
 grows from `paths.py`. Checklist: BLUEPRINT.md, Track B, "R: Restructure the code" and "S: Peer share".
 

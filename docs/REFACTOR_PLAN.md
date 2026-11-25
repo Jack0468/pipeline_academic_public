@@ -1,7 +1,10 @@
 # Refactor plan: from a folder of scripts to one program
 
-Status (2026-11-20): **S0, the peer pilot, is being built now, together with the part of R0 it needs. R1-R5 have not
-started.** Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
+Status (2026-11-25): **S0 is built. R0 is done on branch `refactor/r0-safety-net`** (not merged until after the last
+exam): a test sandbox, the 15 scratch tests ported, golden files for the refresh chain and the share export, saved
+model replies, ruff clean with the scripts' known issues listed in `pyproject.toml`, and a hook template that runs ruff
+and the tests (installed after the merge, because hooks are shared with the live checkout). The vault has been under
+git since 2026-11-20. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
 [ARCHITECTURE.md](ARCHITECTURE.md), which also holds the project goal and the redundancy audit). R1's `settings.py`
 grows from `paths.py`. Checklist: BLUEPRINT.md, Track B, "R: Restructure the code" and "S: Peer share".
 
@@ -589,6 +592,10 @@ Found in the 2026-11-15 audit and left out of the refactor on purpose. Each need
 - `no_emoji` also changes `( ` to `(` across whole files.
 - Temporary copies of `results.xlsx` are never deleted.
 - The share's personal-data scan is pattern-based; consider an allow-list of exported sections instead.
+- `plan_study.py` keeps a sat unit in its weights: the study plan's table gives it a "Share" (25% in the golden
+  world) though it gets no blocks, so the other units' shares read low. Found by the R0 golden test (2026-11-25).
+- The scripts write vault files with the platform's newlines (`write_text` without `newline=`), so the same run gives
+  CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them.
 
 Fixed in S0, so no longer queued:
 - the share sync deleted anything a classmate put in the folder;

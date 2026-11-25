@@ -31,10 +31,14 @@ run on their own units, by changing configuration and not code. See [docs/REFACT
 4. `python scripts/scaffold_vault.py`, then follow [docs/EXAM_SPRINT_SETUP.md](docs/EXAM_SPRINT_SETUP.md), which lists
    every command.
 
-Tests: `python -m pytest` (no network, no AI). Lint: `python -m ruff check scripts/peer.py tests`.
+Tests: `python -m pytest` (no network, no AI; every location points at a throwaway folder, so tests never touch your
+vault or OneDrive). Lint: `python -m ruff check .`. The golden tests (`tests/test_golden_refresh.py`) run the refresh
+commands and the share export on a synthetic world and compare every output byte with `tests/golden/`; after an
+intended output change, run them with `UPDATE_GOLDEN=1` and review the diff before committing.
 
 Contributing: run `python scripts/check_personal.py --install-hook` once in your clone. Every commit is then checked
-for personal data (student IDs, emails, your own patterns from `share.yaml`) and emojis.
+for personal data (student IDs, emails, your own patterns from `share.yaml`) and emojis, and a commit that changes
+Python files must pass ruff and the tests.
 
 ## Where your data lives
 

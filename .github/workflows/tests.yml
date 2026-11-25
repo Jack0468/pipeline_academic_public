@@ -1,0 +1,22 @@
+# ruff and the tests on every push and pull request (docs/REFACTOR_PLAN.md, R5). Windows, because the pipeline runs
+# there and the golden files are Windows output. No secrets: the tests use no network, AI or personal data.
+name: tests
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: python -m pip install pyyaml python-dotenv openpyxl pypdf pymupdf tzdata pytest ruff
+      - name: Lint
+        run: python -m ruff check .
+      - name: Personal data and emojis
+        run: |
+          python scripts/check_personal.py
+          python scripts/check_no_emoji.py
+      - name: Tests
+        run: python -m pytest

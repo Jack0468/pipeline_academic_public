@@ -28,6 +28,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from common import REPO, STATE, STUDY_ICS, TZ, load_units
+from fsutil import atomic_write_text
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.app.created",
           "https://www.googleapis.com/auth/calendar.freebusy"]
@@ -93,7 +94,7 @@ def service(interactive: bool = False, discover: bool = False, account: str | No
         creds = InstalledAppFlow.from_client_secrets_file(str(CLIENT), want).run_local_server(
             port=0, prompt="select_account consent")     # always show the account picker
     SECRETS.mkdir(exist_ok=True)
-    tok.write_text(creds.to_json(), "utf-8")
+    atomic_write_text(tok, creds.to_json())
     _scopes[:] = list(creds.scopes or [])
     return build("calendar", "v3", credentials=creds, cache_discovery=False)
 
@@ -134,7 +135,7 @@ def load_state() -> dict:
 
 def save_state(s: dict) -> None:
     CAL_STATE.parent.mkdir(exist_ok=True)
-    CAL_STATE.write_text(json.dumps(s, indent=2), "utf-8")
+    atomic_write_text(CAL_STATE, json.dumps(s, indent=2))
 
 
 def ensure_calendar(svc, state: dict) -> str:
@@ -346,8 +347,8 @@ def cmd_busy() -> None:
     busy.sort(key=lambda b: b["start"])
     out = STATE / "gcal_busy.json"
     out.parent.mkdir(exist_ok=True)
-    out.write_text(json.dumps({"fetched": datetime.now(TZ).isoformat(timespec="seconds"),
-                               "calendars": [f"{a} / {c}" for a, c, _ in report], "busy": busy}, indent=2), "utf-8")
+    atomic_write_text(out, json.dumps({"fetched": datetime.now(TZ).isoformat(timespec="seconds"),
+                               "calendars": [f"{a} / {c}" for a, c, _ in report], "busy": busy}, indent=2))
     print(f"  {len(busy)} busy interval(s) until {end:%Y-%m-%d} → {out.name}")
     for a, c, n in report:
         print(f"    {a:<10} {c:<45} {n:>3}")

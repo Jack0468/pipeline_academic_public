@@ -18,6 +18,8 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from fsutil import atomic_write_text
+
 from vault import markdown
 from paths import (CALENDAR_DIR, CONFIG, CURRENT_LAYOUT, EXAMS_ICS, LAYOUTS, ONEDRIVE_COURSEWORK, OUT, PROMPTS, REPO,
                    STATE, STUDY_ICS, VAULT, layout, unit_rel)
@@ -341,7 +343,7 @@ class Manifest:
 
     def mark(self, key: str, h: str, **extra):
         self.data[key] = {"hash": h, "at": datetime.now(TZ).isoformat(timespec="seconds"), **extra}
-        self.path.write_text(json.dumps(self.data, indent=2), "utf-8")
+        atomic_write_text(self.path, json.dumps(self.data, indent=2))
 
 
 # No emojis anywhere in this project (rule, 2026-11-11). Pictographs, dingbat ticks/crosses, warning

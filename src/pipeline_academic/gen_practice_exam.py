@@ -30,7 +30,9 @@ import json
 import random
 import re
 import sys
+from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 
 from pipeline_academic import gemini, knowledge_gaps, mock_log, mock_writer, unit_inputs
 from pipeline_academic.ai import tasks
@@ -266,6 +268,230 @@ def outline_readings(u) -> list[str]:
     return [f"Unit outline readings: {r}"] if r else []
 
 
+@dataclass
+class Prepared:
+    """One unit's inputs for the writers."""
+    outdir: Path
+    existing: list[Path]
+    pdfs: list[Path]
+    texts: list[str]
+    context: list[str]           # the names agy sees for the text blocks
+    research: str
+
+
+def research_note(u: dict, research: bool) -> str:
+    if not research:
+        return "No web research: use only the attached material."
+    refs = (u.get("references") or []) + outline_readings(u)
+    return ("You may use Google Search for textbook-style problems and other universities' exams on the same topics, "
+            "to vary question style. Stay inside the scope. Preferred references: "
+            + ("; ".join(refs) if refs else "standard textbooks for this subject"))
+
+
+def prepare(u: dict, args) -> Prepared | None:
+    """The unit's inputs, checked and listed; None when the unit is skipped (mock exists, input problem, dry run)."""
+    outdir = unit_path(u, "practice")
+    existing = mocks(outdir)
+    if args.if_missing and existing:
+        print(f"{u['code']}: {len(existing)} mock(s) exist, skipping")
+        return None
+    inp = unit_inputs.resolve(u)
+    scope, lectures, practice, own, hand, texts = inputs(u, inp)
+
+    def has(k):
+        return "yes" if inp.notes.get(k) else "NO"
+    print(f"{u['code']}: {len(scope)} scope page(s), {len(lectures)} lectures, {len(practice)} practice PDFs, "
+          f"{len(own)} own-work PDFs, {len(hand)} handwritten transcription(s); exam intel: {has('intel')}, "
+          f"outline: {has('outline')}, canvas: {has('canvas')}  (full list: python scripts/unit_inputs.py "
+          f"--unit {u['code']})")
+    crit, warn = unit_inputs.problems(u, inp)
+    for m in warn:
+        print(f"  WARN {m}")
+    for m in crit:
+        print(f"  CRITICAL {m}")
+    if crit and not args.ignore_input_check and not args.dry_run:
+        print(f"  STOPPED {u['code']}: fix the input problem above first (or --ignore-input-check)")
+        return None
+    if not (u["exam"].get("format") or "").strip():
+        print(f"  WARN {u['code']}: exam.format is empty in the unit config, so the writers guess the paper's "
+              "structure (sections, number of questions) and missing questions can't be detected. Paste the "
+              "format from the exam-info page or Canvas first if you have it.")
+    if args.dry_run:
+        for p in scope + practice:
+            print(f"   {p.name}")
+        for p in own:
+            print(f"   [own] {p.name}")
+        return None
+    pdfs = scope + lectures + practice + own
+    taken: set[str] = set()
+    context = [gemini.context_name(t, taken) for t in texts]
+    print(f"  context sent to the writers: {len(pdfs)} PDF(s) + text blocks {', '.join(context)}", flush=True)
+    return Prepared(outdir, existing, pdfs, texts, context, research_note(u, args.research))
+
+
+def mock_base(u: dict, n: int, seed: int, research: str, avoid: str) -> dict:
+    """The fields every writer prompt fills in."""
+    ex = u["exam"]
+    return dict(n=n, unit_code=u["code"], unit_name=u["name"], seed=seed,
+                reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
+                conditions=ex.get("conditions", ""), materials="; ".join(ex.get("materials") or []),
+                format=(ex.get("format") or "").strip() or "(none)",
+                scope=(ex.get("scope") or "").strip() or "(none: use the scope pages, else all lectures)",
+                research=research, avoid=avoid, pace=f"{ex.get('total_marks', 100)} marks total, {pace(u)[1]}")
+
+
+def check_solutions(u: dict, n: int, questions: str, solutions: str, verify_t: str) -> tuple[str, str]:
+    """(solutions, how they were checked): a second pass re-solves them; an incomplete reply keeps the originals."""
+    print(f"  mock {n}: checking solutions…", flush=True)
+    try:
+        solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
+                              fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
+                              texts=["QUESTIONS (the mock exam paper):\n\n" + questions,
+                                     "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions, temperature=0.1)
+        return solutions, "checked by a second Gemini pass"
+    except tasks.MalformedReply as e:     # incomplete twice: keep what was written
+        print(f"  WARN mock {n}: the solution check's reply was incomplete twice "
+              f"({'; '.join(e.problems)}); kept the unchecked solutions", flush=True)
+        return solutions, "unchecked (the check's reply was incomplete)"
+    except gemini.DailyQuotaExhausted as e:
+        print(f"  (solutions left unchecked: {e})")
+    except RuntimeError as e:
+        print(f"  (solutions left unchecked: the check failed: {str(e)[:150]})")
+    return solutions, "unchecked"
+
+
+def final_checks(n: int, res: dict, questions: str, solutions: str) -> tuple[str, list[str]]:
+    """(paper without answer leaks, open issues): unresolved writer issues, answers off the key, guessable options."""
+    key = list(res["key"])
+    off = key_mismatch(solutions, key) if key else []       # the solution check may change an answer
+    cues = cue_note(mc_cues(questions, solutions))
+    issues = (res["unresolved"] + ([f"answers off the key after the solution check: {', '.join(off)}"] if off else [])
+              + ([f"multiple choice may be guessable: {cues}"] if cues else []))
+    for msg in issues:
+        print(f"  WARN mock {n}: {msg}", flush=True)
+    questions, leaks = strip_answer_leaks(questions, res["key"])
+    if leaks:
+        print(f"  WARN mock {n}: removed {leaks} line(s) from the paper that gave answers away", flush=True)
+    return questions, issues
+
+
+def mock_front(u: dict, kind: str, n: int, seed: int, res: dict, prep: Prepared, research: bool,
+               issues: list[str]) -> str:
+    """Front matter. The answer key and the seed (which regenerates the key) go in the solutions only, never the
+    paper. mock_uid is the stable ID classmates' results refer to (REFACTOR_PLAN R2), the same one the share uses."""
+    secret = ([f"seed: {seed}"] + ([f"mc_key: {res['key']}"] if res["key"] else [])
+              + [f"context: [{', '.join(prep.context)}]", f"pdfs: {len(prep.pdfs)}"]) if kind == "mock solutions" else []
+    uid = paper.mock_uid(u["code"], paper.session_label(u.get("session")), n, str(seed))
+    return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"mock: {n}", f"mock_uid: {uid}",
+                      "source: ai", "rank: 6", f"model: {gemini.used_model()}", f"research: {str(research).lower()}",
+                      f"generated: {datetime.now(TZ):%Y-%m-%d}"] + secret + [f"open_issues: {len(issues)}", "---", ""])
+
+
+def save_mock(u: dict, prep: Prepared, n: int, seed: int, res: dict, questions: str, solutions: str, checked: str,
+              issues: list[str], research: bool) -> tuple[Path, Path, int]:
+    """Writes the paper and its solutions under a free number (never over an existing mock); -> (paper, solutions,
+    number used)."""
+    ex = u["exam"]
+    prep.outdir.mkdir(parents=True, exist_ok=True)
+    if (prep.outdir / f"mock_exam_{n}.md").exists() or (prep.outdir / f"mock_exam_{n}_solutions.md").exists():
+        taken, n = n, free_number(prep.outdir, n)   # another run saved this number meanwhile: never overwrite
+        print(f"  WARN mock_exam_{taken} appeared while this one was written; saving as mock_exam_{n}", flush=True)
+    q = prep.outdir / f"mock_exam_{n}.md"
+    s = prep.outdir / f"mock_exam_{n}_solutions.md"
+    mats = "; ".join(ex.get("materials") or []) or "none listed"
+    head = (f"# {u['code']} mock exam {n}\n\n> [!info] Exam conditions\n> {ex.get('reading_min', 10)} min reading + "
+            f"{ex.get('writing_min', 120)} min writing. {ex.get('conditions', '')}. Allowed: {mats}. "
+            f"{ex.get('total_marks', 100)} marks; {pace(u)[1]}.\n\n")
+    # The issues can name answers ("the correct answer must be option D"), so the paper only gets a count.
+    paper_note = (f"> [!warning] {len(issues)} open issue(s) from the coordinator's checks. They are listed in "
+                  f"[[{s.stem}]]; read them after sitting the paper, as they can give answers away.\n\n"
+                  if issues else "")
+    sol_note = ("> [!warning] Not fully clean after the coordinator's checks:\n"
+                + "\n".join(f"> - {x}" for x in issues) + "\n\n" if issues else "")
+    q.write_text(mock_front(u, "mock exam", n, seed, res, prep, research, issues)
+                 + "\n> [!tip] Sit this timed, with only your allowed materials. "
+                 f"Then mark it with [[{s.stem}]] and log every lost mark in [[error_log]].\n\n"
+                 + paper_note + head + questions + "\n", "utf-8")
+    s.write_text(mock_front(u, "mock solutions", n, seed, res, prep, research, issues)
+                 + f"\n> [!check] AI-written solutions, {checked}. Where your "
+                 "answer disagrees, check the cited slide before trusting either.\n\n" + sol_note
+                 + f"# {u['code']} mock exam {n}: solutions\n\n" + solutions + "\n", "utf-8")
+    return q, s, n
+
+
+def log_generation(u: dict, n: int, res: dict, unchecked: str, solutions: str, checked: str, issues: list[str],
+                   seed: int, research: bool, started: datetime) -> None:
+    """The generation log (what was sent back and why, what the check changed). The mock is already saved, so a
+    problem here is a warning, never a lost mock."""
+    try:
+        def norm(b):
+            return " ".join(b.split())
+        before_s, after_s = mock_writer.blocks(unchecked), mock_writer.blocks(solutions)
+        verify = dict(status=checked,
+                      changed=[k for k, b in sorted(before_s.items()) if norm(after_s.get(k, "")) != norm(b)],
+                      corrected=[k for k, b in sorted(after_s.items()) if "Corrected:" in b])
+        meta = dict(seed=seed, model=gemini.used_model(), research=research,
+                    started=started.isoformat(timespec="seconds"),
+                    minutes=round((datetime.now(TZ) - started).total_seconds() / 60, 1))
+        logged = mock_log.write(u, n, res, meta, verify, issues)
+        print(f"  generation log: {logged.relative_to(STATE.parent)} (contains answers: read it after sitting)",
+              flush=True)
+    except Exception as e:  # noqa: BLE001
+        print(f"  WARN generation log not written: {e}", flush=True)
+
+
+def write_mock(u: dict, prep: Prepared, args, verify_t: str) -> bool:
+    """One new mock for the unit. False when the run must stop (quota, a failed writer): finished sections are kept
+    in state/mock_drafts/ and the same command resumes."""
+    existing = prep.existing
+    n = free_number(prep.outdir, mock_no(existing[-1]) if existing else 0)
+    avoid = ""
+    if existing:
+        prev = "\n\n".join(p.read_text("utf-8")[:6000] for p in existing[-3:])
+        avoid = "EARLIER MOCKS (do not repeat their questions):\n" + prev
+    ckpt = STATE / "mock_drafts" / f"{u['id']}_mock_{n}.json"
+    draft = json.loads(ckpt.read_text("utf-8")) if ckpt.exists() else {}
+    # recorded in the mock, so draws can be redone; a draft from a failed run keeps its seed and resumes
+    seed = draft.get("seed") or random.SystemRandom().randrange(1, 10**6)
+    rng = random.Random(seed)
+    secs = mock_writer.plan(u, mc_count(u))
+    base = mock_base(u, n, seed, prep.research, avoid)
+    print(f"  mock {n}: {len(secs)} section(s): " + ", ".join(
+        f"{s.get('id') or 'paper'} {s['kind']} {s['marks']} marks" for s in secs), flush=True)
+    resume = f"Finished sections are kept in state/mock_drafts/{ckpt.name}: run the same command to resume."
+    started = datetime.now(TZ)
+
+    def write(files, prompt, txt):
+        return with_retries(gemini.generate, files, prompt, txt, search=args.research)
+    try:
+        res = mock_writer.build(u, secs, base, prep.pdfs, prep.texts, write, rng, draws, existing,
+                                log=lambda m: print(m, flush=True), checkpoint=ckpt)
+    except gemini.DailyQuotaExhausted as e:
+        print(f"STOPPED: {e}. {resume}")
+        return False
+    except ValueError as e:
+        print(f"  FAIL mock {n}: {e}; not saved. {resume}")
+        return False
+    except RuntimeError as e:                 # agy failed even after retries
+        print(f"  FAIL mock {n}: {str(e)[:300]}. {resume}")
+        return False
+    except OSError as e:                      # an input file moved or became unreadable mid-run
+        print(f"  FAIL mock {n}: input file problem: {e}. Check `python scripts/unit_inputs.py --unit "
+              f"{u['code']}`, then {resume[0].lower() + resume[1:]}")
+        return False
+    questions, solutions = mock_writer.assemble(res)
+    unchecked, checked = solutions, "unchecked"      # kept for the generation log: what did the check change?
+    if not args.no_verify:
+        solutions, checked = check_solutions(u, n, questions, solutions, verify_t)
+    questions, issues = final_checks(n, res, questions, solutions)
+    q, s, n = save_mock(u, prep, n, seed, res, questions, solutions, checked, issues, args.research)
+    existing.append(q)
+    ckpt.unlink(missing_ok=True)
+    print(f"  ok {q.name} + {s.name}", flush=True)
+    log_generation(u, n, res, unchecked, solutions, checked, issues, seed, args.research, started)
+    return True
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -279,174 +505,14 @@ def main() -> None:
     ap.add_argument("--ignore-input-check", action="store_true",
                     help="write the mock even if unit_inputs.py reports a critical input problem")
     args = ap.parse_args()
-
     verify_t = (PROMPTS / "practice_exam_verify.md").read_text("utf-8")
     for u in work_units(args.unit, args.allow_sat):
-        outdir = unit_path(u, "practice")
-        existing = mocks(outdir)
-        if args.if_missing and existing:
-            print(f"{u['code']}: {len(existing)} mock(s) exist, skipping")
+        prep = prepare(u, args)
+        if prep is None:
             continue
-        inp = unit_inputs.resolve(u)
-        scope, lectures, practice, own, hand, texts = inputs(u, inp)
-        def has(k):
-            return "yes" if inp.notes.get(k) else "NO"
-        print(f"{u['code']}: {len(scope)} scope page(s), {len(lectures)} lectures, {len(practice)} practice PDFs, "
-              f"{len(own)} own-work PDFs, {len(hand)} handwritten transcription(s); exam intel: {has('intel')}, "
-              f"outline: {has('outline')}, canvas: {has('canvas')}  (full list: python scripts/unit_inputs.py "
-              f"--unit {u['code']})")
-        crit, warn = unit_inputs.problems(u, inp)
-        for m in warn:
-            print(f"  WARN {m}")
-        for m in crit:
-            print(f"  CRITICAL {m}")
-        if crit and not args.ignore_input_check and not args.dry_run:
-            print(f"  STOPPED {u['code']}: fix the input problem above first (or --ignore-input-check)")
-            continue
-        if not (u["exam"].get("format") or "").strip():
-            print(f"  WARN {u['code']}: exam.format is empty in the unit config, so the writers guess the paper's "
-                  "structure (sections, number of questions) and missing questions can't be detected. Paste the "
-                  "format from the exam-info page or Canvas first if you have it.")
-        if args.dry_run:
-            for p in scope + practice:
-                print(f"   {p.name}")
-            for p in own:
-                print(f"   [own] {p.name}")
-            continue
-
-        ex = u["exam"]
-        refs = (u.get("references") or []) + outline_readings(u)
-        research = ("You may use Google Search for textbook-style problems and other universities' exams on the "
-                    "same topics, to vary question style. Stay inside the scope. Preferred references: "
-                    + ("; ".join(refs) if refs else "standard textbooks for this subject")) if args.research \
-            else "No web research: use only the attached material."
-        pdfs = scope + lectures + practice + own
-        taken: set[str] = set()
-        context = [gemini.context_name(t, taken) for t in texts]     # the names agy sees for the text blocks
-        print(f"  context sent to the writers: {len(pdfs)} PDF(s) + text blocks {', '.join(context)}", flush=True)
-        def write(files, prompt, txt):
-            return with_retries(gemini.generate, files, prompt, txt, search=args.research)
-        for _i in range(args.n):
-            n = free_number(outdir, mock_no(existing[-1]) if existing else 0)
-            avoid = ""
-            if existing:
-                prev = "\n\n".join(p.read_text("utf-8")[:6000] for p in existing[-3:])
-                avoid = "EARLIER MOCKS (do not repeat their questions):\n" + prev
-            ckpt = STATE / "mock_drafts" / f"{u['id']}_mock_{n}.json"
-            draft = json.loads(ckpt.read_text("utf-8")) if ckpt.exists() else {}
-            # recorded in the mock, so draws can be redone; a draft from a failed run keeps its seed and resumes
-            seed = draft.get("seed") or random.SystemRandom().randrange(1, 10**6)
-            rng = random.Random(seed)
-            secs = mock_writer.plan(u, mc_count(u))
-            base = dict(n=n, unit_code=u["code"], unit_name=u["name"], seed=seed,
-                        reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
-                        conditions=ex.get("conditions", ""), materials="; ".join(ex.get("materials") or []),
-                        format=(ex.get("format") or "").strip() or "(none)",
-                        scope=(ex.get("scope") or "").strip() or "(none: use the scope pages, else all lectures)",
-                        research=research, avoid=avoid,
-                        pace=f"{ex.get('total_marks', 100)} marks total, {pace(u)[1]}")
-            print(f"  mock {n}: {len(secs)} section(s): " + ", ".join(
-                f"{s.get('id') or 'paper'} {s['kind']} {s['marks']} marks" for s in secs), flush=True)
-            resume = f"Finished sections are kept in state/mock_drafts/{ckpt.name}: run the same command to resume."
-            started = datetime.now(TZ)
-            try:
-                res = mock_writer.build(u, secs, base, pdfs, texts, write, rng, draws, existing,
-                                        log=lambda m: print(m, flush=True), checkpoint=ckpt)
-            except gemini.DailyQuotaExhausted as e:
-                print(f"STOPPED: {e}. {resume}")
+        for _ in range(args.n):
+            if not write_mock(u, prep, args, verify_t):
                 return
-            except ValueError as e:
-                print(f"  FAIL mock {n}: {e}; not saved. {resume}")
-                return
-            except RuntimeError as e:                 # agy failed even after retries
-                print(f"  FAIL mock {n}: {str(e)[:300]}. {resume}")
-                return
-            except OSError as e:                      # an input file moved or became unreadable mid-run
-                print(f"  FAIL mock {n}: input file problem: {e}. Check `python scripts/unit_inputs.py --unit "
-                      f"{u['code']}`, then {resume[0].lower() + resume[1:]}")
-                return
-            questions, solutions = mock_writer.assemble(res)
-            checked = "unchecked"
-            unchecked = solutions                     # kept for the generation log: what did the check change?
-            if not args.no_verify:
-                print(f"  mock {n}: checking solutions…", flush=True)
-                try:
-                    solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
-                                          fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
-                                          texts=["QUESTIONS (the mock exam paper):\n\n" + questions,
-                                                 "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions,
-                                          temperature=0.1)
-                    checked = "checked by a second Gemini pass"
-                except tasks.MalformedReply as e:     # incomplete twice: keep what was written
-                    print(f"  WARN mock {n}: the solution check's reply was incomplete twice "
-                          f"({'; '.join(e.problems)}); kept the unchecked solutions", flush=True)
-                    checked = "unchecked (the check's reply was incomplete)"
-                except gemini.DailyQuotaExhausted as e:
-                    print(f"  (solutions left unchecked: {e})")
-                except RuntimeError as e:
-                    print(f"  (solutions left unchecked: the check failed: {str(e)[:150]})")
-            key = list(res["key"])
-            off = key_mismatch(solutions, key) if key else []       # the solution check may change an answer
-            cues = cue_note(mc_cues(questions, solutions))
-            issues = res["unresolved"] + ([f"answers off the key after the solution check: {', '.join(off)}"] if off else []) \
-                + ([f"multiple choice may be guessable: {cues}"] if cues else [])
-            for msg in issues:
-                print(f"  WARN mock {n}: {msg}", flush=True)
-            questions, leaks = strip_answer_leaks(questions, res["key"])
-            if leaks:
-                print(f"  WARN mock {n}: removed {leaks} line(s) from the paper that gave answers away", flush=True)
-
-            def front(kind: str) -> str:
-                # The answer key and the seed (which regenerates the key) go in the solutions only, never the paper.
-                secret = ([f"seed: {seed}"] + ([f"mc_key: {res['key']}"] if key else [])
-                          + [f"context: [{', '.join(context)}]", f"pdfs: {len(pdfs)}"]) if kind == "mock solutions" else []
-                # mock_uid: the stable ID classmates' results refer to (REFACTOR_PLAN R2), the same one the share uses
-                uid = paper.mock_uid(u["code"], paper.session_label(u.get("session")), n, str(seed))
-                return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"mock: {n}", f"mock_uid: {uid}",
-                                  "source: ai", "rank: 6",
-                                  f"model: {gemini.used_model()}", f"research: {str(args.research).lower()}",
-                                  f"generated: {datetime.now(TZ):%Y-%m-%d}"] + secret
-                                 + [f"open_issues: {len(issues)}", "---", ""])
-            outdir.mkdir(parents=True, exist_ok=True)
-            if (outdir / f"mock_exam_{n}.md").exists() or (outdir / f"mock_exam_{n}_solutions.md").exists():
-                taken, n = n, free_number(outdir, n)   # another run saved this number meanwhile: never overwrite
-                print(f"  WARN mock_exam_{taken} appeared while this one was written; saving as mock_exam_{n}", flush=True)
-            q = outdir / f"mock_exam_{n}.md"
-            s = outdir / f"mock_exam_{n}_solutions.md"
-            mats = "; ".join(ex.get("materials") or []) or "none listed"
-            head = (f"# {u['code']} mock exam {n}\n\n> [!info] Exam conditions\n> {ex.get('reading_min', 10)} min reading + "
-                    f"{ex.get('writing_min', 120)} min writing. {ex.get('conditions', '')}. Allowed: {mats}. "
-                    f"{ex.get('total_marks', 100)} marks; {pace(u)[1]}.\n\n")
-            # The issues can name answers ("the correct answer must be option D"), so the paper only gets a count.
-            paper_note = (f"> [!warning] {len(issues)} open issue(s) from the coordinator's checks. They are listed in "
-                          f"[[{s.stem}]]; read them after sitting the paper, as they can give answers away.\n\n"
-                          if issues else "")
-            sol_note = ("> [!warning] Not fully clean after the coordinator's checks:\n"
-                        + "\n".join(f"> - {x}" for x in issues) + "\n\n" if issues else "")
-            q.write_text(front("mock exam") + "\n> [!tip] Sit this timed, with only your allowed materials. "
-                         f"Then mark it with [[{s.stem}]] and log every lost mark in [[error_log]].\n\n"
-                         + paper_note + head + questions + "\n", "utf-8")
-            s.write_text(front("mock solutions") + f"\n> [!check] AI-written solutions, {checked}. Where your "
-                         "answer disagrees, check the cited slide before trusting either.\n\n" + sol_note
-                         + f"# {u['code']} mock exam {n}: solutions\n\n" + solutions + "\n", "utf-8")
-            existing.append(q)
-            ckpt.unlink(missing_ok=True)
-            print(f"  ok {q.name} + {s.name}", flush=True)
-            try:                                      # the mock is saved; a logging problem must not lose it
-                def norm(b):
-                    return " ".join(b.split())
-                before_s, after_s = mock_writer.blocks(unchecked), mock_writer.blocks(solutions)
-                verify = dict(status=checked,
-                              changed=[k for k, b in sorted(before_s.items()) if norm(after_s.get(k, "")) != norm(b)],
-                              corrected=[k for k, b in sorted(after_s.items()) if "Corrected:" in b])
-                meta = dict(seed=seed, model=gemini.used_model(), research=args.research,
-                            started=started.isoformat(timespec="seconds"),
-                            minutes=round((datetime.now(TZ) - started).total_seconds() / 60, 1))
-                logged = mock_log.write(u, n, res, meta, verify, issues)
-                print(f"  generation log: {logged.relative_to(STATE.parent)} (contains answers: read it after sitting)",
-                      flush=True)
-            except Exception as e:  # noqa: BLE001
-                print(f"  WARN generation log not written: {e}", flush=True)
 
 
 if __name__ == "__main__":

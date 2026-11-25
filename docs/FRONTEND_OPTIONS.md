@@ -82,8 +82,10 @@ student's own attempt always at the centre.
 
 ## Steps (after R1 and R4)
 
-1. The command line, with a JSON answer for `status`, `refresh`, `mark` and `practice`.
-2. A plugin prototype for the owner: the four commands and the gap panel; desktop only.
+1. Done (2026-11-25): `scripts/pipeline.py` with `doctor`, `status`, `refresh`, `mark` and `practice`, each with
+   `--json`. It moves into the package in R1.
+2. A plugin prototype for the owner: the actions and the gap panel; desktop only. Source in `obsidian-plugin/`
+   (2026-11-25), to be built and tried after the exam.
 3. A classmate tries it on one unit (setup time, errors, whether the panel changes what they practise).
 4. Decide on mobile (read-only is likely enough) and on a classmate installer (Python plus the plugin from a release
    zip, or a community-plugin listing).

@@ -59,7 +59,8 @@ class Inputs:
 
     def rows(self) -> list[tuple[str, list[Path], str]]:
         """(kind, files, used by) for printing."""
-        note = lambda k: [self.notes[k]] if self.notes.get(k) else []
+        def note(k):
+            return [self.notes[k]] if self.notes.get(k) else []
         return [
             ("scope (official exam documents)", self.scope, "mocks, reconstructions, intel check"),
             ("lectures", self.lectures, "recall files, mocks, reconstructions, handbook figures"),
@@ -79,7 +80,8 @@ class Inputs:
 
 
 def resolve(u: dict) -> Inputs:
-    vnote = lambda key: unit_path(u, key) if unit_path(u, key).exists() else None
+    def vnote(key):
+        return unit_path(u, key) if unit_path(u, key).exists() else None
     return Inputs(
         scope=scope_files(u),
         lectures=find_sources(u, "lectures"),

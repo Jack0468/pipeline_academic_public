@@ -183,10 +183,11 @@ def main() -> None:
                     checked = "unchecked (the check's reply was incomplete)"
                 except (gemini.DailyQuotaExhausted, RuntimeError) as e:
                     print(f"  (solutions left unchecked: {str(e)[:150]})")
-            front = lambda kind: "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"year: {year}",
-                                            "source: recall + ai", "rank: 6", "share: never",
-                                            f"recall: \"{rec.name}\"", f"model: {gemini.used_model()}",
-                                            f"generated: {datetime.now(TZ):%Y-%m-%d}", "---", ""])
+            def front(kind):
+                return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"year: {year}",
+                                                        "source: recall + ai", "rank: 6", "share: never",
+                                                        f"recall: \"{rec.name}\"", f"model: {gemini.used_model()}",
+                                                        f"generated: {datetime.now(TZ):%Y-%m-%d}", "---", ""])
             warn = ("> [!warning] Reconstructed from memory after the exam. Wording, marks and every value tagged "
                     "[inferred] are best guesses. Real exam content: for your own revision only, never share or post it.\n\n")
             q_out.write_text(front("exam reconstruction") + "\n" + warn

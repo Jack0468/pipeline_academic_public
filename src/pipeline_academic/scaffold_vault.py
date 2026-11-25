@@ -173,7 +173,8 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     marks = json.loads((STATE / "marks.json").read_text("utf-8")) if (STATE / "marks.json").exists() else {}
     created = []
-    w = lambda path, text: created.append(path) if write_if_absent(path, text) else None
+    def w(path, text):
+        return created.append(path) if write_if_absent(path, text) else None
 
     w(VAULT / ".obsidian" / "snippets" / "pipeline_callouts.css", CALLOUT_CSS)
     w(VAULT / ".gitignore", ".obsidian/workspace*.json\n.obsidian/cache\n.trash/\n")

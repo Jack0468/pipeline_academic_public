@@ -126,7 +126,7 @@ def main() -> None:
                     "Your words outrank slide content. Where a transcription looks wrong, the PDF is the truth.", "",
                     f"## Your open questions ({len(confused)})",
                     "Things you marked as unclear while learning. Resolve each one before the exam.", ""]
-            head += [f"- [ ] {' '.join(l.lstrip('> ').strip() for l in c.strip().splitlines())}" for c in confused]
+            head += [f"- [ ] {' '.join(ln.lstrip('> ').strip() for ln in c.strip().splitlines())}" for c in confused]
             text = "\n".join(head) + "\n\n## Page by page\n\n" + body + "\n"
             okey = f"{u['code']}:written:{pdf.name}"
             sha = lambda t: hashlib.sha256(transcription_content(t).encode()).hexdigest()[:16]     # noqa: E731

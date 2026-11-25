@@ -161,7 +161,8 @@ def errata_review(inbox: Path) -> list[str]:
 
 def mock_papers(d: Path) -> list[Path]:
     """mock_exam_<n>.md papers in numeric order (not solutions, not attempts)."""
-    no = lambda p: int(re.fullmatch(r"mock_exam_(\d+)", p.stem).group(1))
+    def no(p):
+        return int(re.fullmatch(r"mock_exam_(\d+)", p.stem).group(1))
     return sorted((p for p in d.glob("mock_exam_*.md") if re.fullmatch(r"mock_exam_\d+", p.stem)), key=no)
 
 

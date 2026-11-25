@@ -93,7 +93,8 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     if not p.exists():
         return [], []
     from pipeline_academic.gcal_sync import parse_ics
-    t = lambda v: datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
+    def t(v):
+        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
     blocks, reviews = [], []
     for e in parse_ics(p):
         if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
@@ -133,7 +134,8 @@ def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
     brk = timedelta(minutes=cfg.get("break_min", 30))
     blocked = [(s - pad, e + pad) for s, e in raw] + [(s - bb, e + ba) for s, e in map(exam_window, units)]
     blocked += [(k["start"] - brk, k["end"] + brk) for k in under_way]
-    overlaps = lambda s, e: any(s < be and e > bs for bs, be in blocked)
+    def overlaps(s, e):
+        return any(s < be and e > bs for bs, be in blocked)
 
     sl = cfg.get("sleep") or {}
     wake_t, bed_t = hm(sl.get("wake", "07:30")), hm(sl.get("bed", "23:30"))
@@ -183,7 +185,8 @@ def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
             alt = pack([])               # B: busy day: pack from the start of the day instead
             if len(alt) > len(chosen):
                 chosen = alt
-        free = lambda s, e: fits(s, e, chosen)
+        def free(s, e):
+            return fits(s, e, chosen)
         slots += [{"start": s, "end": e, "moved": (s, e) not in prefs} for s, e in sorted(chosen)]
         if cfg.get("review_block"):
             s, e = at(d, hm(cfg["review_block"][0])), at(d, hm(cfg["review_block"][1]))
@@ -334,7 +337,7 @@ def calendar(events):
     for e in events:
         L += e
     L.append("END:VCALENDAR")
-    return "\r\n".join(ics_fold(l) for l in L) + "\r\n"
+    return "\r\n".join(ics_fold(ln) for ln in L) + "\r\n"
 
 
 def uid(*parts) -> str:

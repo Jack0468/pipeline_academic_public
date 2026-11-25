@@ -159,7 +159,7 @@ def lecture_labels(paths: list[Path]) -> dict[Path, str]:
     """Short labels L1, L2 … ; duplicates of a number get a/b suffixes; unnumbered keep their stem."""
     nums = [lecture_number(p) for p in paths]
     out, seen = {}, {}
-    for p, n in zip(paths, nums):
+    for p, n in zip(paths, nums, strict=False):
         if n is None:
             out[p] = p.stem.replace("___", " ").replace("_", " ")
             continue

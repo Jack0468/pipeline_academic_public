@@ -100,7 +100,7 @@ def publish(built: Path, dest: Path) -> Path:
         os.replace(partial, dest)
     except PermissionError:
         partial.unlink(missing_ok=True)
-        raise SystemExit(f"{dest} is open in another program: close it and run this again (nothing was changed)")
+        raise SystemExit(f"{dest} is open in another program: close it and run this again (nothing was changed)") from None
     return dest
 
 

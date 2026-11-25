@@ -93,7 +93,7 @@ def parse(html: str) -> dict:
         for tr in table.find_all("tr")[1:]:
             c = [clean(x.get_text(" ")) for x in tr.find_all(["th", "td"])]
             if len(c) >= 4:
-                cur = dict(zip(["type", "description", "weight", "due", "length", "ai"], c))
+                cur = dict(zip(["type", "description", "weight", "due", "length", "ai"], c, strict=False))
                 assess.append(cur)
             elif cur and c and c[0].startswith("Outcomes assessed"):
                 cur["outcomes"] = c[0].replace("Outcomes assessed:", "").strip()
@@ -116,7 +116,7 @@ def parse(html: str) -> dict:
             for tr in t.find_all("tr")[1:]:
                 c = [clean(x.get_text(" ")) for x in tr.find_all(["th", "td"])]
                 if len(c) >= 3:
-                    weeks.append(dict(zip(["week", "topic", "activity", "outcomes"], c + [""])))
+                    weeks.append(dict(zip(["week", "topic", "activity", "outcomes"], c + [""], strict=False)))
     d["schedule"] = weeks
 
     sc = s.find(lambda t: t.name == "h3" and clean(t.get_text()) == "Study commitment")

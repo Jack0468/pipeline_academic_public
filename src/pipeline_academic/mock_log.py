@@ -37,7 +37,7 @@ def summary(res: dict) -> dict:
     for m in METRICS:
         pairs = [(h["before"]["profile"] or {}).get(m) for h in replaced], [(h["after"]["profile"] or {}).get(m)
                                                                            for h in replaced]
-        diffs = [b - a for a, b in zip(*pairs) if a is not None and b is not None]
+        diffs = [b - a for a, b in zip(*pairs, strict=False) if a is not None and b is not None]
         deltas[m] = round(sum(diffs) / len(diffs), 2) if diffs else None
     return dict(
         questions_sent_back=len({(h["section"], h["question"]) for h in hist}),
@@ -77,7 +77,8 @@ def render(data: dict) -> str:
               "|---|---|---|---|---|---|---|---|---|"]
         for h in data["history"]:
             b, a = (h["before"] or {}).get("profile"), (h["after"] or {}).get("profile")
-            cell = lambda m: f"{_fmt(b, m)} -> {_fmt(a, m)}" if a else _fmt(b, m)
+            def cell(m):
+                return f"{_fmt(b, m)} -> {_fmt(a, m)}" if a else _fmt(b, m)
             status = h["status"] + (" (abandoned: the run failed and the section was rewritten)" if h.get("abandoned") else "")
             L.append(f"| {h['round']} | {h['question']} | {h['section'] or 'paper'} | {h['reason'].replace('|', '/')} | "
                      f"{status} | {cell('stem_words')} | {cell('givens')} | {cell('mark_steps')} | "

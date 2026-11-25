@@ -289,7 +289,8 @@ def main() -> None:
             continue
         inp = unit_inputs.resolve(u)
         scope, lectures, practice, own, hand, texts = inputs(u, inp)
-        has = lambda k: "yes" if inp.notes.get(k) else "NO"
+        def has(k):
+            return "yes" if inp.notes.get(k) else "NO"
         print(f"{u['code']}: {len(scope)} scope page(s), {len(lectures)} lectures, {len(practice)} practice PDFs, "
               f"{len(own)} own-work PDFs, {len(hand)} handwritten transcription(s); exam intel: {has('intel')}, "
               f"outline: {has('outline')}, canvas: {has('canvas')}  (full list: python scripts/unit_inputs.py "
@@ -323,8 +324,9 @@ def main() -> None:
         taken: set[str] = set()
         context = [gemini.context_name(t, taken) for t in texts]     # the names agy sees for the text blocks
         print(f"  context sent to the writers: {len(pdfs)} PDF(s) + text blocks {', '.join(context)}", flush=True)
-        write = lambda files, prompt, txt: with_retries(gemini.generate, files, prompt, txt, search=args.research)
-        for i in range(args.n):
+        def write(files, prompt, txt):
+            return with_retries(gemini.generate, files, prompt, txt, search=args.research)
+        for _i in range(args.n):
             n = free_number(outdir, mock_no(existing[-1]) if existing else 0)
             avoid = ""
             if existing:
@@ -431,7 +433,8 @@ def main() -> None:
             ckpt.unlink(missing_ok=True)
             print(f"  ok {q.name} + {s.name}", flush=True)
             try:                                      # the mock is saved; a logging problem must not lose it
-                norm = lambda b: " ".join(b.split())
+                def norm(b):
+                    return " ".join(b.split())
                 before_s, after_s = mock_writer.blocks(unchecked), mock_writer.blocks(solutions)
                 verify = dict(status=checked,
                               changed=[k for k, b in sorted(before_s.items()) if norm(after_s.get(k, "")) != norm(b)],

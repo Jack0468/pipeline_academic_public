@@ -159,7 +159,8 @@ def ensure_calendar(svc, state: dict) -> str:
 def parse_ics(path: Path) -> list[dict]:
     raw = path.read_text("utf-8").replace("\r\n", "\n")
     lines = re.sub(r"\n[ \t]", "", raw).split("\n")              # unfold continuation lines
-    unesc = lambda v: v.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+    def unesc(v):
+        return v.replace("\\n", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
     events, ev, in_alarm = [], None, False
     for ln in lines:
         if ln == "BEGIN:VEVENT":

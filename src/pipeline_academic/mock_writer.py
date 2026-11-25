@@ -117,7 +117,7 @@ def plan(u, mc_count: int) -> list[dict]:
     if rest > 0:
         secs.append(dict(kind="written", count=int(m.group(1)) if m else None, marks=rest))
     if len(secs) > 1:
-        for letter, s in zip("ABCD", secs):
+        for letter, s in zip("ABCD", secs, strict=False):
             s["id"] = letter
     first = 1
     for s in secs:                                   # numbering runs through the paper in section order
@@ -317,7 +317,8 @@ def load_checkpoint(path: Path | None, base: dict, secs: list[dict], rng) -> tup
     if data.get("seed") != base["seed"]:
         return {}, [], {}
     by_id = {s.get("id", ""): s for s in secs}
-    ints = lambda m: {int(k): v for k, v in m.items()}
+    def ints(m):
+        return {int(k): v for k, v in m.items()}
     done = {sid: dict(sec=by_id[sid], q=d["q"], qs=ints(d["qs"]), sols=ints(d["sols"]), key=ints(d["key"]))
             for sid, d in data["sections"].items() if sid in by_id}
     st = data["rng"]
@@ -350,13 +351,15 @@ def build(u, secs: list[dict], base: dict, pdfs: list[Path], texts: list[str], g
     for h in history:            # records from a section a failed run never finished: that section is rewritten
         if h["section"] not in done:
             h["abandoned"] = True
-    save = lambda: save_checkpoint(checkpoint, base, done, unresolved, rng,
-                                   journal=dict(history=history, calls=calls, provenance=prov))
+    def save():
+        return save_checkpoint(checkpoint, base, done, unresolved, rng,
+                                       journal=dict(history=history, calls=calls, provenance=prov))
 
     def timed(what: str, section: str, rnd: int, files, prompt, txt):
         t = time.monotonic()
-        record = lambda ok: calls.append(dict(what=what, section=section, round=rnd,
-                                              seconds=round(time.monotonic() - t, 1), ok=ok))
+        def record(ok):
+            return calls.append(dict(what=what, section=section, round=rnd,
+                                                      seconds=round(time.monotonic() - t, 1), ok=ok))
         try:
             out = generate(files, prompt, txt)
         except BaseException:

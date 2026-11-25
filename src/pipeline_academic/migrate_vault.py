@@ -186,7 +186,7 @@ def extend_hub(text: str, u: dict, available: set[str]) -> tuple[str, int]:
     start = text.index(head) + len(head)
     nxt = re.search(r"(?m)^(?:\r?\n)*## ", text[start:])
     at = start + (nxt.start() if nxt else len(text) - start)
-    return text[:at] + "".join(l + nl for l in missing) + text[at:], len(missing)
+    return text[:at] + "".join(ln + nl for ln in missing) + text[at:], len(missing)
 
 
 def plan_edits(u: dict, root: Path, moves: dict[str, str]) -> tuple[dict[Path, str], list[str]]:

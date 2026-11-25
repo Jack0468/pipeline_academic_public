@@ -345,7 +345,8 @@ def render(u: dict, d: dict) -> str:
     mf = d.get("module_files")
     if mf and mf["rows"]:
         base = unit_dir(u)
-        rel = lambda p: Path(p).relative_to(base).as_posix() if Path(p).is_relative_to(base) else Path(p).name
+        def rel(p):
+            return Path(p).relative_to(base).as_posix() if Path(p).is_relative_to(base) else Path(p).name
         missing = [r for r in mf["rows"] if r["status"] in ("new", "updated", "saved") and not r["in_sources"]]
         L += ["", "## Course files (Canvas modules)",
               f"Mirrored into the unit's OneDrive folder under `{CANVAS_DIR}/<module>/`: the ground truth for "

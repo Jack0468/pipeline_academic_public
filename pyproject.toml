@@ -50,7 +50,10 @@ select = ["E", "F", "W", "B", "I", "UP"]
 [tool.ruff.lint.per-file-ignores]
 # Known issues in the pipeline modules as of R0 (2026-11-25), so `ruff check` is clean and any NEW issue shows.
 # Each one goes in a later phase; remove it from this list when it does:
-#   E501 long lines, E731 lambdas in variables, E741 short names, B023 loop variables in closures,
-#   B905 zip without strict, B007 unused loop variables, B904 raise without from  -> R4
-# Cleared 2026-11-26: F401/I001 (unused and unsorted imports), B033, F541, UP037, UP017.
-"src/pipeline_academic/*.py" = ["E501", "E731", "E741", "B023", "B905", "B007", "B904"]
+#   E501 long lines: wrapped as each long function is split (R4), not by a blanket reformat, so the merge with the
+#        exam-season branch stays readable
+#   B023 loop variables in closures: each closure is defined and called in the same iteration (safe); they go when
+#        gen_practice_exam.main, plan_study.build_slots, extract_handwriting.main and mock_log are split (R4)
+# Cleared 2026-11-26: F401/I001, B033, F541, UP037, UP017, E731 (lambdas became defs), E741, B905 (zip strict=False,
+# the old behaviour), B007, B904.
+"src/pipeline_academic/*.py" = ["E501", "B023"]

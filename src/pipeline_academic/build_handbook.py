@@ -633,7 +633,8 @@ def page_info(body_pdf: Path, lines: list[str], line_pages: dict[int, int]) -> l
     import pymupdf
     secs = book_index.sections(lines)
     start = [(s, line_pages.get(s["line"])) for s in secs if line_pages.get(s["line"])]
-    name = lambda s: (f"\u00a7{s['key']} {plain(s['title'])}" if s["key"].isdigit() else plain(s["title"]))
+    def name(s):
+        return (f"\u00a7{s['key']} {plain(s['title'])}" if s["key"].isdigit() else plain(s["title"]))
     out = []
     doc = pymupdf.open(str(body_pdf))
     for pi, page in enumerate(doc):

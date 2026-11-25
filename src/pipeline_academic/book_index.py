@@ -343,7 +343,7 @@ def render(ix: Index) -> str:
     items = sorted(ix.e.items())
     disp = to_tex([d["term"] for _, d in items])
     by_letter: dict[str, list[str]] = defaultdict(list)
-    for (k, d), tex in zip(items, disp):
+    for (k, d), tex in zip(items, disp, strict=False):
         letter = k[0].upper() if k[0].isalpha() and not d["term"].startswith("$") else "Symbols and numbers"
         if d["see"]:
             body = f"\\emph{{see}} {to_tex([d['see']])[0]}"

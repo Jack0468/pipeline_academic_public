@@ -45,7 +45,7 @@ def ensure_page(units) -> str | None:
     """Create the page, or append lectures/units that are missing. Returns a note of what changed."""
     if not PAGE.exists():
         PAGE.parent.mkdir(parents=True, exist_ok=True)
-        PAGE.write_text(INTRO + "\n" + "\n".join(l for u in units for l in section(u)), "utf-8")
+        PAGE.write_text(INTRO + "\n" + "\n".join(ln for u in units for ln in section(u)), "utf-8")
         return "created"
     text = PAGE.read_text("utf-8")
     prog = read(units)

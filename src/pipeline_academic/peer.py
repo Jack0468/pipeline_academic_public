@@ -66,7 +66,7 @@ else:
         text_version,
     )
 
-SHARE_NAME = "usyd-course-notes"
+SHARE_NAME = os.environ.get("SHARE_NAME", "usyd-course-notes")   # the shared folder's usual name
 MARKER = ".peer_export"                 # written by share_vault.py; identifies the shared folder
 INBOX = "_submissions"                  # the only folder classmates can write to
 MIN_N = 5                               # nothing but the count is published below this many attempts

@@ -34,13 +34,15 @@ from pipeline_academic.paths import (  # noqa: F401
     REPO,
     STATE,
     STUDY_ICS,
+    TIMEZONE,
+    UNIT_OUTLINE_URL,
     VAULT,
     layout,
     unit_rel,
 )
 from pipeline_academic.vault import markdown
 
-TZ = ZoneInfo("Australia/Sydney")
+TZ = ZoneInfo(TIMEZONE)
 
 
 def load_yaml(path: Path) -> dict:

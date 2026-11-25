@@ -30,3 +30,23 @@ def test_only_settings_reads_env_files():
 def test_every_command_shim_loads_env_first():
     shims = sorted((Path(__file__).parents[1] / "scripts").glob("*.py"))
     assert shims and all("settings.load_env()" in p.read_text("utf-8") for p in shims)
+
+
+def test_university_details_come_from_the_environment(tmp_path):
+    """R5: another university sets its time zone, outline URL and share name; nothing in code changes."""
+    import json
+    import os
+    import subprocess
+    import sys
+    env = dict(os.environ, PIPELINE_TIMEZONE="Europe/London", SHARE_NAME="uni-notes",
+               UNIT_OUTLINE_URL="https://example.edu/units/{code}/{year}/{session}", PYTHONPATH=str(PKG.parent))
+    code = ("import json; from pipeline_academic import common, fetch_unit_outline, peer; "
+            "print(json.dumps([str(common.TZ), fetch_unit_outline.BASE, peer.SHARE_NAME]))")
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=tmp_path)
+    assert json.loads(out.stdout) == ["Europe/London", "https://example.edu/units/{code}/{year}/{session}", "uni-notes"]
+
+
+def test_the_defaults_are_sydney():
+    from pipeline_academic import common, fetch_unit_outline
+    assert str(common.TZ) == "Australia/Sydney"
+    assert fetch_unit_outline.BASE == "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"

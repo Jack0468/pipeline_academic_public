@@ -115,3 +115,24 @@ def test_readme_example_prefers_an_upcoming_unit():
     assert sv.readme_example([past, soon], [(past, 3), (soon, 1)]) == ("NEW1002", 1)
     assert sv.readme_example([past], [(past, 3)]) == ("OLD1001", 3)
     assert sv.readme_example([], []) == ("ABCD1234", 1)
+
+
+@pytest.mark.parametrize("raw, cleaned", [
+    ("L3 p14, Formula Sheet Group 20; Practical 3 marker notes", "L3 p14, Formula Sheet Group 20"),
+    ("L3 p54-57 (mirrors Assignment 1 Q4 & Q5)", "L3 p54-57"),
+    ("L2 p14, Formula Sheet Group 7; student notes p2", "L2 p14, Formula Sheet Group 7"),
+    ("Adapted from Lecture 2 (EIRP, antenna efficiency, and Friis transmission), Lecture 3 (PLF)",
+     "Adapted from Lecture 2 (EIRP, antenna efficiency, and Friis transmission), Lecture 3 (PLF)"),
+    ("handwritten notes p3", "lecture slides"),
+    ("L8 p. 12, past-paper style (intel)", "L8 p. 12, past-paper style"),
+], ids=["marker notes", "assignment", "student notes", "commas in parentheses", "nothing public left", "intel"])
+def test_clean_source_keeps_only_public_sources(raw, cleaned):
+    assert sv.clean_source(raw) == cleaned
+
+
+def test_cleaned_fixture_mock_passes_the_guards(mock_md):
+    import re
+    for raw in mock_md:
+        out = sv.clean(sv.clean_mock(raw), set())
+        assert not [g for g in sv.MOCK_GUARD if re.search(g, out)] and not sv.personal_hits(out)
+        assert len(re.findall(r"^## Question \d+", raw, re.M)) == len(re.findall(r"^## Question \d+", out, re.M))

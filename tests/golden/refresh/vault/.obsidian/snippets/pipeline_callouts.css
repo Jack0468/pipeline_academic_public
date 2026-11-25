@@ -1,0 +1,6 @@
+/* pipeline_academic callouts: enable in Settings > Appearance > CSS snippets */
+.callout[data-callout="mine"]     { --callout-color: 46, 160, 67;  --callout-icon: lucide-pen-line; }
+.callout[data-callout="confused"] { --callout-color: 220, 80, 60;  --callout-icon: lucide-circle-help; }
+.callout[data-callout="check"]    { --callout-color: 230, 160, 30; --callout-icon: lucide-alert-triangle; }
+.callout[data-callout="answer"]   { --callout-color: 120, 120, 120; --callout-icon: lucide-eye-off; }
+.callout[data-callout="trap"]     { --callout-color: 200, 60, 160; --callout-icon: lucide-zap; }

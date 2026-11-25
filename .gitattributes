@@ -1,0 +1,2 @@
+# Golden files are compared byte for byte (tests/test_golden_refresh.py): no newline conversion.
+tests/golden/** -text

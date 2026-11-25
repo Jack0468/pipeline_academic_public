@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 import yaml
 
 from pipeline_academic.fsutil import atomic_write_text
+
 # Re-exported: many modules import these locations from common (R4 passes them in as settings instead).
 from pipeline_academic.paths import (  # noqa: F401
     CALENDAR_DIR,

@@ -8,8 +8,8 @@ import builtins
 
 import pytest
 
-import gen_practice_exam as g
-import unit_inputs as ui
+from pipeline_academic import gen_practice_exam as g
+from pipeline_academic import unit_inputs as ui
 
 UID = "2026_sc2_abcd1002"
 

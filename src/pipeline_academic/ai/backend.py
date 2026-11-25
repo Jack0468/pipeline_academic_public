@@ -32,11 +32,11 @@ class GeminiBackend:
     """agy or the Gemini API (GEMINI_BACKEND), through gemini.py."""
 
     def generate(self, pdfs, prompt, texts=None, temperature=0.3, search=False) -> str:
-        import gemini
+        from pipeline_academic import gemini
         return gemini.generate(pdfs, prompt, texts=texts, temperature=temperature, search=search)
 
     def model(self) -> str:
-        import gemini
+        from pipeline_academic import gemini
         return gemini.used_model()
 
 
@@ -110,7 +110,7 @@ def _say(msg: str) -> None:
 def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, log: Callable[[str], None] = _say, **kw):
     """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion and a pending hand-off
     are not retried."""
-    import gemini
+    from pipeline_academic import gemini
     for attempt in range(1, tries + 1):
         try:
             return fn(*a, **kw)

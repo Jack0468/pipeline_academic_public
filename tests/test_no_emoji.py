@@ -1,7 +1,7 @@
 """common.no_emoji: words for known emojis, other pictographs dropped, nothing else in the text changed."""
 from __future__ import annotations
 
-import common
+from pipeline_academic import common
 
 
 def test_known_emojis_become_words():

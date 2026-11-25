@@ -1,7 +1,7 @@
 """course_inventory.py: parsing folder names and Canvas terms, merging the sources, and the checks. No network."""
 from __future__ import annotations
 
-import course_inventory as ci
+from pipeline_academic import course_inventory as ci
 
 
 def test_folder_names_in_both_cases():
@@ -66,7 +66,7 @@ def test_render_never_shows_marks():
 
 
 def test_past_courses_skip_configured_closed_and_undated_units(tmp_path):
-    from canvas_sync import past_courses
+    from pipeline_academic.canvas_sync import past_courses
     cw = tmp_path / "cw"
     inv = {"units": [
         {"id": "2025_sc2_abcd2104", "code": "ABCD2104", "pipeline": ["indexed"],

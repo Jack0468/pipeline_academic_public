@@ -6,10 +6,10 @@ from __future__ import annotations
 
 import pytest
 
-import book_index
-import build_handbook as b
-import gen_practice_exam as g
-import mock_writer as mw
+from pipeline_academic import book_index
+from pipeline_academic import build_handbook as b
+from pipeline_academic import gen_practice_exam as g
+from pipeline_academic import mock_writer as mw
 
 # --- givens that hand over a conversion the question asks for -------------------------------------------------
 

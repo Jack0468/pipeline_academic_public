@@ -1,7 +1,7 @@
 """tutorial_attempts.py: questions on a sheet, labels in your notes, and a checklist that keeps your ticks."""
 from __future__ import annotations
 
-import tutorial_attempts as ta
+from pipeline_academic import tutorial_attempts as ta
 
 
 def test_sheet_questions_in_order_only():
@@ -19,7 +19,7 @@ def test_labels_from_headings_and_line_starts_only():
 
 
 def checklist(tmp_path, monkeypatch, ev):
-    import tutorial_attempts
+    from pipeline_academic import tutorial_attempts
     monkeypatch.setattr(tutorial_attempts, "VAULT", tmp_path)
     monkeypatch.setattr(tutorial_attempts, "unit_path",
                         lambda u, key: tmp_path / ("practice/tutorial_attempts.md" if key == "tutorial_attempts"

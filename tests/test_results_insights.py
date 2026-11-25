@@ -4,7 +4,7 @@ from __future__ import annotations
 import openpyxl
 import pytest
 
-import results_insights as ri
+from pipeline_academic import results_insights as ri
 
 
 def workbook(path):

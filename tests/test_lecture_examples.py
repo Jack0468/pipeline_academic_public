@@ -1,7 +1,7 @@
 """lecture_examples.py: parsing the model's reply, without the answer and within the PDF's pages."""
 from __future__ import annotations
 
-import lecture_examples as le
+from pipeline_academic import lecture_examples as le
 
 REPLY = """### p.8 · Link power budget
 **Type:** worked example

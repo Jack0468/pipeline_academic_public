@@ -6,12 +6,8 @@ and vault/markdown.py replaced the copies, so they pin the exact bytes.
 """
 from __future__ import annotations
 
-import canvas_sync
-import common
-import gen_practice_exam as g
-import grade_practice
-import grade_recall
-import progress
+from pipeline_academic import canvas_sync, common, grade_practice, grade_recall, progress
+from pipeline_academic import gen_practice_exam as g
 
 U = "utf-8"
 LOG = "---\nunit: ABCD1003\ntype: error log\n---\n# ABCD1003 error log\n\n| Date | x |\n|---|---|\n"

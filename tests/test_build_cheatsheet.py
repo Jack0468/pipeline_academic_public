@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-import build_cheatsheet as bc
+from pipeline_academic import build_cheatsheet as bc
 
 
 def unit(sheet: str) -> dict:

@@ -6,8 +6,8 @@ import re
 
 import pytest
 
-import common
-import knowledge_gaps as kg
+from pipeline_academic import common
+from pipeline_academic import knowledge_gaps as kg
 
 SOLUTIONS = ("---\nunit: ABCD1003\ntype: mock solutions\n---\n## Question 1\nworked\n*Source: L1 p3*\n\n"
              "## Question 2\nworked\n*Source: L2 p4; L3 p9 (and Tutorial 2)*\n")
@@ -64,7 +64,7 @@ def test_errors_alone_make_a_lecture_shaky():
 
 
 def test_the_cheat_sheet_draft_gets_the_gaps(unit_cfg, sandbox):
-    import build_cheatsheet
+    from pipeline_academic import build_cheatsheet
     world(unit_cfg, sandbox)
     hb = common.unit_path(unit_cfg, "handbook")
     hb.parent.mkdir(parents=True, exist_ok=True)
@@ -74,7 +74,7 @@ def test_the_cheat_sheet_draft_gets_the_gaps(unit_cfg, sandbox):
 
 
 def test_mocks_get_the_gaps_in_their_weak_points(unit_cfg, sandbox):
-    import gen_practice_exam
+    from pipeline_academic import gen_practice_exam
     world(unit_cfg, sandbox)
     wp = gen_practice_exam.weak_points(unit_cfg)
     assert "Knowledge gaps per lecture" in wp and "- L2: gap" in wp and "- L4: untested" in wp
@@ -82,5 +82,5 @@ def test_mocks_get_the_gaps_in_their_weak_points(unit_cfg, sandbox):
 
 
 def test_no_gap_block_without_evidence(unit_cfg):
-    import gen_practice_exam
+    from pipeline_academic import gen_practice_exam
     assert "Knowledge gaps" not in gen_practice_exam.weak_points(unit_cfg)

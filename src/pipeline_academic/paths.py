@@ -17,7 +17,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]          # src/pipeline_academic/paths.py -> the repo
 PROMPTS = REPO / "prompts"
 
 load_dotenv(REPO / ".env")

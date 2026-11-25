@@ -9,7 +9,7 @@ import json
 
 import pytest
 
-import canvas_sync as cs
+from pipeline_academic import canvas_sync as cs
 
 UID = "2026_sc2_abcd1002"
 

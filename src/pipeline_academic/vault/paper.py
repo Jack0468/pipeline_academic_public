@@ -27,7 +27,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from vault.markdown import front_matter
+from .markdown import front_matter
 
 SPLIT = "=====SOLUTIONS====="
 # The separator the prompts ask for, plus the near-misses models write instead ("===== SOLUTIONS =====",

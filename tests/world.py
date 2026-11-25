@@ -15,8 +15,8 @@ from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
-import common
 from conftest import FIXTURES, SANDBOX
+from pipeline_academic import common
 
 NOW = datetime(2099, 11, 16, 10, 17, tzinfo=common.TZ)          # a Monday, between the first exam and the others
 

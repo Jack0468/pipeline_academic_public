@@ -1,0 +1,173 @@
+"""One command for everything a front end needs (docs/FRONTEND_OPTIONS.md; the start of REFACTOR_PLAN R4).
+
+    python scripts/pipeline.py doctor     is everything set up? each problem with its fix, in plain words
+    python scripts/pipeline.py status     units, days to each exam, knowledge gaps, the next study blocks
+    python scripts/pipeline.py refresh    the zero-AI daily steps: marks, plan, vault pages, pacing, links, gaps
+    python scripts/pipeline.py mark       mark new scanned attempts (recall and practice; uses AI)
+    python scripts/pipeline.py practice --unit ABCD1234    a new mock exam on your gaps (uses AI)
+
+Add --json for one machine-readable answer on the last line (the Obsidian plugin reads it); without it the output
+is for people. The step commands run the existing scripts, so their behaviour is unchanged.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"     # the command shims (refresh.ps1 runs the same)
+REFRESH = ["marks", "plan_study", "scaffold_vault", "pace_recall", "link_slides", "link_tutorials", "knowledge_gaps"]
+MARK = ["grade_recall", "grade_practice"]
+UNIT_STEPS = {"pace_recall", "link_slides", "link_tutorials", "knowledge_gaps", "grade_recall", "grade_practice"}
+
+
+# --- doctor --------------------------------------------------------------------------------------------------
+
+def check(name: str, ok: bool, fix: str = "", level: str = "fail") -> dict:
+    return {"check": name, "status": "ok" if ok else level, "fix": "" if ok else fix}
+
+
+def doctor() -> list[dict]:
+    """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
+    out = [check("Python 3.10 or newer", sys.version_info >= (3, 10), "Install Python 3.12 (python.org), then "
+                 "run the command again with it.")]
+    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pymupdf", "pymupdf"), ("dotenv", "python-dotenv")):
+        out.append(check(f"package {what}", importlib.util.find_spec(mod) is not None,
+                         f"Install it: python -m pip install {what}"))
+    if any(c["status"] != "ok" for c in out):
+        return out                                    # the rest needs the packages
+    from pipeline_academic import paths
+    units = sorted((paths.CONFIG / "units").glob("*.yaml"))
+    out.append(check("your config folder", paths.CONFIG.is_dir(),
+                     f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
+                     f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"))
+    out.append(check("at least one unit", bool(units),
+                     "Add one file per unit to config/units/ (config.example/units/ shows every field)."))
+    if units:
+        from pipeline_academic import common
+        from pipeline_academic import unit_config
+        bad = [p.name for p in units if unit_config.problems(common.load_yaml(p))]
+        out.append(check("unit configs are valid", not bad, "Fix " + ", ".join(bad) + ": run `python scripts/"
+                         "pipeline.py status` to see each problem."))
+    out.append(check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
+                     f"Looked in: {paths.VAULT}"))
+    out.append(check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
+                     "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn"))
+    backend = os.environ.get("GEMINI_BACKEND", "api").lower()
+    if backend == "agy":
+        found = shutil.which("agy") or shutil.which("agy.exe")
+        out.append(check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
+                         "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn"))
+    else:
+        out.append(check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
+                         "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still "
+                         "work; marking and new practice don't.", level="warn"))
+    return out
+
+
+# --- status --------------------------------------------------------------------------------------------------
+
+def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
+    """The next study blocks from out/calendar/study_plan.ics (plan_study.py)."""
+    from pipeline_academic import paths
+    if not paths.STUDY_ICS.exists():
+        return []
+    from datetime import timezone
+
+    from pipeline_academic.common import TZ
+    from pipeline_academic.gcal_sync import parse_ics
+    out = []
+    for e in parse_ics(paths.STUDY_ICS):
+        if "DTSTART" not in e or e.get("SUMMARY", "").startswith("EXAM"):
+            continue
+        start = datetime.strptime(e["DTSTART"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+        end = datetime.strptime(e["DTEND"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+        if end > now:
+            out.append({"title": e.get("SUMMARY", ""), "start": start.isoformat(timespec="minutes"),
+                        "end": end.isoformat(timespec="minutes")})
+    return sorted(out, key=lambda b: b["start"])[:limit]
+
+
+def status(now: datetime | None = None) -> dict:
+    from pipeline_academic import common
+    from pipeline_academic import knowledge_gaps
+    from pipeline_academic import paths
+    now = now or datetime.now(common.TZ)
+    units = []
+    for u in common.load_units():
+        sat = common.exam_over(u, now)
+        row = {"code": u["code"], "name": u.get("name", ""), "exam": u["exam"]["start_dt"].isoformat(timespec="minutes"),
+               "days_to_exam": (u["exam"]["start_dt"].date() - now.date()).days, "sat": sat}
+        if not sat:
+            ev = knowledge_gaps.for_unit(u)
+            row["gaps"] = {s: sorted(e.label for e in ev.values() if e.status == s)
+                           for s in ("gap", "shaky", "untested", "solid")}
+            note = common.unit_path(u, "knowledge_gaps")
+            row["gaps_note"] = note.relative_to(paths.VAULT).as_posix() if note.exists() else ""
+        units.append(row)
+    return {"now": now.isoformat(timespec="minutes"), "units": units, "next_blocks": upcoming_blocks(now)}
+
+
+# --- steps ---------------------------------------------------------------------------------------------------
+
+def run_steps(steps: list[tuple[str, list[str]]], runner=None, echo=True) -> list[dict]:
+    """Run each script in turn; one failing step doesn't stop the others. -> [{step, ok, code}]"""
+    def default(script: str, args: list[str]) -> int:
+        cmd = [sys.executable, str(SCRIPTS / f"{script}.py"), *args]
+        return subprocess.run(cmd, cwd=SCRIPTS.parent, stdout=None if echo else sys.stderr).returncode
+    runner = runner or default
+    results = []
+    for script, args in steps:
+        print(f"== {script}", flush=True, file=sys.stdout if echo else sys.stderr)   # --json: progress on stderr
+        code = runner(script, args)
+        results.append({"step": script, "ok": code == 0, "code": code})
+    return results
+
+
+def main(argv: list[str] | None = None) -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
+    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice"])
+    ap.add_argument("--unit", nargs="*", help="limit to these unit codes")
+    ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
+    a = ap.parse_args(argv)
+    unit_args = ["--unit", *a.unit] if a.unit else []
+    if a.command == "doctor":
+        result = {"checks": doctor()}
+        ok = all(c["status"] != "fail" for c in result["checks"])
+        if not a.json:
+            for c in result["checks"]:
+                print(f"  {c['status']:<4} {c['check']}" + (f": {c['fix']}" if c["fix"] else ""))
+    elif a.command == "status":
+        result, ok = status(), True
+        if not a.json:
+            for u in result["units"]:
+                line = f"  {u['code']} {u['name']}: exam in {u['days_to_exam']} day(s)"
+                if u["sat"]:
+                    line = f"  {u['code']} {u['name']}: exam sat"
+                elif u.get("gaps"):
+                    line += f"; gaps {', '.join(u['gaps']['gap']) or 'none'}; untested {len(u['gaps']['untested'])}"
+                print(line)
+            for b in result["next_blocks"]:
+                print(f"  next: {b['start'][:16].replace('T', ' ')} {b['title']}")
+    else:
+        if a.command == "practice" and not a.unit:
+            ap.error("practice needs --unit CODE (one new mock for that unit)")
+        steps = {"refresh": [(s, unit_args if s in UNIT_STEPS else []) for s in REFRESH],
+                 "mark": [(s, unit_args) for s in MARK],
+                 "practice": [("gen_practice_exam", unit_args)]}[a.command]
+        result = {"steps": run_steps(steps, echo=not a.json)}
+        ok = all(s["ok"] for s in result["steps"])
+    if a.json:
+        print(json.dumps({"command": a.command, "ok": ok, **result}, ensure_ascii=False))
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

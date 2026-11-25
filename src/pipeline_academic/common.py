@@ -19,10 +19,10 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from fsutil import atomic_write_text
+from pipeline_academic.fsutil import atomic_write_text
 
-from vault import markdown
-from paths import (CALENDAR_DIR, CONFIG, CURRENT_LAYOUT, EXAMS_ICS, LAYOUTS, ONEDRIVE_COURSEWORK, OUT, PROMPTS, REPO,
+from pipeline_academic.vault import markdown
+from pipeline_academic.paths import (CALENDAR_DIR, CONFIG, CURRENT_LAYOUT, EXAMS_ICS, LAYOUTS, ONEDRIVE_COURSEWORK, OUT, PROMPTS, REPO,
                    STATE, STUDY_ICS, VAULT, layout, unit_rel)
 
 TZ = ZoneInfo("Australia/Sydney")
@@ -42,7 +42,7 @@ def load_units(only: list[str] | None = None) -> list[dict]:
 
     A config with problems (unit_config.py) is left out with a warning that names each one, so one half-written
     file can't stop a run for the other units; asking for that unit by name stops the command instead."""
-    import unit_config
+    from pipeline_academic import unit_config
     wanted = {o.lower() for o in only or []}
     units = []
     for p in sorted((CONFIG / "units").glob("*.yaml")):

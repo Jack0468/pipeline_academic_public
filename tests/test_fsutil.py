@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-import fsutil
+from pipeline_academic import fsutil
 
 
 def test_same_bytes_as_write_text(tmp_path):

@@ -10,10 +10,9 @@ import random
 
 import pytest
 
-import gemini
-import gen_practice_exam as g
-import mock_log
-import mock_writer as mw
+from pipeline_academic import gemini, mock_log
+from pipeline_academic import gen_practice_exam as g
+from pipeline_academic import mock_writer as mw
 
 
 def _word(k: int, i: int, tag: str) -> str:

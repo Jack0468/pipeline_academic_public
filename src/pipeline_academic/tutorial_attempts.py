@@ -25,7 +25,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from common import TZ, VAULT, no_emoji, unit_path
+from pipeline_academic.common import TZ, VAULT, no_emoji, unit_path
 
 QSTART = re.compile(r"(?m)^\s*(\d{1,2})\.\s+\S")
 TITLE_LABEL = re.compile(r"(?i)\b(?:question|q|problem)\s*\.?\s*(\d{1,2})\b")

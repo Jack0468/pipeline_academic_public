@@ -16,13 +16,8 @@ from pathlib import Path
 
 import pytest
 
-import common
-import link_slides
-import marks
-import pace_recall
-import plan_study
-import scaffold_vault
 import world
+from pipeline_academic import common, link_slides, marks, pace_recall, plan_study, scaffold_vault
 
 UPDATE = os.environ.get("UPDATE_GOLDEN") == "1"
 
@@ -80,14 +75,13 @@ def test_marks_work_back_from_the_target(refreshed, sandbox):
 
 
 
-SCRIPTS = Path(__file__).parents[1] / "scripts"
+SCRIPTS = Path(__file__).parents[1] / "src" / "pipeline_academic"   # the shared tool is copied from here
 TOOL = ["peer.py", "vault/__init__.py", "vault/markdown.py", "vault/paper.py"]     # the classmates' tool
 
 
 @pytest.fixture
 def exported(refreshed, sandbox, monkeypatch, capsys):
-    import peer
-    import share_vault
+    from pipeline_academic import peer, share_vault
     share = sandbox["out"].parent / "share"
     monkeypatch.setenv("SHARE_PATH", str(share))
     world.freeze(monkeypatch, share_vault, peer)

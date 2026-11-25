@@ -13,8 +13,8 @@ appends lectures that are new since it was made, without touching existing ticks
 """
 from __future__ import annotations
 
-from common import VAULT, find_sources, lecture_labels
-from vault import progress as page_md
+from pipeline_academic.common import VAULT, find_sources, lecture_labels
+from pipeline_academic.vault import progress as page_md
 
 PAGE = VAULT / "00_dashboard" / "progress.md"
 INTRO = """---

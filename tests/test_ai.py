@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-import gemini
-from ai import backend, schema, tasks
+from pipeline_academic import gemini
+from pipeline_academic.ai import backend, schema, tasks
 
 REPLIES = Path(__file__).parent / "fixtures" / "replies"
 GOOD = (REPLIES / "grade_recall_good.md").read_text("utf-8")

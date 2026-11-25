@@ -6,11 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-import check_vault
-import common
-import migrate_vault as mv
-import paths
-import scaffold_vault
+from pipeline_academic import check_vault, common, paths, scaffold_vault
+from pipeline_academic import migrate_vault as mv
 
 CONFIG = """code: ABCD1002
 name: Example unit

@@ -22,8 +22,8 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from common import PROMPTS, fill, unit_path
-from vault import paper, recall
+from pipeline_academic.common import PROMPTS, fill, unit_path
+from pipeline_academic.vault import paper, recall
 
 SPLIT = paper.SPLIT
 MAX_ROUNDS = 3
@@ -375,7 +375,7 @@ def build(u, secs: list[dict], base: dict, pdfs: list[Path], texts: list[str], g
             continue
         key = {}
         if s["kind"] == "mc":
-            from gen_practice_exam import answer_key
+            from pipeline_academic.gen_practice_exam import answer_key
             letters = answer_key(s["count"], rng)
             key = {s["first"] + i: L for i, L in enumerate(letters)}
         other = "\n\n".join(heading(d["q"]) + "\n" + "\n\n".join(d["qs"].values()) for d in done.values())

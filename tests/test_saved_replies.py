@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-import grade_recall
-import mock_writer as mw
+from pipeline_academic import grade_recall
+from pipeline_academic import mock_writer as mw
 
 REPLIES = Path(__file__).parent / "fixtures" / "replies"
 

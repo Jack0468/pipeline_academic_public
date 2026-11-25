@@ -1,9 +1,7 @@
 """Your shorthand legend for handwriting transcription (scripts/notation.py)."""
 from __future__ import annotations
 
-import common
-import notation
-import unit_config
+from pipeline_academic import common, notation, unit_config
 
 
 def test_defaults_and_a_unit_symbol():

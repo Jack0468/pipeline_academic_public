@@ -9,9 +9,7 @@ import sys
 
 import pytest
 
-import common
-import gemini
-import ingest_intel
+from pipeline_academic import common, gemini, ingest_intel
 
 UID = "2026_sc2_abcd1002"
 

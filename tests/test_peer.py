@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-import peer
+from pipeline_academic import peer
 
 # ---------------------------------------------------------------------------------------------------------------
 # Question IDs and parsing

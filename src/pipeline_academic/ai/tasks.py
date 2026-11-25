@@ -14,8 +14,8 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from ai import schema
-from vault import paper
+from pipeline_academic.ai import schema
+from pipeline_academic.vault import paper
 
 SUMMARY = re.compile(r"```json\s*(\{.*?\})\s*```\s*$", re.S)
 RETRY_NOTE = ("\n\nYOUR PREVIOUS REPLY COULD NOT BE USED: {problems}. Write the whole reply again, following the "

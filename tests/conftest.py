@@ -32,7 +32,7 @@ for _var in ("SHARE_PATH", "SHARE_INBOX", "OneDriveCommercial", "OneDrive", "One
     os.environ.pop(_var, None)
 os.environ["PEER_HOME"] = str(SANDBOX / "peer_home")
 
-import paths  # noqa: E402  (after the environment is set, on purpose)
+from pipeline_academic import paths  # noqa: E402  (after the environment is set, on purpose)
 
 assert paths.VAULT == LOCATIONS["VAULT_PATH"] and paths.ONEDRIVE_COURSEWORK == LOCATIONS["ONEDRIVE_COURSEWORK"]
 assert paths.STATE == LOCATIONS["PIPELINE_STATE"] and paths.CONFIG == LOCATIONS["PIPELINE_CONFIG"]
@@ -59,7 +59,7 @@ def clean_sandbox(monkeypatch, tmp_path):
 @pytest.fixture(autouse=True)
 def no_ai_calls(monkeypatch):
     """A test that reaches the real AI backend fails at once instead of spending quota."""
-    import gemini
+    from pipeline_academic import gemini
 
     def refuse(*a, **k):
         raise AssertionError("a test called the real AI backend; pass a fake model instead")
@@ -105,7 +105,7 @@ sources:
 @pytest.fixture
 def unit_cfg(sandbox) -> dict:
     """Writes the synthetic unit config and returns it loaded through common.load_units."""
-    import common
+    from pipeline_academic import common
     (sandbox["config"] / "units" / "2099_sc2_abcd1003.yaml").write_text(UNIT_YAML, "utf-8")
     return common.load_units(["ABCD1003"])[0]
 

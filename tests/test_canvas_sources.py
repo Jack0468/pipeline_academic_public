@@ -1,8 +1,8 @@
 """The Canvas mirror as the source of lectures and tutorials: solutions detection, relabelling, the vault cache."""
 from __future__ import annotations
 
-import adopt_sources as ad
-from common import prune_cache, solutions_start
+from pipeline_academic import adopt_sources as ad
+from pipeline_academic.common import prune_cache, solutions_start
 
 
 def test_solutions_start_finds_the_heading_page():
@@ -62,7 +62,7 @@ def test_log_edit_appends_to_front_matter_lists():
 
 
 def test_transcription_found_by_original_and_header_ignored(tmp_path, monkeypatch):
-    import common
+    from pipeline_academic import common
     src = tmp_path / "sources"
     src.mkdir()
     monkeypatch.setattr(common, "unit_path", lambda u, key: src)
@@ -90,7 +90,7 @@ def test_prune_cache_keeps_current_copies_only(tmp_path):
 def test_name_key_drops_only_canvas_repeat_suffixes():
     from pathlib import Path
 
-    from common import name_key
+    from pipeline_academic.common import name_key
     assert name_key(Path("ELEC_Tutorial_6-4.pdf")) == name_key(Path("ELEC_Tutorial_6.pdf")) == "elec_tutorial_6"
     assert name_key(Path("ELEC___Lecture_9-7-1.pdf")) == "elec_lecture_9"
     assert name_key(Path("ELEC_Tutorial_6-4.pdf")) != name_key(Path("ELEC_Tutorial_7-1.pdf"))
@@ -101,7 +101,7 @@ def test_canvas_token_is_not_sent_to_another_host_on_redirect():
     """File downloads can redirect to a signed S3 URL, which rejects a second auth mechanism (HTTP 400)."""
     import urllib.request
 
-    from canvas_sync import _NoAuthOffSite
+    from pipeline_academic.canvas_sync import _NoAuthOffSite
     h = _NoAuthOffSite()
     req = urllib.request.Request("https://canvas.example.edu/files/1", headers={"Authorization": "Bearer x"})
     off = h.redirect_request(req, None, 302, "", {}, "https://bucket.s3.example.com/f?X-Amz-Signature=1")

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-import gemini
+from pipeline_academic import gemini
 
 
 def test_context_names_are_readable_and_unique():

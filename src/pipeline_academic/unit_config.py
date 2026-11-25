@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from ai.schema import errors
+from pipeline_academic.ai.schema import errors
 
 STR, INT, NUM = {"type": "string"}, {"type": "integer"}, {"type": "number"}
 STRINGS = {"type": "array", "items": STR}

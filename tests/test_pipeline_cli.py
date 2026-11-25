@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import json
 
-import common
-import pipeline
 import world
+from pipeline_academic import common, pipeline
 
 
 def test_doctor_says_what_to_fix(sandbox, capsys):

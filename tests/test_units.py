@@ -9,12 +9,11 @@ from pathlib import Path
 
 import pytest
 
-import common
-import plan_study
-import scaffold_vault
-import worked_examples as w
+from pipeline_academic import common, plan_study, scaffold_vault
+from pipeline_academic import worked_examples as w
 
 SCRIPTS = Path(__file__).parents[1] / "scripts"
+PKG = Path(__file__).parents[1] / "src" / "pipeline_academic"
 NOW = datetime.now(common.TZ)
 
 
@@ -45,7 +44,7 @@ WRITERS = ("gen_recall", "extract_handwriting", "build_handbook", "canvas_sync",
 
 @pytest.mark.parametrize("name", WRITERS)
 def test_content_writers_use_the_freeze(name):
-    src = (SCRIPTS / f"{name}.py").read_text("utf-8")
+    src = (PKG / f"{name}.py").read_text("utf-8")
     assert "work_units(" in src and "--allow-sat" in src
     assert "load_units(args.unit)" not in src and "load_units(a.unit)" not in src
 
@@ -93,7 +92,7 @@ def test_worked_example_headings_and_maths_checks():
 
 
 def test_worked_examples_obey_the_freeze_and_need_a_unit():
-    src = (SCRIPTS / "worked_examples.py").read_text("utf-8")
+    src = (PKG / "worked_examples.py").read_text("utf-8")
     assert "work_units(a.unit, a.allow_sat)" in src and "required=True" in src
 
 
@@ -124,6 +123,6 @@ def test_a_broken_config_is_left_out_with_a_warning(unit_cfg, sandbox, capsys):
 def test_the_example_config_is_valid():
     import yaml
 
-    import unit_config
+    from pipeline_academic import unit_config
     for p in (Path(__file__).parents[1] / "config.example" / "units").glob("*.yaml"):
         assert unit_config.problems(yaml.safe_load(p.read_text("utf-8"))) == []

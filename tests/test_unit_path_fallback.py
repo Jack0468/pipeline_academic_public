@@ -1,7 +1,7 @@
 """unit_path on a layout-1 unit finds a file already kept where the standard layout puts it."""
 from __future__ import annotations
 
-import common
+from pipeline_academic import common
 
 
 def test_layout1_unit_uses_the_standard_place_when_only_that_exists(tmp_path, monkeypatch):

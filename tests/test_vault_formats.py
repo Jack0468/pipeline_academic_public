@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from vault import ledger, markdown, paper, progress, recall
+from pipeline_academic.vault import ledger, markdown, paper, progress, recall
 
 BODY = "# T\n\n## Summary\nline\n\n## Facts\nf\n"
 NOTE = "---\nunit: ABCD1003\ntype: recall\nauthors:\n  - me\nslides: \"file:///x.pdf\"\n---\n" + BODY

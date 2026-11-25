@@ -22,7 +22,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from common import STATE, TZ
+from pipeline_academic.common import STATE, TZ
 
 LOGS = STATE / "mock_logs"
 METRICS = ("stem_words", "parts", "subparts", "givens", "mark_steps", "display_equations", "solution_words")

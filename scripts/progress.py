@@ -13,9 +13,8 @@ appends lectures that are new since it was made, without touching existing ticks
 """
 from __future__ import annotations
 
-import re
-
 from common import VAULT, find_sources, lecture_labels
+from vault import progress as page_md
 
 PAGE = VAULT / "00_dashboard" / "progress.md"
 INTRO = """---
@@ -39,9 +38,7 @@ def unit_lectures(u) -> list[str]:
 
 
 def section(u) -> list[str]:
-    head = [f"## {u['code']} · exam {u['exam']['start_dt']:%a %d %b %H:%M}", "practice_blocks_done:: 0",
-            "mocks_done:: 0", ""]
-    return head + [f"- [ ] {lab} · [[{u['code']}_{lab}|recall]]" for lab in unit_lectures(u)] + [""]
+    return page_md.section(u["code"], f"{u['exam']['start_dt']:%a %d %b %H:%M}", unit_lectures(u))
 
 
 def ensure_page(units) -> str | None:
@@ -60,11 +57,7 @@ def ensure_page(units) -> str | None:
             continue
         missing = [lab for lab in unit_lectures(u) if lab not in prog[u["code"]]["listed"]]
         if missing:
-            m = re.search(rf"^## {u['code']}\b.*$", text, re.M)
-            nxt = re.search(r"^## ", text[m.end():], re.M)
-            cut = m.end() + (nxt.start() if nxt else len(text) - m.end())
-            block = "".join(f"- [ ] {lab} · [[{u['code']}_{lab}|recall]]\n" for lab in missing)
-            text = text[:cut].rstrip() + "\n" + block + "\n" + text[cut:].lstrip("\n")
+            text = page_md.add_lectures(text, u["code"], missing)
             added += [f"{u['code']} {lab}" for lab in missing]
     if added:
         PAGE.write_text(text, "utf-8")
@@ -74,22 +67,4 @@ def ensure_page(units) -> str | None:
 
 def read(units=None) -> dict:
     """{code: {"covered": set(labels), "listed": set(labels), "practice": int, "mocks": int}}"""
-    if not PAGE.exists():
-        return {}
-    out, cur = {}, None
-    for line in PAGE.read_text("utf-8").splitlines():
-        h = re.match(r"^##\s+([A-Z]{4}\d{4})\b", line)
-        if h:
-            cur = out.setdefault(h.group(1), {"covered": set(), "listed": set(), "practice": 0, "mocks": 0})
-            continue
-        if cur is None:
-            continue
-        c = re.match(r"^\s*[-*]\s+\[([ xX])\]\s+(.+?)(?:\s+·.*)?$", line)   # label = text before " · "
-        if c:
-            cur["listed"].add(c.group(2))
-            if c.group(1).lower() == "x":
-                cur["covered"].add(c.group(2))
-        f = re.match(r"^(practice_blocks_done|mocks_done)::\s*(\d+)", line.strip())
-        if f:
-            cur["practice" if f.group(1).startswith("practice") else "mocks"] = int(f.group(2))
-    return out
+    return page_md.read(PAGE.read_text("utf-8")) if PAGE.exists() else {}

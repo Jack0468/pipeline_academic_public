@@ -50,6 +50,7 @@ from pathlib import Path
 
 from common import ALLOW_SAT_HELP, work_units
 from common import STATE, TZ, find_sources, load_units, unit_dir, unit_path
+from vault import ledger
 
 BASE = os.environ.get("CANVAS_BASE", "https://canvas.sydney.edu.au").rstrip("/")
 EXAMY = re.compile(r"\bexam|final|revision|review|scope|formula sheet|cheat sheet|study vac", re.I)
@@ -362,20 +363,19 @@ def seed_error_log(u: dict, d: dict) -> int:
     log = unit_path(u, "error_log")
     if not log.exists():
         return 0
-    text_ = log.read_text("utf-8")
-    new = []
+    entries = []
     for a in d["assignments"]:
         if a.get("score") is None or not a.get("points") or a["score"] >= a["points"]:
             continue
         for x in a["comments"]:
-            if f"canvas:{x['id']}" in text_:
-                continue
-            new.append(f"- {x['date']} · **{a['name']}** ({a['score']:g}/{a['points']:g}), marker: {x['text']} "
-                       f"<!-- canvas:{x['id']} -->")
-    if new:
-        head = "" if "## From Canvas marker feedback" in text_ else "\n\n## From Canvas marker feedback (appended by canvas_sync.py)\n"
-        log.write_text(text_.rstrip() + head + "\n" + "\n".join(new) + "\n", "utf-8")
-    return len(new)
+            entries.append((f"canvas:{x['id']}", f"- {x['date']} · **{a['name']}** ({a['score']:g}/{a['points']:g}), "
+                                                 f"marker: {x['text']} <!-- canvas:{x['id']} -->"))
+    text, n = ledger.append_once(log.read_text("utf-8"), entries,
+                                 "## From Canvas marker feedback (appended by canvas_sync.py)",
+                                 heading_found="## From Canvas marker feedback")
+    if text:
+        log.write_text(text, "utf-8")
+    return n
 
 
 def compare_assumptions(u: dict, d: dict) -> list[str]:

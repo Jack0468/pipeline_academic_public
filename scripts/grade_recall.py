@@ -31,6 +31,9 @@ import progress
 from common import ALLOW_SAT_HELP, md_section, work_units
 from common import (CONFIG, PROMPTS, STATE, TZ, VAULT, Manifest, file_hash, file_uri, fill, find_sources,
                     lecture_labels, load_units, load_yaml, unit_path)
+from vault import ledger
+from vault import progress as progress_md
+from vault.markdown import front_matter
 
 DEFAULT_GLOB = "summary_recall/recall_*.pdf"
 
@@ -67,46 +70,39 @@ def append_notes_sheet(u, stem: str, label: str, d: dict) -> int:
     sheet = unit_path(u, "notes_sheet")
     if not sheet.exists():
         return 0
-    text = "\n".join(l for l in sheet.read_text("utf-8").splitlines()     # re-check replaces old items,
-                     if f"<!-- recall:{stem}:" not in l or l.startswith("- [x]")) + "\n"   # but keeps ones you ticked
-    new = [f"- [ ] **{label} Q{it.get('n')}**: {it.get('fix', '').strip()} <!-- recall:{stem}:{it.get('n')} -->"
-           for it in d.get("items", []) if it.get("verdict") == "deferred" and f"recall:{stem}:{it.get('n')}" not in text]
-    if new:
-        head = "" if "## To add (from recall checks)" in text else "\n\n## To add (from recall checks)\n"
-        sheet.write_text(text.rstrip() + head + "\n" + "\n".join(new) + "\n", "utf-8")
-    return len(new)
+    entries = [(f"recall:{stem}:{it.get('n')}",
+                f"- [ ] **{label} Q{it.get('n')}**: {it.get('fix', '').strip()} <!-- recall:{stem}:{it.get('n')} -->")
+               for it in d.get("items", []) if it.get("verdict") == "deferred"]
+    text, n = ledger.append_once(sheet.read_text("utf-8"), entries, "## To add (from recall checks)",
+                                 replace=f"<!-- recall:{stem}:", keep_ticked=True)   # a re-check replaces, ticks stay
+    if text:
+        sheet.write_text(text, "utf-8")
+    return n
 
 
 def append_errors(u, stem: str, label: str, d: dict, when: str) -> int:
     log = unit_path(u, "error_log")
     if not log.exists():
         return 0
+    entries = [(f"recall:{stem}:{it.get('n')}",
+                f"- {when} · **{label} recall Q{it.get('n')}** ({it.get('verdict')}): {it.get('fix', '').strip()} "
+                f"<!-- recall:{stem}:{it.get('n')} -->")
+               for it in d.get("items", []) if it.get("verdict") in ("wrong", "partial")]
     # re-checking an attempt replaces its earlier generated lines (they may hold superseded verdicts)
-    text = "\n".join(l for l in log.read_text("utf-8").splitlines() if f"<!-- recall:{stem}:" not in l) + "\n"
-    new = [f"- {when} · **{label} recall Q{it.get('n')}** ({it.get('verdict')}): {it.get('fix', '').strip()} "
-           f"<!-- recall:{stem}:{it.get('n')} -->"
-           for it in d.get("items", []) if it.get("verdict") in ("wrong", "partial")
-           and f"recall:{stem}:{it.get('n')}" not in text]
-    if new:
-        head = "" if "## From recall checks" in text else "\n\n## From recall checks (appended by grade_recall.py)\n"
-        log.write_text(text.rstrip() + head + "\n" + "\n".join(new) + "\n", "utf-8")
-    return len(new)
+    text, n = ledger.append_once(log.read_text("utf-8"), entries, "## From recall checks (appended by grade_recall.py)",
+                                 heading_found="## From recall checks", replace=f"<!-- recall:{stem}:")
+    if text:
+        log.write_text(text, "utf-8")
+    return n
 
 
 def tick(u, label: str) -> bool:
     if not progress.PAGE.exists():
         return False
-    text = progress.PAGE.read_text("utf-8")
-    m = re.search(rf"^## {u['code']}\b.*$", text, re.M)
-    if not m:
+    new = progress_md.tick(progress.PAGE.read_text("utf-8"), u["code"], label)
+    if new is None:
         return False
-    nxt = re.search(r"^## ", text[m.end():], re.M)
-    end = m.end() + (nxt.start() if nxt else len(text) - m.end())
-    sec = text[m.end():end]
-    new = re.sub(rf"^(\s*[-*]\s+)\[ \](\s+{re.escape(label)}(?:\s+·|\s*$))", r"\1[x]\2", sec, count=1, flags=re.M)
-    if new == sec:
-        return False
-    progress.PAGE.write_text(text[:m.end()] + new + text[end:], "utf-8")
+    progress.PAGE.write_text(new, "utf-8")
     return True
 
 
@@ -114,7 +110,7 @@ def dashboard() -> None:
     rows = []
     for u in load_units():
         for p in sorted(unit_path(u, "recall_checks").glob("*.md")):
-            fm = dict(re.findall(r"^(\w+): (.*)$", p.read_text("utf-8").split("---", 2)[1], re.M)) if p.read_text("utf-8").startswith("---") else {}
+            fm = front_matter(p.read_text("utf-8"))
             rows.append((u["code"], fm.get("lecture", "?"), fm.get("attempt_date", ""), fm.get("score", ""),
                          fm.get("tally", ""), f"[[units/{u['id']}/recall_checks/{p.stem}|{p.stem}]]"))
     L = ["---", "source: generated", "generator: pipeline_academic/scripts/grade_recall.py", "---", "",

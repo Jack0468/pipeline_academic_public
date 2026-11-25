@@ -33,6 +33,9 @@ from common import ALLOW_SAT_HELP, work_units
 from common import (PROMPTS, STATE, TZ, VAULT, Manifest, file_hash, file_uri, fill, find_sources, lecture_labels,
                     load_units, unit_path)
 from grade_recall import parse_result
+from vault import ledger, paper, recall
+from vault import progress as progress_md
+from vault.markdown import front_matter
 
 DEFAULT_GLOB = "practice_q/*.pdf"
 
@@ -41,20 +44,17 @@ PART = {"mc": "A", "a": "A", "secta": "A",                         # Section A: 
         "sa": "B", "short": "B", "written": "B", "ext": "B", "b": "B", "sb": "B", "sectb": "B"}  # B: short/extended answer
 
 
-def blocks(md: str) -> dict[int, str]:
-    """'## Question k' blocks of a mock paper or its solutions, by question number."""
-    parts = re.split(r"(?=^## Question \d+)", md, flags=re.M)
-    return {int(re.match(r"## Question (\d+)", p).group(1)): p for p in parts if re.match(r"## Question \d+", p)}
+blocks = paper.question_runs_with_heading      # a question runs to the next one
 
 
 def mock_section(q_md: str, s_md: str, sec: str) -> tuple[str, str]:
     """Questions + solutions of one section ('# Section A …' in the paper; solutions are numbered only)."""
-    m = re.search(rf"^# Section {sec}\b.*?(?=^# Section |\Z)", q_md, re.S | re.M)
-    if not m:
+    text = paper.section_text(q_md, sec)
+    if text is None:
         return q_md, s_md
-    nums = sorted(blocks(m.group(0)))
+    nums = sorted(blocks(text))
     sols = blocks(s_md)
-    return m.group(0), "\n".join(sols[k] for k in nums if k in sols)
+    return text, "\n".join(sols[k] for k in nums if k in sols)
 
 
 def reference(u, att: Path, by_label: dict[str, Path]):
@@ -89,8 +89,7 @@ def reference(u, att: Path, by_label: dict[str, Path]):
     if not rf.exists():
         return None
     text = rf.read_text("utf-8")
-    sec = re.search(r"^## Exam-style problems.*?(?=^## (?!Exam-style)|\Z)", text, re.S | re.M)
-    ref = sec.group(0) if sec else text
+    ref = recall.exam_style(text) or text
     slides = pdf_tools.slide_subset(by_label[label], pdf_tools.referenced_pages(ref))   # only the method pages cited
     if slides != by_label[label]:
         ref += ("\n\nNOTE: the slides attached are only the pages these problems cite (with a page either side). Cite "
@@ -102,22 +101,22 @@ def append_log(u, stem: str, title: str, d: dict, when: str) -> int:
     log = unit_path(u, "error_log")
     if not log.exists():
         return 0
-    # re-marking an attempt replaces its earlier generated lines (they may hold superseded verdicts)
-    text = "\n".join(l for l in log.read_text("utf-8").splitlines() if f"<!-- practice:{stem}:" not in l) + "\n"
-    new = []
+    entries = []
     for p in d.get("parts", []):
         key = f"practice:{stem}:{p.get('id')}"
-        if p.get("verdict") in ("wrong", "partial") and key not in text:
-            new.append(f"- {when} · **{title} {p.get('id')}** ({p.get('awarded', 0):g}/{p.get('max', 0):g}): "
-                       f"{p.get('fix', '').strip()} <!-- {key} -->")
+        if p.get("verdict") in ("wrong", "partial"):
+            entries.append((key, f"- {when} · **{title} {p.get('id')}** ({p.get('awarded', 0):g}/{p.get('max', 0):g}): "
+                                 f"{p.get('fix', '').strip()} <!-- {key} -->"))
     for i, h in enumerate(d.get("habits", [])):
         key = f"practice:{stem}:habit{i}"
-        if key not in text:
-            new.append(f"- {when} · **habit** ({title}): {h} <!-- {key} -->")
-    if new:
-        head = "" if "## From practice checks" in text else "\n\n## From practice checks (appended by grade_practice.py)\n"
-        log.write_text(text.rstrip() + head + "\n" + "\n".join(new) + "\n", "utf-8")
-    return len(new)
+        entries.append((key, f"- {when} · **habit** ({title}): {h} <!-- {key} -->"))
+    # re-marking an attempt replaces its earlier generated lines (they may hold superseded verdicts)
+    text, n = ledger.append_once(log.read_text("utf-8"), entries,
+                                 "## From practice checks (appended by grade_practice.py)",
+                                 heading_found="## From practice checks", replace=f"<!-- practice:{stem}:")
+    if text:
+        log.write_text(text, "utf-8")
+    return n
 
 
 def append_requests(u, stem: str, d: dict) -> int:
@@ -127,38 +126,29 @@ def append_requests(u, stem: str, d: dict) -> int:
     reqs = [r for r in d.get("requests", []) if r and r.strip().lower() != "none"]
     if not reqs or not g.exists():
         return 0
-    text = g.read_text("utf-8")
-    new = [f"- [ ] {r.strip()} <!-- request:{stem}:{i} -->" for i, r in enumerate(reqs) if f"request:{stem}:{i}" not in text]
-    if new:
-        head = "" if "## To add (requests from your notes)" in text else "\n\n## To add (requests from your notes)\n"
-        g.write_text(text.rstrip() + head + "\n" + "\n".join(new) + "\n", "utf-8")
-    return len(new)
+    entries = [(f"request:{stem}:{i}", f"- [ ] {r.strip()} <!-- request:{stem}:{i} -->") for i, r in enumerate(reqs)]
+    text, n = ledger.append_once(g.read_text("utf-8"), entries, "## To add (requests from your notes)")
+    if text:
+        g.write_text(text, "utf-8")
+    return n
 
 
 def bump(u, counter: str) -> bool:
     """+1 on practice_blocks_done / mocks_done in the unit's progress.md section."""
     if not progress.PAGE.exists():
         return False
-    field = "practice_blocks_done" if counter == "practice" else "mocks_done"
-    text = progress.PAGE.read_text("utf-8")
-    m = re.search(rf"^## {u['code']}\b.*$", text, re.M)
-    if not m:
+    new = progress_md.bump(progress.PAGE.read_text("utf-8"), u["code"], counter)
+    if new is None:
         return False
-    nxt = re.search(r"^## ", text[m.end():], re.M)
-    end = m.end() + (nxt.start() if nxt else len(text) - m.end())
-    sec, n = re.subn(rf"^({field}::\s*)(\d+)", lambda x: f"{x.group(1)}{int(x.group(2)) + 1}", text[m.end():end],
-                     count=1, flags=re.M)
-    if n:
-        progress.PAGE.write_text(text[:m.end()] + sec + text[end:], "utf-8")
-    return bool(n)
+    progress.PAGE.write_text(new, "utf-8")
+    return True
 
 
 def dashboard() -> None:
     rows = []
     for u in load_units():
         for p in sorted(unit_path(u, "practice_checks").glob("*.md")):
-            t = p.read_text("utf-8")
-            fm = dict(re.findall(r"^(\w+): (.*)$", t.split("---", 2)[1], re.M)) if t.startswith("---") else {}
+            fm = front_matter(p.read_text("utf-8"))
             rows.append(f"| {u['code']} | {fm.get('reference', '')} | {fm.get('attempt_date', '')} | "
                         f"{fm.get('marks', '')} | {fm.get('time', '')} | [[units/{u['id']}/practice_checks/{p.stem}|{p.stem}]] |")
     L = ["---", "source: generated", "generator: pipeline_academic/scripts/grade_practice.py", "---", "",

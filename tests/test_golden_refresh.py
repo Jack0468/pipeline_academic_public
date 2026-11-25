@@ -122,3 +122,12 @@ def test_the_shared_tool_runs_on_its_own(exported, tmp_path):
 def test_marks_leaves_no_temporary_copy_of_the_results_sheet(refreshed, sandbox):
     """Queued fix (2026-11-15 audit): the temporary copies of results.xlsx were never deleted."""
     assert list((sandbox["out"].parent / "tmp").iterdir()) == []
+
+
+def test_a_sat_unit_gets_no_share_of_the_plan(refreshed, sandbox):
+    """Queued fix (found by the R0 golden test): the sat unit kept a weight, so the others' shares read low."""
+    plan = (sandbox["vault"] / "00_dashboard" / "study_plan.md").read_text("utf-8")
+    rows = {ln.split("|")[1].strip(): ln for ln in plan.splitlines() if ln.startswith("| ABCD")}
+    assert rows["ABCD1001"].rstrip().endswith("| 0 | 0% |")
+    shares = [int(rows[c].rstrip(" |").rsplit("|", 1)[1].strip().rstrip("%")) for c in ("ABCD1003", "ABCD1004")]
+    assert sum(shares) in (99, 100, 101)                     # the open units share the whole plan

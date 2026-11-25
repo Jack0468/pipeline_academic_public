@@ -192,12 +192,15 @@ def allocate(slots, units, marks, cfg, prog):
     lock = timedelta(hours=cfg["lock_hours_before_exam"])
     weight = {}
     for u in units:
+        if not any(s["end"] <= exam_window(u)[0] for s in slots):     # exam sat (or no block left before it)
+            weight[u["code"]] = 0.0
+            continue
         m = marks["units"][u["code"]]
         need = max(m["exam_needed_target_now"], 50) / 100
         n_lec = max(len(find_sources(u, "lectures")), 1)
         backlog = 0.5 + 0.5 * len(uncovered(u, prog)) / n_lec      # 1.0 = nothing covered, 0.5 = all covered
         weight[u["code"]] = m["leverage"] * need * (6 - int(m["confidence"])) * backlog
-    tot = sum(weight.values())
+    tot = sum(weight.values()) or 1.0                 # no block left before any exam: nothing to share
     quota = {c: len(slots) * w / tot for c, w in weight.items()}
     start = {u["code"]: exam_window(u)[0] for u in units}
 
@@ -402,7 +405,7 @@ def render(slots, reviews, units, quota, weight, marks, prog, triage, now):
          "`scripts\\refresh.ps1` (also updates Google Calendar).", "",
          "| Unit | Exam | Exam % needed | Confidence | Lectures covered | Practice / mocks done | Blocks left | Share |",
          "|---|---|---|---|---|---|---|---|"]
-    tot = sum(weight.values())
+    tot = sum(weight.values()) or 1.0
     for u in units:
         m = marks["units"][u["code"]]
         p = prog.get(u["code"], {})

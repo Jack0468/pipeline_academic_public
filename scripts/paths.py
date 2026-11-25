@@ -72,6 +72,7 @@ _LAYOUT_1 = {
     "stuck_log": "practice/stuck_log.md",
     "tutorial_attempts": "practice/tutorial_attempts.md",
     "lecture_examples": "practice/lecture_examples.md",
+    "knowledge_gaps": "practice/knowledge_gaps.md",
     "past_papers": "practice/past_papers.md",
     "sources": "sources",
     "slides": "slides",
@@ -121,7 +122,8 @@ def note_type(rel: str) -> str | None:
              "exam_room/cheatsheet.md": "cheat sheet",
              "practice/error_log.md": "error log", "practice/stuck_log.md": "stuck log",
              "practice/past_papers.md": "practice log", "practice/tutorials.md": "tutorial index",
-             "practice/tutorial_attempts.md": "tutorial attempts", "practice/lecture_examples.md": "lecture examples"}
+             "practice/tutorial_attempts.md": "tutorial attempts", "practice/lecture_examples.md": "lecture examples",
+             "practice/knowledge_gaps.md": "knowledge gaps"}
     if rel in exact:
         return exact[rel]
     folder, _, name = rel.partition("/")

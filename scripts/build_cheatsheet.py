@@ -33,8 +33,14 @@ from build_handbook import check_own_traps, math_outside
 from common import ALLOW_SAT_HELP, PROMPTS, TZ, fill, intel_block, md_section, no_emoji, unit_path, work_units
 from pace_recall import pace
 from vault.markdown import strip_front
+import knowledge_gaps
 
 WORDS_PER_SIDE = 1800          # three columns at 6.5 pt with inline maths (measured on the first sheet, 2026-11-20)
+# The sheet should hold what the student does not know (docs/IDEAS_RESEARCH.md): space follows the evidence.
+GAPS_NOTE = ("KNOWLEDGE GAPS (from the student's own recall and practice checks and error log, per lecture). Spend the "
+             "space by status: 'gap' and 'shaky' lectures get their formulas in full, with conditions, a worked method "
+             "and the traps; 'solid' lectures get a one-line reminder (the formula only); 'untested' lectures get "
+             "normal coverage. Never drop an in-scope topic because it is solid.")
 SIZES = (7.0, 6.5, 6.0, 5.5)   # pt, tried largest first; below 5.5 pt a printed sheet stops being readable
 
 
@@ -79,6 +85,9 @@ def inputs(u) -> list[str]:
     for p in sorted(unit_path(u, "practice_checks").glob("*.md")):
         errs.append(f"PRACTICE CHECK {p.stem} habits:\n" + md_section(p.read_text("utf-8"), "Habits to fix"))
     texts.append("STUDENT ERRORS:\n\n" + ("\n\n".join(errs) or "(none recorded)"))
+    gaps = knowledge_gaps.for_unit(u)
+    if any(e.status != "untested" for e in gaps.values()):
+        texts.append(GAPS_NOTE + "\n\n" + knowledge_gaps.summary(gaps))
     scope = " ".join(str(u["exam"].get("scope") or "").split())
     if scope:
         texts.append("EXAM SCOPE (config):\n\n" + scope)

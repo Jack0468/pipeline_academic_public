@@ -70,6 +70,7 @@ unit's layout, so old and new layouts both work.
 | `print_note.py` | a PDF of one note | beside the note |
 | `link_slides.py` | slide copies (a cache of the lecture sources; stale copies removed), page links | `slides/`, links inside `recall/` and the check folders |
 | `link_tutorials.py`, `tutorial_attempts.py` | tutorial sheet, solution and notes copies (a cache), the tutorial index with attempted vs not, the attempts checklist (yours; only lines added and ticks set on first evidence) | `tutorials/`, `practice/tutorials.md` |
+| `knowledge_gaps.py` | per lecture: gap, shaky, solid or untested, from your recall and practice checks and error log (never assignments) | `practice/knowledge_gaps.md` (`share: never`); read by `build_cheatsheet.py` |
 | `adopt_sources.py` | recall manifest entries, relinked and relabelled notes, moved old copies | `state/manifests/`, unit notes, `_superseded/` in the unit's OneDrive folder; log in `state/logs/` |
 | `reconstruct_exam.py` | reconstructed exam | `EXAM_<year>/` |
 | `marks.py`, `plan_study.py`, `progress.py` | marks, study plan, progress page | `00_dashboard/`; `state/marks.json` |

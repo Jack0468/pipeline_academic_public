@@ -372,7 +372,8 @@ def no_emoji(text: str) -> str:
     """Replace known emojis with words and drop any others (used on AI output and generated pages)."""
     for e, w in EMOJI_WORDS:
         text = text.replace(e + "\uFE0F", w).replace(e, w)
-    return EMOJI.sub("", text).replace("( ", "(").replace(" · min", " min")
+    text = re.sub(r"\((?:" + EMOJI.pattern + r")+\s*", "(", text)       # "(<emoji> idea)" -> "(idea)", only there
+    return EMOJI.sub("", text).replace(" · min", " min")
 
 
 def fill(template: str, **values) -> str:

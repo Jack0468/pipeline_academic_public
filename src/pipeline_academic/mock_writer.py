@@ -334,135 +334,167 @@ def lecture_cap(secs: list[dict]) -> float:
     return max([MAX_LECTURE_SHARE] + [m / total for m in sizes])
 
 
+class _Build:
+    """One run of the writers and the check-and-rewrite loop, with its journal (history, calls, provenance) and the
+    checkpoint it saves after every finished section and on any failed call."""
+
+    def __init__(self, u, secs, base, pdfs, texts, generate, rng, draws_fn, earlier_mocks, log, checkpoint):
+        self.secs, self.base, self.pdfs, self.texts = secs, base, pdfs, texts
+        self.generate, self.rng, self.draws_fn, self.log, self.checkpoint = generate, rng, draws_fn, log, checkpoint
+        self.template = (PROMPTS / "practice_exam.md").read_text("utf-8")
+        self.rules = {k: (PROMPTS / f"practice_exam_{k}.md").read_text("utf-8") for k in ("mc", "written")}
+        self.revise_t = (PROMPTS / "practice_exam_revise.md").read_text("utf-8")
+        self.seen = earlier(earlier_mocks) + [(f"practised {a}", b) for a, b in practised(u)]
+        self.done, self.unresolved, journal = load_checkpoint(checkpoint, base, secs, rng)
+        self.history: list[dict] = journal.get("history", [])   # one record per question sent back, per round
+        self.calls: list[dict] = journal.get("calls", [])       # one record per model call (what, how long)
+        self.prov: dict[str, dict] = journal.get("provenance", {})
+        for h in self.history:     # records from a section a failed run never finished: that section is rewritten
+            if h["section"] not in self.done:
+                h["abandoned"] = True
+
+    def save(self) -> None:
+        save_checkpoint(self.checkpoint, self.base, self.done, self.unresolved, self.rng,
+                        journal=dict(history=self.history, calls=self.calls, provenance=self.prov))
+
+    def timed(self, what: str, section: str, rnd: int, files, prompt, txt) -> str:
+        """One model call, recorded in the journal; a failure saves the journal (for the resume) and re-raises."""
+        t = time.monotonic()
+
+        def record(ok):
+            self.calls.append(dict(what=what, section=section, round=rnd, seconds=round(time.monotonic() - t, 1),
+                                   ok=ok))
+        try:
+            out = self.generate(files, prompt, txt)
+        except BaseException:
+            record(False)
+            self.save()
+            raise
+        record(True)
+        return out
+
+    def write(self, s: dict, sid: str, label: str, prompt: str) -> tuple[str, str]:
+        """The section's first draft; a reply without the solutions separator is asked for once more."""
+        self.log(f"    {label} ({s['kind']}): writing…")
+        for attempt in range(2):
+            try:
+                return split_reply(self.timed("write", sid, 0, self.pdfs, prompt, self.texts))
+            except ValueError:
+                if attempt:
+                    raise
+                self.log(f"    {label}: the reply had no solutions separator; asking again")
+        raise AssertionError("unreachable")
+
+    @staticmethod
+    def issues(s: dict, qs, sols, key, against) -> dict[int, str]:
+        """Question number -> what is wrong: repeats, givens, multiple-choice problems, missing questions."""
+        issues = overlap_issues(qs, sols, against)
+        for k, why in given_issues(qs, s["kind"]).items():
+            issues.setdefault(k, why)
+        if s["kind"] == "mc":
+            for k, why in mc_issues(qs, sols, key).items():
+                issues.setdefault(k, why)
+        expected = range(s["first"], s["first"] + s["count"]) if s["count"] else []
+        for k in expected:
+            if k not in qs:
+                issues[k] = "missing: write this question"
+        return issues
+
+    def record(self, s, sid, rnd, k, why, status, qs, sols) -> dict:
+        return dict(section=sid, kind=s["kind"], round=rnd, question=k, reason=why, status=status,
+                    before=dict(question=qs.get(k), solution=sols.get(k), profile=profile(qs.get(k), sols.get(k))),
+                    after=None)
+
+    def rewrite(self, s, sid, label, rnd, issues, qs, sols, key, sec_rules, in_paper) -> None:
+        """One round: send the questions with issues back; take a rewrite only together with its solution."""
+        self.log(f"    {label}: round {rnd}: rewriting {len(issues)} question(s): "
+                 + ", ".join(f"Q{k}" for k in sorted(issues)))
+        recs = {k: self.record(s, sid, rnd, k, why, "pending", qs, sols) for k, why in sorted(issues.items())}
+        self.history += recs.values()
+        listing = "\n".join(f"- Question {k}: {why}" + (f" (correct answer must be {key[k]})" if k in key else "")
+                            for k, why in sorted(issues.items()))
+        keep = "\n\n".join(b for k, b in sorted(qs.items()) if k not in issues)
+        rprompt = fill(self.revise_t, issues=listing, keep=keep, section_rules=sec_rules, draws=self.draws_fn(self.rng))
+        try:
+            rq, rs = split_reply(self.timed("rewrite", sid, rnd, self.pdfs, rprompt,
+                                            self.texts + [in_paper, "SEEN BEFORE (do not repeat):\n\n"
+                                                          + "\n\n".join(b for _, b in self.seen)[:30000]]))
+        except ValueError:
+            self.log(f"    {label}: round {rnd}: the rewrite had no solutions separator; nothing changed")
+            for r in recs.values():
+                r["status"] = "reply unusable (no solutions separator)"
+            return
+        nq, ns = blocks(rq), blocks(rs)
+        took = [k for k in issues if k in nq and k in ns]      # a question only together with its solution
+        for k in took:
+            qs[k], sols[k] = nq[k], ns[k]
+            recs[k].update(status="replaced", after=dict(question=nq[k], solution=ns[k], profile=profile(nq[k], ns[k])))
+        partial = sorted(set(issues) - set(took))
+        for k in partial:
+            recs[k]["status"] = "incomplete rewrite (kept the old version)"
+        if partial:
+            self.log(f"    {label}: round {rnd}: no complete rewrite (question and solution) for "
+                     + ", ".join(f"Q{k}" for k in partial) + "; kept as they were")
+
+    def section(self, s: dict) -> None:
+        """Write one section, then check and rewrite it for up to MAX_ROUNDS rounds; save it as done."""
+        sid = s.get("id", "")
+        key = {}
+        if s["kind"] == "mc":
+            from pipeline_academic.gen_practice_exam import answer_key
+            letters = answer_key(s["count"], self.rng)
+            key = {s["first"] + i: L for i, L in enumerate(letters)}
+        other = "\n\n".join(heading(d["q"]) + "\n" + "\n\n".join(d["qs"].values()) for d in self.done.values())
+        in_paper = ("ALREADY IN THIS PAPER (the other section; do not repeat these questions; you may test other "
+                    "aspects of the same topics):\n\n" + other) if other else "(this is the first section written)"
+        sec_rules = fill(self.rules[s["kind"]], mc_key=", ".join(f"Q{k} {L}" for k, L in key.items()) or "(none)")
+        prompt = fill(self.template, **self.base, draws=self.draws_fn(self.rng), section_task=task(s, len(self.secs)),
+                      section_rules=sec_rules, in_paper=in_paper)
+        label = f"Section {sid}" if sid else "paper"
+        q_md, s_md = self.write(s, sid, label, prompt)
+        qs, sols = blocks(q_md), blocks(s_md)
+        against = self.seen + [(f"this paper Q{k}", b) for d in self.done.values() for k, b in d["qs"].items()]
+        for rnd in range(1, MAX_ROUNDS + 1):
+            issues = self.issues(s, qs, sols, key, against)
+            if not issues:
+                break
+            if rnd == MAX_ROUNDS:
+                self.unresolved += [f"{label} Q{k}: {why}" for k, why in sorted(issues.items())]
+                self.history += [self.record(s, sid, rnd, k, why, "unresolved", qs, sols)
+                                 for k, why in sorted(issues.items())]
+                break
+            self.rewrite(s, sid, label, rnd, issues, qs, sols, key, sec_rules, in_paper)
+        self.done[sid] = dict(sec=s, q=q_md, qs=qs, sols=sols, key=key)
+        self.prov.update({str(k): v for k, v in provenance(sid, qs, self.history).items()})
+        self.save()
+
+    def result(self) -> dict:
+        all_q = {k: b for d in self.done.values() for k, b in d["qs"].items()}
+        all_s = {k: b for d in self.done.values() for k, b in d["sols"].items()}
+        cap = lecture_cap(self.secs)
+        heavy = {lab: f for lab, f in coverage(all_q, all_s).items() if f > cap + 1e-9}
+        if heavy:
+            self.unresolved.append("coverage: " + ", ".join(f"{lab} {f:.0%} of the marks"
+                                                            for lab, f in sorted(heavy.items()))
+                                   + f" (aim: at most {cap:.0%} per lecture)")
+        return dict(sections=[self.done[s.get("id", "")] for s in self.secs], unresolved=self.unresolved,
+                    key="".join(L for d in self.done.values() for _, L in sorted(d["key"].items())),
+                    history=self.history, calls=self.calls, provenance={int(k): v for k, v in self.prov.items()})
+
+
 def build(u, secs: list[dict], base: dict, pdfs: list[Path], texts: list[str], generate, rng, draws_fn,
           earlier_mocks: list[Path], log=print, checkpoint: Path | None = None) -> dict:
     """Run the writers and the check-and-rewrite loop. `generate(pdfs, prompt, texts)` is the model call.
     Returns questions/solutions per section, the answer key, the seeds' draws and any unresolved issues.
     With `checkpoint`, each finished section is saved there, and finished sections found there are reused."""
-    template = (PROMPTS / "practice_exam.md").read_text("utf-8")
-    rules = {k: (PROMPTS / f"practice_exam_{k}.md").read_text("utf-8") for k in ("mc", "written")}
-    revise_t = (PROMPTS / "practice_exam_revise.md").read_text("utf-8")
-    seen = earlier(earlier_mocks) + [(f"practised {a}", b) for a, b in practised(u)]
-    order = sorted(secs, key=lambda s: s["kind"] != "written")   # written first, then multiple choice
-    done, unresolved, journal = load_checkpoint(checkpoint, base, secs, rng)
-    history: list[dict] = journal.get("history", [])      # one record per question sent back, per round
-    calls: list[dict] = journal.get("calls", [])          # one record per model call (what, how long)
-    prov: dict[str, dict] = journal.get("provenance", {})
-    for h in history:            # records from a section a failed run never finished: that section is rewritten
-        if h["section"] not in done:
-            h["abandoned"] = True
-    def save():
-        return save_checkpoint(checkpoint, base, done, unresolved, rng,
-                                       journal=dict(history=history, calls=calls, provenance=prov))
-
-    def timed(what: str, section: str, rnd: int, files, prompt, txt):
-        t = time.monotonic()
-        def record(ok):
-            return calls.append(dict(what=what, section=section, round=rnd,
-                                                      seconds=round(time.monotonic() - t, 1), ok=ok))
-        try:
-            out = generate(files, prompt, txt)
-        except BaseException:
-            record(False)
-            save()               # keep the journal (this failed call, this section's records) for the resume
-            raise
-        record(True)
-        return out
-
-    if done:
-        log(f"    resuming from {checkpoint.name}: " + ", ".join(f"Section {k}" if k else "paper" for k in done)
+    run = _Build(u, secs, base, pdfs, texts, generate, rng, draws_fn, earlier_mocks, log, checkpoint)
+    if run.done:
+        log(f"    resuming from {checkpoint.name}: " + ", ".join(f"Section {k}" if k else "paper" for k in run.done)
             + " already written")
-    for s in order:
-        sid = s.get("id", "")
-        if sid in done:
-            continue
-        key = {}
-        if s["kind"] == "mc":
-            from pipeline_academic.gen_practice_exam import answer_key
-            letters = answer_key(s["count"], rng)
-            key = {s["first"] + i: L for i, L in enumerate(letters)}
-        other = "\n\n".join(heading(d["q"]) + "\n" + "\n\n".join(d["qs"].values()) for d in done.values())
-        in_paper = ("ALREADY IN THIS PAPER (the other section; do not repeat these questions; you may test other "
-                    "aspects of the same topics):\n\n" + other) if other else "(this is the first section written)"
-        sec_rules = fill(rules[s["kind"]], mc_key=", ".join(f"Q{k} {L}" for k, L in key.items()) or "(none)")
-        prompt = fill(template, **base, draws=draws_fn(rng), section_task=task(s, len(secs)),
-                      section_rules=sec_rules, in_paper=in_paper)
-        label = f"Section {sid}" if sid else "paper"
-        log(f"    {label} ({s['kind']}): writing…")
-        for attempt in range(2):
-            try:
-                q_md, s_md = split_reply(timed("write", sid, 0, pdfs, prompt, texts))
-                break
-            except ValueError:
-                if attempt:
-                    raise
-                log(f"    {label}: the reply had no solutions separator; asking again")
-        qs, sols = blocks(q_md), blocks(s_md)
-        against = seen + [(f"this paper Q{k}", b) for d in done.values() for k, b in d["qs"].items()]
-        for rnd in range(1, MAX_ROUNDS + 1):
-            issues = overlap_issues(qs, sols, against)
-            for k, why in given_issues(qs, s["kind"]).items():
-                issues.setdefault(k, why)
-            if s["kind"] == "mc":
-                for k, why in mc_issues(qs, sols, key).items():
-                    issues.setdefault(k, why)
-            expected = range(s["first"], s["first"] + s["count"]) if s["count"] else []
-            for k in expected:
-                if k not in qs:
-                    issues[k] = "missing: write this question"
-            if not issues:
-                break
-            if rnd == MAX_ROUNDS:
-                unresolved += [f"{label} Q{k}: {why}" for k, why in sorted(issues.items())]
-                history += [dict(section=sid, kind=s["kind"], round=rnd, question=k, reason=why, status="unresolved",
-                                 before=dict(question=qs.get(k), solution=sols.get(k),
-                                             profile=profile(qs.get(k), sols.get(k))), after=None)
-                            for k, why in sorted(issues.items())]
-                break
-            log(f"    {label}: round {rnd}: rewriting {len(issues)} question(s): "
-                + ", ".join(f"Q{k}" for k in sorted(issues)))
-            recs = {k: dict(section=sid, kind=s["kind"], round=rnd, question=k, reason=why, status="pending",
-                            before=dict(question=qs.get(k), solution=sols.get(k), profile=profile(qs.get(k), sols.get(k))),
-                            after=None)
-                    for k, why in sorted(issues.items())}
-            history += recs.values()
-            listing = "\n".join(f"- Question {k}: {why}" + (f" (correct answer must be {key[k]})" if k in key else "")
-                                for k, why in sorted(issues.items()))
-            keep = "\n\n".join(b for k, b in sorted(qs.items()) if k not in issues)
-            rprompt = fill(revise_t, issues=listing, keep=keep, section_rules=sec_rules, draws=draws_fn(rng))
-            try:
-                rq, rs = split_reply(timed("rewrite", sid, rnd, pdfs, rprompt,
-                                           texts + [in_paper, "SEEN BEFORE (do not repeat):\n\n"
-                                                    + "\n\n".join(b for _, b in seen)[:30000]]))
-            except ValueError:
-                log(f"    {label}: round {rnd}: the rewrite had no solutions separator; nothing changed")
-                for r in recs.values():
-                    r["status"] = "reply unusable (no solutions separator)"
-                continue
-            nq, ns = blocks(rq), blocks(rs)
-            took = [k for k in issues if k in nq and k in ns]      # a question only together with its solution
-            for k in took:
-                qs[k], sols[k] = nq[k], ns[k]
-                recs[k].update(status="replaced", after=dict(question=nq[k], solution=ns[k], profile=profile(nq[k], ns[k])))
-            partial = sorted(set(issues) - set(took))
-            for k in partial:
-                recs[k]["status"] = "incomplete rewrite (kept the old version)"
-            if partial:
-                log(f"    {label}: round {rnd}: no complete rewrite (question and solution) for "
-                    + ", ".join(f"Q{k}" for k in partial) + "; kept as they were")
-        done[sid] = dict(sec=s, q=q_md, qs=qs, sols=sols, key=key)
-        prov.update({str(k): v for k, v in provenance(sid, qs, history).items()})
-        save()
-    all_q = {k: b for d in done.values() for k, b in d["qs"].items()}
-    all_s = {k: b for d in done.values() for k, b in d["sols"].items()}
-    cap = lecture_cap(secs)
-    heavy = {lab: f for lab, f in coverage(all_q, all_s).items() if f > cap + 1e-9}
-    if heavy:
-        unresolved.append("coverage: " + ", ".join(f"{lab} {f:.0%} of the marks" for lab, f in sorted(heavy.items()))
-                          + f" (aim: at most {cap:.0%} per lecture)")
-    return dict(sections=[done[s.get("id", "")] for s in secs], unresolved=unresolved,
-                key="".join(L for d in done.values() for _, L in sorted(d["key"].items())),
-                history=history, calls=calls, provenance={int(k): v for k, v in prov.items()})
+    for s in sorted(secs, key=lambda s: s["kind"] != "written"):     # written first, then multiple choice
+        if s.get("id", "") not in run.done:
+            run.section(s)
+    return run.result()
 
 
 def assemble(result: dict) -> tuple[str, str]:

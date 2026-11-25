@@ -48,6 +48,7 @@ import re
 import stat
 import sys
 import time
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
@@ -324,6 +325,105 @@ semesters and lecturers can sit side by side._
 """
 
 
+@dataclass
+class Export:
+    """What one run will publish, and what it held back or found."""
+    plan: list[tuple[Path, str]] = field(default_factory=list)            # (path in the share, text)
+    blocked: list[tuple[Path, list]] = field(default_factory=list)        # (path, guard or personal-data hits)
+    held: list[tuple[str, str, str]] = field(default_factory=list)        # (unit, file, why)
+    notes: list[str] = field(default_factory=list)
+    exported: list[tuple[dict, int]] = field(default_factory=list)        # (unit, mock number) of every exported mock
+    unit_rows: list[str] = field(default_factory=list)                    # the top README's unit list
+
+
+def export_mocks(u: dict, base: Path, names: set[str], files: dict, ex: Export, allow_derived: bool, inbox: Path,
+                 today: str) -> None:
+    """Each mock with its solutions, cleaned, plus its results template and class results; held back otherwise."""
+    for q in mock_papers(unit_path(u, "practice")):
+        s = q.with_name(f"{q.stem}_solutions.md")
+        if not s.exists():
+            ex.held.append((u["code"], q.name, "no solutions file yet"))
+            continue
+        q_md, s_md = q.read_text("utf-8"), s.read_text("utf-8")
+        derived = assignment_questions(s_md)
+        if derived and not allow_derived:
+            ex.held.append((u["code"], q.name, "questions " + ", ".join(f"Q{k}" for k in derived) + " mirror an "
+                            "assignment question: review them (docs/SHARING.md), then re-run with "
+                            "--allow-assignment-derived"))
+            continue
+        n = int(re.fullmatch(r"mock_exam_(\d+)", q.stem).group(1))
+        uid, extras, msgs = mock_results(u["code"], session_dir(u), n, q_md, s_md, inbox, today)
+        ex.notes += msgs
+        for p, raw in ((q, q_md), (s, s_md)):
+            text = clean(clean_mock(set_front(raw, "mock_uid", uid) if uid else raw), names)   # new mocks have it
+            ex.plan.append((base / "mock_exams" / p.name, text))
+            guard = [g for g in MOCK_GUARD if re.search(g, text)]
+            if guard:
+                ex.blocked.append((base / "mock_exams" / p.name, guard))
+        ex.plan += [(base / "mock_exams" / name, text) for name, text in extras.items()]
+        files["mock_exams"].append(q.name)
+        ex.exported.append((u, n))
+
+
+def export_unit(u: dict, ex: Export, include_handbook: bool, allow_derived: bool, inbox: Path, today: str) -> None:
+    """One unit's folder: recall files, mocks, outline, shared notes, the handbook if asked, and its README."""
+    base = Path(u["code"]) / session_dir(u)
+    recall = sorted(unit_path(u, "recall").glob("*.md"))
+    names = {p.stem for p in recall}
+    files: dict[str, list[str]] = {"recall": [], "mock_exams": []}
+    for p in recall:
+        ex.plan.append((base / "recall" / p.name, clean(p.read_text("utf-8"), names)))
+        files["recall"].append(p.name)
+    export_mocks(u, base, names, files, ex, allow_derived, inbox, today)
+    outline = outline_md(u)
+    if outline:
+        ex.plan.append((base / "outline.md", clean(outline, names)))
+    shared, msgs = shared_notes(u, vault_unit_dir(u), names)
+    ex.notes += msgs
+    ex.plan += [(base / "notes" / name, text) for name, text in shared]
+    files["notes"] = [name for name, _ in shared]
+    handbook = unit_path(u, "handbook")
+    if include_handbook and handbook.exists():
+        ex.plan.append((base / "handbook.md", clean(handbook.read_text("utf-8"), names)))
+        files["handbook"] = ["handbook.md"]
+    ex.plan.append((base / "README.md", readme_unit(u, files, outline)))
+    ex.unit_rows.append(f"- **[{u['code']} {u['name']}]({u['code']}/{session_dir(u)}/README.md)**: "
+                        f"{len(files['recall'])} lectures, {len(files['mock_exams'])} mock exam(s) with solutions")
+
+
+def top_files(units: list[dict], ex: Export, today: str) -> None:
+    """The study method, the top README and the classmates' tool (peer.py with vault/)."""
+    how = VAULT / "00_dashboard" / "how_to_study.md"
+    if how.exists():
+        ex.plan.append((Path("how_to_study.md"), clean(how.read_text("utf-8"), set())))
+    code, n = readme_example(units, ex.exported)
+    ex.plan.append((Path("README.md"), TOP_README.format(units="\n".join(ex.unit_rows), date=today,
+                                                         example=f"{code} {n}", example_words=f"{code} mock exam {n}")))
+    ex.plan.append((Path("peer.py"), PEER_SOURCE.read_text("utf-8")))
+    ex.plan += [(Path("vault") / lib.name, lib.read_text("utf-8")) for lib in PEER_LIBRARY]
+
+
+def check_and_report(ex: Export, inbox: Path, share: Path) -> None:
+    """The personal-data scan over everything planned, then what was held back, noted and reported. Stops the run,
+    writing nothing, if any file fails the scan."""
+    for dest, text in ex.plan:
+        hits = personal_hits(text)
+        if hits:
+            ex.blocked.append((dest, hits))
+    for code, name, why in ex.held:
+        print(f"  HELD BACK {code} {name}: {why}")
+    for note in ex.notes:
+        print(f"  {note}")
+    reports = errata_review(inbox)
+    if reports:
+        print(f"  {len(reports)} error report(s) from classmates to check: {STATE / 'share' / 'errata.md'}")
+    if ex.blocked:
+        for dest, hits in ex.blocked:
+            print(f"  BLOCKED {dest}: still contains {hits}")
+        sys.exit(f"{len(ex.blocked)} file(s) failed the personal-data scan; nothing written")
+    print(f"  {len(ex.plan)} file(s) pass the personal-data scan → {share}")
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -346,94 +446,25 @@ def main() -> None:
     today = f"{datetime.now(TZ):%Y-%m-%d}"
     if share.exists() and any(share.iterdir()) and not (share / MARKER).exists():
         sys.exit(f"{share} exists and wasn't made by this script; set SHARE_PATH to an empty or exported folder")
-    plan, blocked, held, notes = [], [], [], []                     # (dest, text), (dest, hits), (unit, file, why)
-    exported: list[tuple[dict, int]] = []                           # (unit, mock number) of every exported mock
-    unit_rows = []
+    ex = Export()
     for u in units:
-        base = Path(u["code"]) / session_dir(u)
-        if u["code"] not in chosen:          # not exported this run: its folder in the share is left as it is
-            unit_rows.append(f"- **[{u['code']} {u['name']}]({u['code']}/{session_dir(u)}/README.md)**")
-            continue
-        recall = sorted(unit_path(u, "recall").glob("*.md"))
-        names = {p.stem for p in recall}
-        files: dict[str, list[str]] = {"recall": [], "mock_exams": []}
-        for p in recall:
-            plan.append((base / "recall" / p.name, clean(p.read_text("utf-8"), names)))
-            files["recall"].append(p.name)
-        for q in mock_papers(unit_path(u, "practice")):
-            s = q.with_name(f"{q.stem}_solutions.md")
-            if not s.exists():
-                held.append((u["code"], q.name, "no solutions file yet"))
-                continue
-            q_md, s_md = q.read_text("utf-8"), s.read_text("utf-8")
-            derived = assignment_questions(s_md)
-            if derived and not a.allow_assignment_derived:
-                held.append((u["code"], q.name, "questions " + ", ".join(f"Q{k}" for k in derived) + " mirror an "
-                             "assignment question: review them (docs/SHARING.md), then re-run with "
-                             "--allow-assignment-derived"))
-                continue
-            n = int(re.fullmatch(r"mock_exam_(\d+)", q.stem).group(1))
-            uid, extras, msgs = mock_results(u["code"], session_dir(u), n, q_md, s_md, inbox, today)
-            notes += msgs
-            for p, raw in ((q, q_md), (s, s_md)):
-                text = clean(clean_mock(set_front(raw, "mock_uid", uid) if uid else raw), names)   # new mocks have it
-                plan.append((base / "mock_exams" / p.name, text))
-                guard = [g for g in MOCK_GUARD if re.search(g, text)]
-                if guard:
-                    blocked.append((base / "mock_exams" / p.name, guard))
-            plan += [(base / "mock_exams" / name, text) for name, text in extras.items()]
-            files["mock_exams"].append(q.name)
-            exported.append((u, n))
-        outline = outline_md(u)
-        if outline:
-            plan.append((base / "outline.md", clean(outline, names)))
-        shared, msgs = shared_notes(u, vault_unit_dir(u), names)
-        notes += msgs
-        plan += [(base / "notes" / name, text) for name, text in shared]
-        files["notes"] = [name for name, _ in shared]
-        handbook = unit_path(u, "handbook")
-        if a.include_handbook and handbook.exists():
-            plan.append((base / "handbook.md", clean(handbook.read_text("utf-8"), names)))
-            files["handbook"] = ["handbook.md"]
-        plan.append((base / "README.md", readme_unit(u, files, outline)))
-        unit_rows.append(f"- **[{u['code']} {u['name']}]({u['code']}/{session_dir(u)}/README.md)**: "
-                         f"{len(files['recall'])} lectures, {len(files['mock_exams'])} mock exam(s) with solutions")
-    how = VAULT / "00_dashboard" / "how_to_study.md"
-    if how.exists():
-        plan.append((Path("how_to_study.md"), clean(how.read_text("utf-8"), set())))
-    code, n = readme_example(units, exported)
-    plan.append((Path("README.md"), TOP_README.format(units="\n".join(unit_rows), date=today, example=f"{code} {n}",
-                                                      example_words=f"{code} mock exam {n}")))
-    plan.append((Path("peer.py"), PEER_SOURCE.read_text("utf-8")))
-    plan += [(Path("vault") / lib.name, lib.read_text("utf-8")) for lib in PEER_LIBRARY]
-
-    for dest, text in plan:
-        hits = personal_hits(text)
-        if hits:
-            blocked.append((dest, hits))
-    for code, name, why in held:
-        print(f"  HELD BACK {code} {name}: {why}")
-    for note in notes:
-        print(f"  {note}")
-    reports = errata_review(inbox)
-    if reports:
-        print(f"  {len(reports)} error report(s) from classmates to check: {STATE / 'share' / 'errata.md'}")
-    if blocked:
-        for dest, hits in blocked:
-            print(f"  BLOCKED {dest}: still contains {hits}")
-        sys.exit(f"{len(blocked)} file(s) failed the personal-data scan; nothing written")
-    print(f"  {len(plan)} file(s) pass the personal-data scan → {share}")
+        if u["code"] in chosen:
+            export_unit(u, ex, a.include_handbook, a.allow_assignment_derived, inbox, today)
+        else:                                # not exported this run: its folder in the share is left as it is
+            ex.unit_rows.append(f"- **[{u['code']} {u['name']}]({u['code']}/{session_dir(u)}/README.md)**")
+    top_files(units, ex, today)
+    check_and_report(ex, inbox, share)
 
     def in_scope(rel: Path) -> bool:                                 # top-level files + chosen units
         return len(rel.parts) == 1 or rel.parts[0] in chosen
-    stale = stale_files(share, {dest for dest, _ in plan}, in_scope)
+    stale = stale_files(share, {dest for dest, _ in ex.plan}, in_scope)
     if a.dry_run:
-        for dest, _ in plan:
+        for dest, _ in ex.plan:
             print(f"    {dest}")
         for p in stale:
             print(f"    (remove) {p.relative_to(share)}")
         return
-    sync(share, inbox, plan, stale, in_scope)
+    sync(share, inbox, ex.plan, stale, in_scope)
 
 
 def stale_files(share: Path, keep: set[Path], in_scope) -> list[Path]:

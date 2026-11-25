@@ -10,6 +10,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -34,13 +35,26 @@ def expand(s: str) -> str:
 
 
 def load_units(only: list[str] | None = None) -> list[dict]:
-    """All unit configs, sorted by exam start. `only` filters by code (case-insensitive)."""
+    """All unit configs, sorted by exam start. `only` filters by code (case-insensitive).
+
+    A config with problems (unit_config.py) is left out with a warning that names each one, so one half-written
+    file can't stop a run for the other units; asking for that unit by name stops the command instead."""
+    import unit_config
+    wanted = {o.lower() for o in only or []}
     units = []
     for p in sorted((CONFIG / "units").glob("*.yaml")):
         u = load_yaml(p)
+        probs = unit_config.problems(u)
+        if probs:
+            msg = (f"unit config {p.name} has problem(s), so that unit is left out:\n"
+                   + "\n".join(f"  {x}" for x in probs) + "\n  (config.example/units/ shows every field)")
+            if wanted and (str(u.get("code", "")).lower() in wanted or p.stem.split("_")[-1] in wanted):
+                raise SystemExit(msg)
+            print("WARN " + msg, file=sys.stderr)
+            continue
         u["id"] = p.stem                      # e.g. 2026_sc2_abcd1003
         u["exam"]["start_dt"] = datetime.fromisoformat(str(u["exam"]["start"])).replace(tzinfo=TZ)
-        if only and u["code"].lower() not in {o.lower() for o in only}:
+        if only and u["code"].lower() not in wanted:
             continue
         units.append(u)
     return sorted(units, key=lambda u: u["exam"]["start_dt"])

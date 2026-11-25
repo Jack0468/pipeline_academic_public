@@ -104,3 +104,26 @@ def test_worked_example_types_are_read_from_the_vault_table(unit_cfg):
                  "| 2 | PID tuning | L5, L6 | |\n| 15 | Bode margins | L12 | scope |\n", "utf-8")
     rows = w.types(unit_cfg)
     assert rows == [(1, "Root locus sketch", "L3"), (2, "PID tuning", "L5, L6"), (15, "Bode margins", "L12")]
+
+
+# --- unit config validation (R1) ---------------------------------------------------------------------------------
+
+def test_a_broken_config_is_left_out_with_a_warning(unit_cfg, sandbox, capsys):
+    import pytest as _pytest
+    (sandbox["config"] / "units" / "2099_sc2_abcd1009.yaml").write_text(
+        "code: ABCD1009\nname: Broken\nonedrive_folder: x\nexam:\n  start: next tuesday\n  reading_min: ten\n", "utf-8")
+    codes = [u["code"] for u in common.load_units()]
+    err = capsys.readouterr().err
+    assert codes == ["ABCD1003"]
+    assert "2099_sc2_abcd1009.yaml" in err and "exam.reading_min: expected integer" in err
+    assert "exam: missing 'writing_min'" in err and "'next tuesday' is not a date" in err
+    with _pytest.raises(SystemExit, match="ABCD1009|abcd1009"):
+        common.load_units(["ABCD1009"])                  # asked for by name: stop and say why
+
+
+def test_the_example_config_is_valid():
+    import yaml
+
+    import unit_config
+    for p in (Path(__file__).parents[1] / "config.example" / "units").glob("*.yaml"):
+        assert unit_config.problems(yaml.safe_load(p.read_text("utf-8"))) == []

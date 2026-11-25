@@ -1,0 +1,59 @@
+"""The unit config schema (config/units/<year>_<session>_<code>.yaml; config.example/ shows every field), checked when
+the units load, so a missing or mistyped field is one clear message, not a KeyError in the middle of a run
+(docs/REFACTOR_PLAN.md, R1).
+
+Only what the scripts rely on is required. Every other field is optional, but a field that is present must have the
+right type.
+"""
+from __future__ import annotations
+
+import re
+from datetime import datetime
+
+from ai.schema import errors
+
+STR, INT, NUM = {"type": "string"}, {"type": "integer"}, {"type": "number"}
+STRINGS = {"type": "array", "items": STR}
+UNIT = {
+    "type": "object",
+    "required": ["code", "name", "onedrive_folder", "exam"],
+    "properties": {
+        "code": STR, "name": STR, "session": STR, "results_sheet": STR, "onedrive_folder": STR,
+        "cp": INT, "eihwam_weight": INT, "confidence": {"type": "integer", "minimum": 1},
+        "vault_layout": {"enum": [1, 2]},
+        "assumptions": {"type": "object"},
+        "exam": {
+            "type": "object",
+            "required": ["start", "reading_min", "writing_min"],
+            "properties": {
+                "reading_min": {"type": "integer", "minimum": 0}, "writing_min": {"type": "integer", "minimum": 1},
+                "total_marks": NUM, "minutes_per_mark": NUM,
+                "venue": {"type": ["string", "null"]}, "seat": {"type": ["string", "integer", "null"]},
+                "conditions": STR, "materials": STRINGS, "notes_sheet": {"type": ["string", "null"]},
+                "scope": {"type": ["string", "null"]}, "format": {"type": ["string", "null"]},
+            },
+        },
+        "sources": {"type": "object"},
+        "onenote": {"type": "object"},
+        "references": STRINGS,
+        "share": {"type": "object"},
+    },
+}
+CODE = re.compile(r"^[A-Z]{4}\d{4}$")
+
+
+def problems(u: dict) -> list[str]:
+    """What is wrong with one unit config ([] if nothing)."""
+    out = errors(u, UNIT, "unit")
+    if isinstance(u.get("code"), str) and not CODE.match(u["code"]):
+        out.append(f"unit.code: {u['code']!r} is not a unit code like ABCD1234")
+    ex = u.get("exam") if isinstance(u.get("exam"), dict) else {}
+    if "start" in ex:
+        try:
+            datetime.fromisoformat(str(ex["start"]))
+        except ValueError:
+            out.append(f"unit.exam.start: {ex['start']!r} is not a date and time like 2027-06-14T09:00")
+    for kind, globs in (u.get("sources") or {}).items() if isinstance(u.get("sources"), dict) else []:
+        if not (isinstance(globs, list) and all(isinstance(g, str) for g in globs)):
+            out.append(f"unit.sources.{kind}: expected a list of globs")
+    return [p.replace("unit.", "", 1).replace("unit:", "(top level):", 1) for p in out]

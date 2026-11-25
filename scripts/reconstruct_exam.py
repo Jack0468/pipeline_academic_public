@@ -35,6 +35,8 @@ from pathlib import Path
 import gemini
 import mock_writer
 from common import unit_path, PROMPTS, STATE, TZ, Manifest, VAULT, file_hash, fill, find_sources, load_units, scope_files, vault_unit_dir
+from ai import tasks
+from ai.backend import retrying
 from gen_practice_exam import SPLIT, strip_answer_leaks, with_retries
 from pace_recall import pace
 
@@ -157,14 +159,16 @@ def main() -> None:
             if not args.no_verify:
                 print("  checking the solutions…", flush=True)
                 try:
-                    fixed = with_retries(gemini.generate, [], fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
-                                         texts=["QUESTIONS (the reconstructed exam paper):\n\n" + questions,
-                                                "SOLUTIONS TO CHECK:\n\n" + solutions], temperature=0.1).strip()
-                    if fixed.startswith("#") and set(mock_writer.blocks(solutions)) <= set(mock_writer.blocks(fixed)):
-                        solutions, checked = fixed, "checked by a second Gemini pass"
-                    else:
-                        print("  WARN the solution check's reply was incomplete; kept the unchecked solutions")
-                        checked = "unchecked (the check's reply was incomplete)"
+                    solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
+                                          fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
+                                          texts=["QUESTIONS (the reconstructed exam paper):\n\n" + questions,
+                                                 "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions,
+                                          temperature=0.1)
+                    checked = "checked by a second Gemini pass"
+                except tasks.MalformedReply as e:
+                    print(f"  WARN the solution check's reply was incomplete twice ({'; '.join(e.problems)}); kept "
+                          "the unchecked solutions")
+                    checked = "unchecked (the check's reply was incomplete)"
                 except (gemini.DailyQuotaExhausted, RuntimeError) as e:
                     print(f"  (solutions left unchecked: {str(e)[:150]})")
             front = lambda kind: "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"year: {year}",

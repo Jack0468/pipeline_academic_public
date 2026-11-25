@@ -32,7 +32,7 @@ import progress
 from common import ALLOW_SAT_HELP, work_units
 from common import (PROMPTS, STATE, TZ, VAULT, Manifest, file_hash, file_uri, fill, find_sources, lecture_labels,
                     load_units, unit_path)
-from grade_recall import parse_result
+from ai import tasks
 from vault import ledger, paper, recall
 from vault import progress as progress_md
 from vault.markdown import front_matter
@@ -198,12 +198,14 @@ def main() -> None:
                 note_text = ([f"STUDENT'S NOTE ON THIS ATTEMPT ({note.name}): how it was sat. Use it for the timing "
                               "and treat questions it says were not attempted as not attempted.\n\n"
                               + note.read_text("utf-8", errors="replace").strip()] if note else [])
-                body = gemini.generate([att] + slides, prompt, texts=[f"REFERENCE ({title}):\n\n{ref_text}"] + note_text,
-                                       temperature=0.1)
+                md, d = tasks.run(tasks.PRACTICE_CHECK, gemini.generate, [att] + slides, prompt,
+                                  texts=[f"REFERENCE ({title}):\n\n{ref_text}"] + note_text, temperature=0.1)
+                why = ""
+            except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
+                md, d, why = tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
             except gemini.DailyQuotaExhausted as e:
                 print(f"STOPPED: {e}")
                 return
-            md, d = parse_result(body)
             when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
             aw, av = d.get("awarded"), d.get("available")
             marks = f"{aw:g}/{av:g} ({100 * aw / av:.0f}%)" if aw is not None and av else ""
@@ -222,8 +224,8 @@ def main() -> None:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text("\n".join(front) + md + "\n", "utf-8")
             if not d:                          # no JSON summary: keep the text, but don't file it as done
-                print(f"    WARN {out.name}: the reply has no readable JSON summary, so no marks, error-log entries "
-                      "or counter bump. Saved as is; it is marked again on the next run.")
+                print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no marks, error-log "
+                      "entries or counter bump. Saved as is; it is marked again on the next run.")
                 continue
             first = not manifest.data.get(key)                      # count each attempt file once
             manifest.mark(key, h, out=str(out), marks=marks, counted=True)

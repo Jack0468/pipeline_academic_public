@@ -1,8 +1,7 @@
 """Saved model replies (good, malformed, cut off) run through today's parsers, without AI calls.
 
-These pin what happens NOW, including the silent failures REFACTOR_PLAN R3 removes: a malformed or cut-off summary
-is accepted as "no summary" instead of being an error that is retried. When R3 converts a task, its test here
-changes on purpose (a clear error, then a retry).
+These pin the raw parsers. Since R3 the recall and practice checks and the solution check no longer use them
+unvalidated: ai.tasks turns a malformed or cut-off reply into an error and asks again (tests/test_ai.py).
 """
 from __future__ import annotations
 
@@ -29,7 +28,7 @@ def test_grade_recall_good_reply_gives_the_summary():
 
 @pytest.mark.parametrize("name", ["grade_recall_malformed.md", "grade_recall_cutoff.md"])
 def test_grade_recall_bad_summary_is_silently_empty(name):
-    """R3 target: this becomes an error and a retry instead."""
+    """The raw helper still returns {}; the checks themselves go through ai.tasks.RECALL_CHECK."""
     text = reply(name)
     md, data = grade_recall.parse_result(text)
     assert data == {} and md == text
@@ -42,6 +41,6 @@ def test_cut_off_mock_section_has_no_solutions_separator():
 
 
 def test_cut_off_mock_section_keeps_the_incomplete_question():
-    """R3 target: a question cut off mid-options (Q2 has 2 of 4) is not detected by the block parser."""
+    """Open (mock writing keeps its own loop): a question cut off mid-options (Q2 has 2 of 4) is not detected."""
     qs = mw.blocks(reply("mock_section_cutoff.md"))
     assert sorted(qs) == [1, 2] and "C." not in qs[2]

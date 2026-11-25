@@ -38,6 +38,8 @@ from common import PROMPTS, STATE, TZ, fill, find_sources, intel_block, load_uni
 import gemini
 import mock_log
 import mock_writer
+from ai import tasks
+from ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
 from vault import paper
 from vault.markdown import front_matter
 import unit_inputs
@@ -247,20 +249,6 @@ def free_number(outdir, after: int) -> int:
     return n
 
 
-def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, **kw):
-    """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion is not retried."""
-    for attempt in range(1, tries + 1):
-        try:
-            return fn(*a, **kw)
-        except gemini.DailyQuotaExhausted:
-            raise
-        except RuntimeError as e:
-            if attempt == tries:
-                raise
-            print(f"    model call failed ({str(e)[:150]}); retry {attempt}/{tries - 1} in {wait_s} s", flush=True)
-            time.sleep(wait_s)
-
-
 def outline_readings(u) -> list[str]:
     p = STATE / "outlines" / f"{u['code']}.json"
     if not p.exists():
@@ -372,17 +360,16 @@ def main() -> None:
             if not args.no_verify:
                 print(f"  mock {n}: checking solutions…", flush=True)
                 try:
-                    fixed = with_retries(gemini.generate, [], fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
-                                         texts=["QUESTIONS (the mock exam paper):\n\n" + questions,
-                                                "SOLUTIONS TO CHECK:\n\n" + solutions], temperature=0.1).strip()
-                    want, got = set(mock_writer.blocks(solutions)), set(mock_writer.blocks(fixed))
-                    if fixed.startswith("#") and want <= got:
-                        solutions, checked = fixed, "checked by a second Gemini pass"
-                    else:
-                        lost = ", ".join(f"Q{k}" for k in sorted(want - got)) or "its format"
-                        print(f"  WARN mock {n}: the solution check's reply was incomplete (missing {lost}); "
-                              "kept the unchecked solutions", flush=True)
-                        checked = "unchecked (the check's reply was incomplete)"
+                    solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
+                                          fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
+                                          texts=["QUESTIONS (the mock exam paper):\n\n" + questions,
+                                                 "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions,
+                                          temperature=0.1)
+                    checked = "checked by a second Gemini pass"
+                except tasks.MalformedReply as e:     # incomplete twice: keep what was written
+                    print(f"  WARN mock {n}: the solution check's reply was incomplete twice "
+                          f"({'; '.join(e.problems)}); kept the unchecked solutions", flush=True)
+                    checked = "unchecked (the check's reply was incomplete)"
                 except gemini.DailyQuotaExhausted as e:
                     print(f"  (solutions left unchecked: {e})")
                 except RuntimeError as e:

@@ -31,6 +31,7 @@ import progress
 from common import ALLOW_SAT_HELP, md_section, work_units
 from common import (CONFIG, PROMPTS, STATE, TZ, VAULT, Manifest, file_hash, file_uri, fill, find_sources,
                     lecture_labels, load_units, load_yaml, unit_path)
+from ai import tasks
 from vault import ledger
 from vault import progress as progress_md
 from vault.markdown import front_matter
@@ -49,14 +50,15 @@ def attempt_label(p: Path, labels: set[str]) -> str | None:
 
 
 def parse_result(text: str) -> tuple[str, dict]:
-    m = re.search(r"```json\s*(\{.*?\})\s*```\s*$", text, re.S)
-    if not m:
+    """(Markdown, summary) of a check reply, ({} when the summary is missing or unreadable). Unvalidated: the
+    checks themselves go through ai.tasks, which validates and asks again."""
+    md, raw = tasks.split_summary(text)
+    if raw is None:
         return text, {}
     try:
-        data = json.loads(m.group(1))
+        return md, json.loads(raw)
     except ValueError:
         return text, {}
-    return text[:m.start()].rstrip(), data
 
 
 def score(d: dict) -> float | None:
@@ -162,11 +164,14 @@ def main() -> None:
                     texts.append(f"NOTE: the slides attached are only the pages the prompts cite (with a page either "
                                  f"side), in order: original pages {sorted(cited)}. Cite ORIGINAL page numbers as the "
                                  "recall file does.")
-                body = gemini.generate([att, slides], prompt, texts=texts, temperature=0.1)
+                md, data = tasks.run(tasks.RECALL_CHECK, gemini.generate, [att, slides], prompt, texts=texts,
+                                     temperature=0.1)
+                why = ""
+            except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
+                md, data, why = tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])
             except gemini.DailyQuotaExhausted as e:
                 print(f"STOPPED: {e}")
                 return
-            md, data = parse_result(body)
             sc = score(data)
             when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
             tally = (f"{data.get('correct', 0)}/{data.get('partial', 0)}/{data.get('wrong', 0)}/{data.get('missing', 0)}"
@@ -181,8 +186,8 @@ def main() -> None:
             out.parent.mkdir(parents=True, exist_ok=True)
             out.write_text("\n".join(front) + md + "\n", "utf-8")
             if not data:                       # no JSON summary: keep the text, but don't file it as done
-                print(f"    WARN {out.name}: the reply has no readable JSON summary, so no score, error-log entries "
-                      "or tick. Saved as is; it is checked again on the next run.")
+                print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no score, error-log "
+                      "entries or tick. Saved as is; it is checked again on the next run.")
                 continue
             manifest.mark(key, h, out=str(out), score=sc)
             n_err = append_errors(u, att.stem, label, data, when)

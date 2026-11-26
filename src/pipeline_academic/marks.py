@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,14 @@ import openpyxl
 from pipeline_academic.common import CONFIG, STATE, TZ, VAULT, expand, load_units, load_yaml, locked_copy
 
 EXAM_WORD = "exam"
+# Exams that are coursework, not the final: a mid-semester or practice exam, an exam-preparation quiz, a lab exam.
+NOT_FINAL = re.compile(r"\bmid|\bquiz|\btest\b|\bpractice|\bmock|\blab\b|\bprep", re.I)
+
+
+def is_final_exam(task: str) -> bool:
+    """The unit's final exam: 'Final exam', 'Exam', 'Final examination'; not a mid-semester, practice or lab exam."""
+    name = task.lower()
+    return "final" in name or (EXAM_WORD in name and not NOT_FINAL.search(name))
 
 
 def norm(s) -> str:
@@ -46,7 +55,7 @@ def read_unit_sheet(ws, assumptions: dict) -> dict:
             continue
         w = float(row[col["weight"]] or 0)
         name = norm(task)
-        if EXAM_WORD in name:
+        if is_final_exam(name):
             exam_w += w
             tasks.append({"task": task.strip(), "weight": w, "kind": "exam"})
             continue
@@ -68,12 +77,18 @@ def read_unit_sheet(ws, assumptions: dict) -> dict:
             "assumed": [t["task"] for t in tasks if t.get("status") == "assumed"]}
 
 
-def completed_eihwam(ws, level_weight: dict) -> tuple[float, float]:
+def completed_eihwam(ws, level_weight: dict, current: set[str] = frozenset()) -> tuple[float, float]:
+    """(sum of W x cp x mark, sum of W x cp) over completed units. Units in `current` (the ones configured this
+    semester) are left out: they are counted as this semester's units, and their mark reaching the totals sheet
+    must not count them twice."""
     hrow, header = find_header(ws, "unit")
     i_cp, i_lv, i_mark = header.index("cp"), header.index("course lv"), header.index("mark")
     num = den = 0.0
     for row in ws.iter_rows(min_row=hrow + 1, values_only=True):
         cp, lv, mark = row[i_cp], row[i_lv], row[i_mark]
+        code = re.search(r"[A-Za-z]{4}\d{4}", str(row[header.index("unit")] or ""))
+        if code and code.group(0).upper() in current:
+            continue
         if isinstance(mark, (int, float)) and cp and lv:
             w = level_weight[int(lv)] * cp
             num += w * mark
@@ -97,8 +112,8 @@ def main() -> None:
     with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards
         wb = openpyxl.load_workbook(copy, data_only=True)
 
-    num, den = completed_eihwam(wb[cfg["results_total_sheet"]], lw)
     units = load_units()
+    num, den = completed_eihwam(wb[cfg["results_total_sheet"]], lw, {u["code"].upper() for u in units})
     for u in units:
         u.update(read_unit_sheet(wb[u["results_sheet"]], u.get("assumptions")))
         u["w_cp"] = u["eihwam_weight"] * u["cp"]

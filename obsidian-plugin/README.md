@@ -10,16 +10,16 @@ One panel and three actions for pipeline_academic, inside Obsidian on your compu
 The panel shows, for each unit, the days to the exam and your gaps (gap, shaky, untested): click one to open the
 gaps note. Below that are your next study blocks.
 
-## Install (about 5 minutes)
+## Install (about 2 minutes)
 
 1. Install the pipeline and Python as described in the main README. Then run
    `python scripts/pipeline.py doctor`: it lists anything still to set up.
-2. Copy `manifest.json`, `main.js` and `styles.css` from a release into
-   `<your vault>/.obsidian/plugins/study-loop/`.
-3. In Obsidian: Settings, Community plugins, turn on **Study loop**.
-4. In Study loop's settings, set **Pipeline folder** to where you put pipeline_academic. Leave **Python** empty
-   unless you use a conda environment; then give the full path to its `python`.
-5. Click the graduation cap in the left ribbon. The panel's "Get started" list shows anything left to fix, and
+2. Run `python scripts/install_plugin.py` (add `--vault <folder>` for a vault other than `VAULT_PATH`). It copies
+   `manifest.json`, `main.js` and `styles.css` into `<your vault>/.obsidian/plugins/study-loop/` and fills in the two
+   settings: the pipeline folder and the Python that ran it. (By hand: copy the three files from a release there, and
+   set **Pipeline folder** and, for a conda environment, **Python** in the plugin's settings.)
+3. In Obsidian: Settings, Community plugins, turn on **Study loop** (reload Obsidian if it isn't listed yet).
+4. Click the graduation cap in the left ribbon. The panel's "Get started" list shows anything left to fix, and
    "Check again" re-runs the checks.
 
 Desktop only (Windows, macOS, Linux). On a phone, read the same notes in Obsidian as usual.

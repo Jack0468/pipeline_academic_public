@@ -45,6 +45,8 @@ decision: [docs/FRONTEND_OPTIONS.md](docs/FRONTEND_OPTIONS.md).
 
 ## Getting started
 
+**The full operating manual is [docs/USER_GUIDE.md](docs/USER_GUIDE.md)**: install, configuration, choosing an AI (agy, the Gemini API, any agent CLI such as Claude Code or Codex, or a hand-off to a chat AI), bringing your own notes, the Obsidian panel, the daily loop, and a checklist for setting up a fresh system. In short:
+
 1. `conda env create -f environment.yml`, then `conda activate pipeline_academic`.
 2. Copy `config.example/` to `config/` and edit it: one YAML file per unit (`config/units/`), your study hours
    (`study_plan.yaml`), your targets (`targets.yaml`) and the patterns that name you (`share.yaml`). `config/` is
@@ -52,8 +54,9 @@ decision: [docs/FRONTEND_OPTIONS.md](docs/FRONTEND_OPTIONS.md).
    Obsidian vault, under git), set `PIPELINE_CONFIG` to that folder in `.env`.
 3. Copy `.env.example` to `.env` for the AI backend and calendar settings
    ([docs/GEMINI_SETUP.md](docs/GEMINI_SETUP.md), [docs/GCAL_SETUP.md](docs/GCAL_SETUP.md)).
-4. `python scripts/scaffold_vault.py`, then follow [docs/EXAM_SPRINT_SETUP.md](docs/EXAM_SPRINT_SETUP.md), which lists
-   every command.
+4. `python scripts/pipeline.py doctor` lists anything still to set up, with the fix.
+5. `python scripts/scaffold_vault.py`, `python scripts/gen_recall.py`, `python scripts/pipeline.py refresh`.
+6. `python scripts/install_plugin.py` for the Obsidian panel (Study loop), then turn it on in Obsidian.
 
 Tests: `python -m pytest` (no network, no AI; every location points at a throwaway folder, so tests never touch your
 vault or OneDrive). Lint: `python -m ruff check .`. The golden tests (`tests/test_golden_refresh.py`) run the refresh

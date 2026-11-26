@@ -53,3 +53,16 @@ def test_practice_needs_a_unit(capsys):
     with pytest.raises(SystemExit):
         pipeline.main(["practice"])
     assert "needs --unit" in capsys.readouterr().err
+
+
+def test_changed_notes_lists_what_a_run_wrote(tmp_path):
+    (tmp_path / ".obsidian").mkdir()
+    (tmp_path / ".obsidian" / "x.md").write_text("ui", "utf-8")
+    (tmp_path / "a.md").write_text("old", "utf-8")
+    before = pipeline.note_times(tmp_path)
+    import os
+    import time
+    (tmp_path / "b.md").write_text("new", "utf-8")
+    os.utime(tmp_path / "a.md", (time.time() + 5, time.time() + 5))
+    assert pipeline.changed_notes(before, pipeline.note_times(tmp_path)) == ["a.md", "b.md"]
+    assert ".obsidian/x.md" not in pipeline.note_times(tmp_path)

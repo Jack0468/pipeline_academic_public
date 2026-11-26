@@ -112,6 +112,24 @@ def status(now: datetime | None = None) -> dict:
 
 # --- steps ---------------------------------------------------------------------------------------------------
 
+def note_times(vault: Path) -> dict[str, float]:
+    """{vault-relative path: modified time} of every note (Obsidian's own folders left out)."""
+    if not vault.is_dir():
+        return {}
+    out = {}
+    for p in vault.rglob("*.md"):
+        rel = p.relative_to(vault)
+        if rel.parts[0] not in (".obsidian", ".git", ".trash"):
+            out[rel.as_posix()] = p.stat().st_mtime
+    return out
+
+
+def changed_notes(before: dict[str, float], after: dict[str, float], limit: int = 50) -> list[str]:
+    """Notes written or changed by a run, newest first (the plugin links them: every action shows its results)."""
+    hits = [rel for rel, t in after.items() if before.get(rel) != t]
+    return sorted(hits, key=lambda r: -after[r])[:limit]
+
+
 def run_steps(steps: list[tuple[str, list[str]]], runner=None, echo=True) -> list[dict]:
     """Run each script in turn; one failing step doesn't stop the others. -> [{step, ok, code}]"""
     def default(script: str, args: list[str]) -> int:
@@ -158,7 +176,10 @@ def main(argv: list[str] | None = None) -> int:
         steps = {"refresh": [(s, unit_args if s in UNIT_STEPS else []) for s in REFRESH],
                  "mark": [(s, unit_args) for s in MARK],
                  "practice": [("gen_practice_exam", unit_args)]}[a.command]
+        from pipeline_academic import paths
+        before = note_times(paths.VAULT)
         result = {"steps": run_steps(steps, echo=not a.json)}
+        result["changed"] = changed_notes(before, note_times(paths.VAULT))
         ok = all(s["ok"] for s in result["steps"])
     if a.json:
         print(json.dumps({"command": a.command, "ok": ok, **result}, ensure_ascii=False))

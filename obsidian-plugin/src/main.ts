@@ -112,8 +112,12 @@ export default class StudyLoop extends Plugin {
     const notice = new Notice(`${ACTIONS[action].busy}...`, 0);
     const { answer, log } = await this.call(args, (l) => panel?.logLine(l));
     notice.hide();
-    panel?.endLog();
+    const changed = (answer?.changed as string[] | undefined) ?? [];
+    panel?.endLog(changed);
     new Notice(summary(action, answer, log), 10000);
+    // Attempt first: a new practice paper opens by itself; its solutions only open from inside it.
+    const paper = changed.find((p) => /mock_exam_\d+\.md$/.test(p));
+    if (action === "practice" && paper) await this.app.workspace.openLinkText(paper, "", false);
     await panel?.refreshPanel();
   }
 }
@@ -253,8 +257,20 @@ class StudyPanel extends ItemView {
     this.logEl.appendText(line + "\n");
     this.logEl.scrollTop = this.logEl.scrollHeight;
   }
-  endLog() {
-    this.logEl?.parentElement?.querySelector("button")?.remove();
+  /** Ends the log: the Stop button goes, and every note the action wrote is listed as a link. */
+  endLog(changed: string[] = []) {
+    const box = this.logEl?.parentElement;
+    box?.querySelector("button")?.remove();
+    if (!box) return;
+    box.createEl("p", { text: changed.length ? "Notes written or changed:" : "No notes changed.", cls: "study-loop-muted" });
+    const list = box.createEl("ul");
+    for (const rel of changed.filter((p) => !/_solutions\.md$/.test(p) || !changed.some((q) => q === p.replace("_solutions", "")))) {
+      const link = list.createEl("li").createEl("a", { text: rel.replace(/\.md$/, ""), href: "#" });
+      link.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.app.workspace.openLinkText(rel, "", false);
+      });
+    }
   }
 }
 

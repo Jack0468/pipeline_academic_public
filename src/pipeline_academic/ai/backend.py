@@ -20,6 +20,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
+from pipeline_academic.gemini import DailyQuotaExhausted
+
 
 class Backend(Protocol):
     def generate(self, pdfs: list[Path], prompt: str, texts: list[str] | None = None, temperature: float = 0.3,
@@ -58,12 +60,13 @@ class FakeBackend:
         return self.name
 
 
-class HandoffPending(RuntimeError):
-    """The task was written out for you to run elsewhere; nothing was answered yet."""
+class HandoffPending(DailyQuotaExhausted):
+    """The task was written out for you to run elsewhere; nothing was answered yet. A kind of quota stop, so every
+    command stops cleanly and resumes the same way ("run the same command again")."""
 
     def __init__(self, folder: Path):
-        self.folder = folder
-        super().__init__(f"hand-off written to {folder}: paste the prompt into the chat, upload the files listed in "
+        self.folder, self.retry_s = folder, None
+        RuntimeError.__init__(self, f"hand-off written to {folder}: paste the prompt into the chat, upload the files listed in "
                          f"its README, save the answer as {folder / 'reply.md'}, then run the command again")
 
 

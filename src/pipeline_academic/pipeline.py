@@ -59,7 +59,17 @@ def doctor() -> list[dict]:
     out.append(check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
                      "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn"))
     backend = os.environ.get("GEMINI_BACKEND", "api").lower()
-    if backend == "agy":
+    if backend == "command":
+        from pipeline_academic.ai import agents
+        try:
+            name, cmd = agents.command()
+        except RuntimeError as e:
+            name, cmd = "agent", [str(e)]
+        out.append(check(f"AI: agent command ({name})", agents.found(), f"Install {cmd[0]} and log in, or set "
+                         "AI_AGENT (claude, codex, gemini) or AI_COMMAND in .env (docs/USER_GUIDE.md).", level="warn"))
+    elif backend == "handoff":
+        out.append(check("AI: hand-off (you paste each task into a chat)", True))
+    elif backend == "agy":
         found = shutil.which("agy") or shutil.which("agy.exe")
         out.append(check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
                          "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn"))

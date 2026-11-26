@@ -1,0 +1,101 @@
+"""Any AI agent CLI as the pipeline's backend (GEMINI_BACKEND=command), run the way agy is run.
+
+Each call copies the PDFs and text blocks into a new temporary folder, writes the task to TASK.md there, runs the
+agent in that folder with a one-line instruction to read TASK.md, and takes its standard output as the answer. The
+agent can't touch your files: it only ever sees copies.
+
+Choose the agent with AI_AGENT (a preset) or give the full command line in AI_COMMAND:
+
+    AI_AGENT=claude    Claude Code:  claude -p --allowedTools Read   (reads PDFs itself)
+    AI_AGENT=codex     Codex CLI:    codex exec --skip-git-repo-check --sandbox read-only
+    AI_AGENT=gemini    Gemini CLI:   gemini -p
+    AI_COMMAND=...     anything else; the instruction is added as the last argument
+
+The presets are starting points: each agent's flags change between versions, so check `<agent> --help`, and try a
+small task first (docs/USER_GUIDE.md, "Using a different AI"). AI_TIMEOUT_S sets the time limit (default 1200).
+"""
+from __future__ import annotations
+
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+PRESETS = {
+    "claude": ["claude", "-p", "--allowedTools", "Read"],
+    "codex": ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only"],
+    "gemini": ["gemini", "-p"],
+}
+INSTRUCTION = ("Your task is in the file TASK.md in the current folder. Read it and every input file it lists, then "
+               "reply with only the output it asks for: no preamble, no questions, no files.")
+RULES = """
+---
+How to run this task:
+- The input files are in the current folder: {names}. Read every one completely (every page of every PDF).
+- Do not create, edit or delete files and do not run commands. {search}
+- Your final answer must be only the requested Markdown output, nothing before or after it.
+"""
+
+
+def split_command(text: str) -> list[str]:
+    """A command line into its parts; quotes group words (a Windows path with spaces) and are removed."""
+    return [m.group(1) if m.group(1) is not None else m.group(2) for m in re.finditer(r'"([^"]*)"|(\S+)', text)]
+
+
+def command() -> tuple[str, list[str]]:
+    """(name for the front matter, command line) from AI_COMMAND or AI_AGENT."""
+    custom = os.environ.get("AI_COMMAND", "").strip()
+    if custom:
+        cmd = split_command(custom)
+        return Path(cmd[0]).stem, cmd
+    agent = os.environ.get("AI_AGENT", "claude").strip().lower()
+    if agent not in PRESETS:
+        raise RuntimeError(f"AI_AGENT={agent!r} has no preset ({', '.join(PRESETS)}): set AI_COMMAND instead")
+    return agent, list(PRESETS[agent])
+
+
+def found() -> bool:
+    """Is the agent's program on this machine?"""
+    try:
+        _, cmd = command()
+    except RuntimeError:
+        return False
+    return bool(shutil.which(cmd[0]) or Path(cmd[0]).exists())
+
+
+def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -> tuple[str, str]:
+    """-> (answer, agent name). Raises RuntimeError on a failed or empty run (with_retries retries those)."""
+    from pipeline_academic.gemini import DailyQuotaExhausted, context_name
+    name, cmd = command()
+    exe = shutil.which(cmd[0]) or cmd[0]
+    timeout = int(os.environ.get("AI_TIMEOUT_S", "1200"))
+    with tempfile.TemporaryDirectory(prefix="agent_") as tmp:
+        names = []
+        for i, p in enumerate(pdfs):
+            dst = Path(tmp) / f"{i:02d}_{re.sub(r'[^\w.-]+', '_', p.name)}"
+            shutil.copyfile(p, dst)
+            names.append(dst.name)
+        taken = {"TASK.md"} | set(names)
+        for t in texts:
+            dst = Path(tmp) / context_name(t, taken)
+            dst.write_text(t, "utf-8")
+            names.append(dst.name)
+        rules = RULES.format(names=", ".join(names) or "(none)",
+                             search="You may search the web." if search else "Do not search the web.")
+        (Path(tmp) / "TASK.md").write_text(prompt + "\n" + rules, "utf-8")
+        try:
+            r = subprocess.run([exe, *cmd[1:], INSTRUCTION], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
+                               text=True, encoding="utf-8", errors="replace", timeout=timeout)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError(f"{name} timed out after {timeout}s") from None
+        except FileNotFoundError:
+            raise RuntimeError(f"{name}: program {cmd[0]!r} not found (install it, or fix AI_COMMAND)") from None
+    out = (r.stdout or "").strip()
+    if r.returncode != 0 or not out:
+        msg = ((r.stdout or "") + " " + (r.stderr or ""))[-600:]
+        if re.search(r"quota|rate limit|usage limit|429", msg, re.I):
+            raise DailyQuotaExhausted(None)
+        raise RuntimeError(f"{name} failed (exit {r.returncode}): {msg.strip()[:300] or 'no answer'}")
+    return out, name

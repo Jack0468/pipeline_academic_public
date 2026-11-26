@@ -1,12 +1,16 @@
 """Thin Gemini wrapper: send PDFs/text + a prompt, get Markdown back. Retries on rate limits/overload.
 
-Two backends, chosen by GEMINI_BACKEND:
+Backends, chosen by GEMINI_BACKEND:
   api  (default) Gemini API with GEMINI_API_KEY from pipeline_academic/.env or my_ai_skills/.env
        (never printed). Free tier ≈ 20 requests/day. Model: GEMINI_MODEL (+ GEMINI_FALLBACK_MODELS).
        List what the key can use: `python scripts/gemini.py`. Usage: https://aistudio.google.com/usage
   agy  Antigravity CLI (agy.exe) logged in with the Google AI Pro account: subscription quota
        (≈1,500 requests/day). Model: AGY_MODEL (`agy models` lists them). Each call runs
        `agy -p` in a temp folder holding copies of the PDFs and context text.
+  command  any agent CLI (Claude Code, Codex, Gemini CLI, ...) run the same way: AI_AGENT picks a preset, AI_COMMAND
+       gives your own command line (ai/agents.py).
+  handoff  no scripted AI: each task is written to state/handoff/<id>/ (prompt, files, README) for you to paste into
+       a chat (ChatGPT Edu, Claude.ai, Gemini); save the answer as reply.md there and run the command again.
 """
 from __future__ import annotations
 
@@ -49,6 +53,8 @@ class DailyQuotaExhausted(RuntimeError):
 def model_name() -> str:
     if BACKEND == "agy":
         return f"agy:{AGY_MODEL}"
+    if BACKEND in ("command", "handoff"):
+        return BACKEND
     return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
 
 
@@ -114,10 +120,10 @@ def used_model() -> str:
 def call(parts: list, temperature: float = 0.3, search: bool = False, retries: int = 2) -> str:
     """One generate_content call, falling back through models(). `search` enables Google Search
     grounding (textbooks, other universities' exams on the same topics)."""
-    if BACKEND == "agy":               # text-only calls (e.g. the solution check); PDFs go via generate()
+    if BACKEND in ("agy", "command", "handoff"):   # text-only calls (e.g. the solution check)
         if not all(isinstance(p, str) for p in parts):
-            raise TypeError("agy backend: pass PDFs to generate(), not pre-built parts")
-        return _agy([], list(parts[:-1]), parts[-1], search)
+            raise TypeError(f"{BACKEND} backend: pass PDFs to generate(), not pre-built parts")
+        return generate([], parts[-1], list(parts[:-1]), temperature, search)
     from google.genai import types
     config = types.GenerateContentConfig(
         temperature=temperature,
@@ -255,6 +261,17 @@ def generate(pdfs: list[Path], prompt: str, texts: list[str] | None = None, temp
     """PDFs + text blocks + prompt in one call; uploads are cleaned up afterwards."""
     if BACKEND == "agy":
         return _agy(pdfs, list(texts or []), prompt, search)
+    if BACKEND == "command":
+        from pipeline_academic.ai import agents
+        out, name = agents.run(pdfs, list(texts or []), prompt, search)
+        _tl.model = f"agent:{name}"
+        return strip_fences(out)
+    if BACKEND == "handoff":
+        from pipeline_academic.ai.backend import HandoffBackend
+        from pipeline_academic.paths import STATE
+        out = HandoffBackend(STATE / "handoff").generate(pdfs, prompt, list(texts or []), temperature, search)
+        _tl.model = "handoff"
+        return strip_fences(out)
     parts, uploaded = pdf_parts(pdfs)
     try:
         return call(parts + list(texts or []) + [prompt], temperature, search, retries)

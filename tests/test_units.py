@@ -126,3 +126,13 @@ def test_the_example_config_is_valid():
     from pipeline_academic import unit_config
     for p in (Path(__file__).parents[1] / "config.example" / "units").glob("*.yaml"):
         assert unit_config.problems(yaml.safe_load(p.read_text("utf-8"))) == []
+
+
+def test_the_powershell_runners_call_scripts_that_exist():
+    """Since R1 the modules live in src/: a runner must call scripts/<command>.py (a shim), never import from it."""
+    import re
+    for ps1 in SCRIPTS.glob("*.ps1"):
+        text = ps1.read_text("utf-8")
+        assert "sys.path.insert(0, 'scripts')" not in text, ps1.name
+        for name in set(re.findall(r"scripts\(\w+)\.py", text)):
+            assert (SCRIPTS / f"{name}.py").exists(), f"{ps1.name} calls scripts/{name}.py, which doesn't exist"

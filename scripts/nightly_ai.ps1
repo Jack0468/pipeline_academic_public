@@ -9,19 +9,33 @@
 # when you want new lecture or tutorial ink picked up.
 $py = if ($env:PIPELINE_PYTHON) { $env:PIPELINE_PYTHON } else { "$env:USERPROFILE\.conda\envs\pipeline_academic\python.exe" }
 $env:PYTHONUNBUFFERED = "1"     # progress lines reach the log as they happen
+$env:PYTHONIOENCODING = "utf-8"
 Set-Location (Split-Path $PSScriptRoot -Parent)
 New-Item -ItemType Directory -Force "state\logs" | Out-Null
-$log = "state\logs\nightly_$(Get-Date -Format yyyy-MM-dd).log"
-& $py scripts\export_onenote.py --attempts-only | Tee-Object -FilePath $log -Append   # changed attempt pages only
-$units = & $py -c "import sys; sys.path.insert(0, 'scripts'); from common import load_units, exam_over; print(' '.join(u['code'] for u in load_units() if not exam_over(u)))"   # sat units are frozen
-foreach ($u in $units.Split(" ")) {
-    foreach ($script in "gen_recall.py", "lecture_examples.py", "extract_handwriting.py", "grade_recall.py", "grade_practice.py", "ingest_intel.py") {   # mock exams: on request only (gen_practice_exam.py)
-        $cmd = $script.Split(" ")
-        $out = & $py "scripts\$($cmd[0])" @($cmd | Select-Object -Skip 1) --unit $u 2>&1 | Tee-Object -FilePath $log -Append
-        $out
-        if ($out -match "STOPPED") { "Daily cap reached; resuming tomorrow." | Tee-Object -FilePath $log -Append; exit 0 }
+$log = [IO.Path]::GetFullPath("state\logs\nightly_$(Get-Date -Format yyyy-MM-dd).log")
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+
+# Every line goes to the screen (and on down the pipeline) and to the log, as UTF-8. (Tee-Object in Windows
+# PowerShell 5.1 writes UTF-16 and has no -Encoding, which mixed encodings in one log.)
+function Add-Log {
+    param([Parameter(ValueFromPipeline = $true)] $Line)
+    process {
+        $s = "$Line"
+        [IO.File]::AppendAllText($log, $s + [Environment]::NewLine, $utf8)
+        $s
     }
 }
-& $py scripts\pace_recall.py | Tee-Object -FilePath $log -Append   #  times on new recall files
-& $py scripts\link_slides.py | Tee-Object -FilePath $log -Append   # make new recall files' "p. N" refs clickable
-& $py scripts\link_tutorials.py | Tee-Object -FilePath $log -Append   # new transcriptions -> pages per tutorial
+
+& $py scripts\export_onenote.py --attempts-only 2>&1 | Add-Log   # changed attempt pages only
+# Units whose exam is still to come (sat units are frozen), from the same status the Obsidian panel reads
+$status = (& $py scripts\pipeline.py status --json | Select-Object -Last 1) | ConvertFrom-Json
+$units = @($status.units | Where-Object { -not $_.sat } | ForEach-Object { $_.code })
+foreach ($u in $units) {
+    foreach ($script in "gen_recall.py", "lecture_examples.py", "extract_handwriting.py", "grade_recall.py", "grade_practice.py", "ingest_intel.py") {   # mock exams: on request only (gen_practice_exam.py)
+        $out = & $py "scripts\$script" --unit $u 2>&1 | Add-Log
+        if ($out -match "STOPPED") { "Daily cap reached (or a hand-off is waiting); resuming next run." | Add-Log; exit 0 }
+    }
+}
+& $py scripts\pace_recall.py 2>&1 | Add-Log   # times on new recall files
+& $py scripts\link_slides.py 2>&1 | Add-Log   # make new recall files' "p. N" refs clickable
+& $py scripts\link_tutorials.py 2>&1 | Add-Log   # new transcriptions -> pages per tutorial

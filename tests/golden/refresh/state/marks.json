@@ -1,0 +1,97 @@
+{
+  "generated": "2099-11-16T10:17:00+11:00",
+  "target": 75.0,
+  "completed_eihwam": 75.85714285714286,
+  "completed_den": 42.0,
+  "s2_avg_needed_for_target_now": 74.25,
+  "scenarios": [
+    {
+      "exam_avg": 60,
+      "eihwam_after_s2": 71.13333333333334,
+      "final_year_avg_needed": 76.45
+    },
+    {
+      "exam_avg": 65,
+      "eihwam_after_s2": 72.73333333333333,
+      "final_year_avg_needed": 75.85
+    },
+    {
+      "exam_avg": 70,
+      "eihwam_after_s2": 74.33333333333333,
+      "final_year_avg_needed": 75.25
+    },
+    {
+      "exam_avg": 75,
+      "eihwam_after_s2": 75.93333333333334,
+      "final_year_avg_needed": 74.65
+    },
+    {
+      "exam_avg": 80,
+      "eihwam_after_s2": 77.53333333333333,
+      "final_year_avg_needed": 74.05
+    },
+    {
+      "exam_avg": 85,
+      "eihwam_after_s2": 79.13333333333334,
+      "final_year_avg_needed": 73.45
+    },
+    {
+      "exam_avg": 90,
+      "eihwam_after_s2": 80.73333333333333,
+      "final_year_avg_needed": 72.85
+    }
+  ],
+  "units": {
+    "ABCD1001": {
+      "banked": 31.000000000000007,
+      "exam_weight": 0.6,
+      "leverage": 0.07999999999999999,
+      "exam_needed": {
+        "75": 73.33333333333333,
+        "80": 81.66666666666666,
+        "85": 89.99999999999999,
+        "90": 98.33333333333333
+      },
+      "exam_needed_target_now": 72.08333333333333,
+      "assumed": [
+        "Quiz 2"
+      ],
+      "missing": [],
+      "confidence": 3
+    },
+    "ABCD1003": {
+      "banked": 31.000000000000007,
+      "exam_weight": 0.6,
+      "leverage": 0.11999999999999998,
+      "exam_needed": {
+        "75": 73.33333333333333,
+        "80": 81.66666666666666,
+        "85": 89.99999999999999,
+        "90": 98.33333333333333
+      },
+      "exam_needed_target_now": 72.08333333333333,
+      "assumed": [
+        "Quiz 2"
+      ],
+      "missing": [],
+      "confidence": 2
+    },
+    "ABCD1004": {
+      "banked": 31.000000000000007,
+      "exam_weight": 0.6,
+      "leverage": 0.11999999999999998,
+      "exam_needed": {
+        "75": 73.33333333333333,
+        "80": 81.66666666666666,
+        "85": 89.99999999999999,
+        "90": 98.33333333333333
+      },
+      "exam_needed_target_now": 72.08333333333333,
+      "assumed": [
+        "Quiz 2"
+      ],
+      "missing": [],
+      "confidence": 4
+    }
+  }
+}

@@ -190,6 +190,18 @@ def snapshot(*roots: Path) -> dict[str, str]:
     return out
 
 
+# A recorded .gitignore would be obeyed by git inside tests/golden/ and hide other recorded files: store it renamed.
+GITIGNORE, STORED = ".gitignore", "gitignore.golden"
+
+
+def to_disk(rel: str) -> str:
+    return "/".join(STORED if part == GITIGNORE else part for part in rel.split("/"))
+
+
+def from_disk(rel: str) -> str:
+    return "/".join(GITIGNORE if part == STORED else part for part in rel.split("/"))
+
+
 def compare_golden(name: str, snap: dict[str, str], update: bool) -> list[str]:
     """Compares a snapshot with tests/golden/<name>/; with update=True rewrites the golden files instead.
     Returns the differences, one line each."""
@@ -198,11 +210,12 @@ def compare_golden(name: str, snap: dict[str, str], update: bool) -> list[str]:
         import shutil
         shutil.rmtree(root, ignore_errors=True)
         for rel, text in snap.items():
-            p = root / rel
+            p = root / to_disk(rel)
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(text.encode("utf-8"))
         return []
-    want = {p.relative_to(root).as_posix(): p.read_bytes().decode("utf-8") for p in root.rglob("*") if p.is_file()}
+    want = {from_disk(p.relative_to(root).as_posix()): p.read_bytes().decode("utf-8")
+            for p in root.rglob("*") if p.is_file()}
     diffs = [f"missing output: {rel}" for rel in sorted(set(want) - set(snap))]
     diffs += [f"new output: {rel}" for rel in sorted(set(snap) - set(want))]
     diffs += [f"changed: {rel}" for rel in sorted(set(want) & set(snap)) if want[rel] != snap[rel]]

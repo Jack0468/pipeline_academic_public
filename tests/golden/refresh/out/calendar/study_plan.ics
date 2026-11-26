@@ -1,0 +1,610 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//pipeline_academic//study plan//EN
+CALSCALE:GREGORIAN
+X-WR-CALNAME:Exam study 2026 S2
+BEGIN:VEVENT
+UID:70660dbbd7fe4531@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991109T220000Z
+DTEND:20991110T001000Z
+SUMMARY:EXAM ABCD1001 Example Signals
+DESCRIPTION:Seat . RESTRICTED open book. Materials: Calculator. Reading 10
+  min + writing 120 min. Map: 
+LOCATION:Example Hall
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1001 Example Signals
+TRIGGER:-PT1440M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1001 Example Signals
+TRIGGER:-PT120M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:f974ff6b2610004c@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991123T020000Z
+DTEND:20991123T041000Z
+SUMMARY:EXAM ABCD1003 Example Control
+DESCRIPTION:Seat . OPEN book. Materials: Calculator. Reading 10 min + writ
+ ing 120 min. Map: 
+LOCATION:Example Hall
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1003 Example Control
+TRIGGER:-PT1440M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1003 Example Control
+TRIGGER:-PT120M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:da24f126f07517b3@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991126T060000Z
+DTEND:20991126T081000Z
+SUMMARY:EXAM ABCD1004 Example Networks
+DESCRIPTION:Seat . RESTRICTED open book. Materials: Calculator. Reading 10
+  min + writing 120 min. Map: 
+LOCATION:Example Hall
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1004 Example Networks
+TRIGGER:-PT1440M
+END:VALARM
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:EXAM ABCD1004 Example Networks
+TRIGGER:-PT120M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:58a0402c95d75706@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T000000Z
+DTEND:20991116T013000Z
+SUMMARY:ABCD1003 cover: L1\, L2
+DESCRIPTION:1) Blurt: closed-book\, answer the recall prompts from memory 
+ on paper (numbered like the prompts)\; scan to summary_recall/recall_<L>.
+ pdf so grade_recall.py checks it. 2) Open the slides\, fix gaps in a diff
+ erent colour. 3) Answer the recall questions in units/2099_sc2_abcd1003/r
+ ecall/. 4) 1-2 related tutorial problems using the hint ladder. 5) Log mi
+ sses in practice/error_log.md. 6) Tick the lectures in 00_dashboard/progr
+ ess.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:a8a71ec16c4fea4f@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T023000Z
+DTEND:20991116T040000Z
+SUMMARY:ABCD1003 cover: L3\, L4
+DESCRIPTION:1) Blurt: closed-book\, answer the recall prompts from memory 
+ on paper (numbered like the prompts)\; scan to summary_recall/recall_<L>.
+ pdf so grade_recall.py checks it. 2) Open the slides\, fix gaps in a diff
+ erent colour. 3) Answer the recall questions in units/2099_sc2_abcd1003/r
+ ecall/. 4) 1-2 related tutorial problems using the hint ladder. 5) Log mi
+ sses in practice/error_log.md. 6) Tick the lectures in 00_dashboard/progr
+ ess.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:083e26e749a734c7@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T043000Z
+DTEND:20991116T060000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:c17b950a9c71c386@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T063000Z
+DTEND:20991116T080000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:3e18eded82220195@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T220000Z
+DTEND:20991116T233000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:54b546ea25b484c2@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991117T000000Z
+DTEND:20991117T013000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:124c696934f48460@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991117T023000Z
+DTEND:20991117T040000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:19f72273b4bbd1eb@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991117T043000Z
+DTEND:20991117T060000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:6b48421270d39e89@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991117T220000Z
+DTEND:20991117T233000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:139712ae1053821b@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991118T000000Z
+DTEND:20991118T013000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:5def417c6ccad281@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991118T023000Z
+DTEND:20991118T040000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:ce76f1bcbdb31168@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991118T043000Z
+DTEND:20991118T060000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:2f5df3a048ecaec4@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991118T220000Z
+DTEND:20991118T233000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:a90fb6eac42d52ae@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991119T000000Z
+DTEND:20991119T013000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:0ad29eaca3b769af@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991119T023000Z
+DTEND:20991119T040000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:0575304d651ebff1@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991119T043000Z
+DTEND:20991119T060000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:e367878fe1117be2@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991119T220000Z
+DTEND:20991119T233000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:2693e37ca3d62374@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991120T000000Z
+DTEND:20991120T013000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:f4cb273fe9ae80d2@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991120T023000Z
+DTEND:20991120T040000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:081db7aac3ce2033@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991120T043000Z
+DTEND:20991120T060000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:ccad673bec592b50@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991120T220000Z
+DTEND:20991120T233000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:2d5e2235cd7745b3@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991121T000000Z
+DTEND:20991121T013000Z
+SUMMARY:ABCD1003 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your None draft. Then +1 practice_blocks_done in progress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:181700652b32d8b4@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991121T023000Z
+DTEND:20991121T040000Z
+SUMMARY:ABCD1003 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (OPEN book\; only Calculator). Mark it\, log errors\, th
+ en update your None.
+END:VEVENT
+BEGIN:VEVENT
+UID:b9b14e55569c4060@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991121T043000Z
+DTEND:20991121T060000Z
+SUMMARY:ABCD1003 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (OPEN book\; only Calculator). Mark it\, log errors\, th
+ en update your None.
+END:VEVENT
+BEGIN:VEVENT
+UID:a67e67064c712557@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991121T220000Z
+DTEND:20991121T233000Z
+SUMMARY:ABCD1003 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (OPEN book\; only Calculator). Mark it\, log errors\, th
+ en update your None.
+END:VEVENT
+BEGIN:VEVENT
+UID:e86e912e74015423@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991122T000000Z
+DTEND:20991122T013000Z
+SUMMARY:ABCD1003 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (OPEN book\; only Calculator). Mark it\, log errors\, th
+ en update your None.
+END:VEVENT
+BEGIN:VEVENT
+UID:8ba2bbcd1b1cb205@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991122T023000Z
+DTEND:20991122T040000Z
+SUMMARY:ABCD1003 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (OPEN book\; only Calculator). Mark it\, log errors\, th
+ en update your None.
+END:VEVENT
+BEGIN:VEVENT
+UID:8161a89689add912@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991122T220000Z
+DTEND:20991122T233000Z
+SUMMARY:ABCD1003 final review
+DESCRIPTION:Light review only: error_log.md\, your None\, logistics (venue
+  Example Hall\, seat \, calculator).
+END:VEVENT
+BEGIN:VEVENT
+UID:c83441ce6de9ce57@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991123T051500Z
+DTEND:20991123T064500Z
+SUMMARY:ABCD1004 cover: L1
+DESCRIPTION:1) Blurt: closed-book\, answer the recall prompts from memory 
+ on paper (numbered like the prompts)\; scan to summary_recall/recall_<L>.
+ pdf so grade_recall.py checks it. 2) Open the slides\, fix gaps in a diff
+ erent colour. 3) Answer the recall questions in units/2099_sc2_abcd1004/r
+ ecall/. 4) 1-2 related tutorial problems using the hint ladder. 5) Log mi
+ sses in practice/error_log.md. 6) Tick the lectures in 00_dashboard/progr
+ ess.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:377f93e0d86de2a6@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991123T071500Z
+DTEND:20991123T084500Z
+SUMMARY:ABCD1004 cover: L2\, L3
+DESCRIPTION:1) Blurt: closed-book\, answer the recall prompts from memory 
+ on paper (numbered like the prompts)\; scan to summary_recall/recall_<L>.
+ pdf so grade_recall.py checks it. 2) Open the slides\, fix gaps in a diff
+ erent colour. 3) Answer the recall questions in units/2099_sc2_abcd1004/r
+ ecall/. 4) 1-2 related tutorial problems using the hint ladder. 5) Log mi
+ sses in practice/error_log.md. 6) Tick the lectures in 00_dashboard/progr
+ ess.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:ba73b3924bca9acc@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991123T091500Z
+DTEND:20991123T104500Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:849345c03ba42a13@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991123T220000Z
+DTEND:20991123T233000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:91c16a266fd995e4@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991124T000000Z
+DTEND:20991124T013000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:9555d50a22f9cf2c@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991124T023000Z
+DTEND:20991124T040000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:4fa292e0501f0a90@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991124T043000Z
+DTEND:20991124T060000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:6f617f0bd2a24fdb@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991124T220000Z
+DTEND:20991124T233000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:e9a80cf9df95933a@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T000000Z
+DTEND:20991125T013000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:1c9448ff27037254@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T023000Z
+DTEND:20991125T040000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:5bf987774f281de5@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T043000Z
+DTEND:20991125T060000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:9d9040045c7ba152@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T210000Z
+DTEND:20991125T223000Z
+SUMMARY:ABCD1004 mixed timed problems
+DESCRIPTION:Interleaved problems across topics (tutorials\, quizzes\, mock
+  exams). ~1.2 min per mark. Every miss goes in error_log.md\; add one ite
+ m to your 1 x A4 double-sided draft. Then +1 practice_blocks_done in prog
+ ress.md.
+END:VEVENT
+BEGIN:VEVENT
+UID:4eb4a419131c3727@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T230000Z
+DTEND:20991126T003000Z
+SUMMARY:ABCD1004 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (RESTRICTED open book\; only Calculator). Mark it\, log 
+ errors\, then update your 1 x A4 double-sided.
+END:VEVENT
+BEGIN:VEVENT
+UID:2df74d0e223628fd@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991126T010000Z
+DTEND:20991126T023000Z
+SUMMARY:ABCD1004 exam simulation
+DESCRIPTION:Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under
+  exam conditions (RESTRICTED open book\; only Calculator). Mark it\, log 
+ errors\, then update your 1 x A4 double-sided.
+END:VEVENT
+BEGIN:VEVENT
+UID:2faa8f95063f736b@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991126T030000Z
+DTEND:20991126T043000Z
+SUMMARY:ABCD1004 final review
+DESCRIPTION:Light review only: error_log.md\, your 1 x A4 double-sided\, l
+ ogistics (venue Example Hall\, seat \, calculator).
+END:VEVENT
+BEGIN:VEVENT
+UID:b6ed52bb995a39a1@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991116T083000Z
+DTEND:20991116T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:4a99526004074368@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991117T083000Z
+DTEND:20991117T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:629ac0f9a7c8c240@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991118T083000Z
+DTEND:20991118T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:ffa3087c86b3dc84@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991119T083000Z
+DTEND:20991119T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:ed2d3f263cb6828f@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991120T083000Z
+DTEND:20991120T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:d811fb877dcda642@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991121T083000Z
+DTEND:20991121T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:454be327d7cdb19d@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991122T083000Z
+DTEND:20991122T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:03cf14faeb9f17c9@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991124T083000Z
+DTEND:20991124T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+BEGIN:VEVENT
+UID:80c6a27812024576@pipeline-academic
+DTSTAMP:20991115T231700Z
+DTSTART:20991125T083000Z
+DTEND:20991125T091500Z
+SUMMARY:Spaced review (all units)
+DESCRIPTION:Redo the Re-test items in 00_dashboard/recall_checks + recall 
+ questions you missed in the last 3 days + re-attempt error_log items with
+ out looking. 45 min max.
+END:VEVENT
+END:VCALENDAR

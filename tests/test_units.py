@@ -134,5 +134,5 @@ def test_the_powershell_runners_call_scripts_that_exist():
     for ps1 in SCRIPTS.glob("*.ps1"):
         text = ps1.read_text("utf-8")
         assert "sys.path.insert(0, 'scripts')" not in text, ps1.name
-        for name in set(re.findall(r"scripts\(\w+)\.py", text)):
+        for name in set(re.findall(r"scripts\\(\w+)\.py", text)):
             assert (SCRIPTS / f"{name}.py").exists(), f"{ps1.name} calls scripts/{name}.py, which doesn't exist"

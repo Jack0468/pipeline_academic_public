@@ -21,6 +21,7 @@ import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
+from functools import partial
 from pathlib import Path
 
 from pipeline_academic import progress
@@ -241,6 +242,13 @@ def uncovered(u, prog) -> list[Path]:
     return [p for p in lec if labels[p] not in done]
 
 
+
+def _slot_score(c: str, rest: list[dict], start: dict, quota: dict, used: dict, prev: str | None):
+    """How much unit c needs the next free slot: its remaining quota per free slot left before its exam; then prefer
+    a change of unit; then the earlier exam."""
+    avail = sum(1 for t in rest if not t.get("unit") and t["end"] <= start[c])
+    return ((quota[c] - used[c]) / max(avail, 1), c != prev, -start[c].timestamp())
+
 def allocate(slots, units, marks, cfg, prog):
     lock = timedelta(hours=cfg["lock_hours_before_exam"])
     weight = {}
@@ -271,12 +279,7 @@ def allocate(slots, units, marks, cfg, prog):
             prev = s["unit"]
             continue
         cands = [u["code"] for u in units if s["end"] <= start[u["code"]]]
-
-        def score(c):
-            avail = sum(1 for t in slots[i:] if not t.get("unit") and t["end"] <= start[c])
-            return ((quota[c] - used[c]) / max(avail, 1), c != prev, -start[c].timestamp())
-
-        c = max(cands, key=score)
+        c = max(cands, key=partial(_slot_score, rest=slots[i:], start=start, quota=quota, used=used, prev=prev))
         s["unit"], used[c], prev = c, used[c] + 1, c
     return quota, weight
 

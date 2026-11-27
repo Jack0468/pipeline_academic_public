@@ -20,6 +20,7 @@ from __future__ import annotations
 import csv
 import json
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from pipeline_academic.common import STATE, TZ
@@ -54,6 +55,11 @@ def summary(res: dict) -> dict:
     )
 
 
+
+def _change(before: dict | None, after: dict | None, measure: str) -> str:
+    """'12 -> 15' for a profile measure of a replaced question; the 'before' value alone when nothing replaced it."""
+    return f"{_fmt(before, measure)} -> {_fmt(after, measure)}" if after else _fmt(before, measure)
+
 def _fmt(p: dict | None, m: str) -> str:
     return "-" if not p or p.get(m) is None else f"{p[m]:g}"
 
@@ -77,8 +83,7 @@ def render(data: dict) -> str:
               "|---|---|---|---|---|---|---|---|---|"]
         for h in data["history"]:
             b, a = (h["before"] or {}).get("profile"), (h["after"] or {}).get("profile")
-            def cell(m):
-                return f"{_fmt(b, m)} -> {_fmt(a, m)}" if a else _fmt(b, m)
+            cell = partial(_change, b, a)
             status = h["status"] + (" (abandoned: the run failed and the section was rewritten)" if h.get("abandoned") else "")
             L.append(f"| {h['round']} | {h['question']} | {h['section'] or 'paper'} | {h['reason'].replace('|', '/')} | "
                      f"{status} | {cell('stem_words')} | {cell('givens')} | {cell('mark_steps')} | "

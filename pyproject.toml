@@ -52,8 +52,6 @@ select = ["E", "F", "W", "B", "I", "UP"]
 # Each one goes in a later phase; remove it from this list when it does:
 #   E501 long lines: wrapped as each long function is split (R4), not by a blanket reformat, so the merge with the
 #        exam-season branch stays readable
-#   B023 loop variables in closures: each closure is defined and called in the same iteration (safe); they go when
-#        gen_practice_exam.main, plan_study.build_slots, extract_handwriting.main and mock_log are split (R4)
-# Cleared 2026-11-26: F401/I001, B033, F541, UP037, UP017, E731 (lambdas became defs), E741, B905 (zip strict=False,
+# Cleared 2026-11-26/27: B023 (no closures over loop variables left), F401/I001, B033, F541, UP037, UP017, E731 (lambdas became defs), E741, B905 (zip strict=False,
 # the old behaviour), B007, B904.
-"src/pipeline_academic/*.py" = ["E501", "B023"]
+"src/pipeline_academic/*.py" = ["E501"]

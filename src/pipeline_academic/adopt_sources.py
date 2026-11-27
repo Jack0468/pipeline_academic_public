@@ -317,11 +317,9 @@ def best_match(old: tuple[str, str], candidates: dict[Path, tuple[str, str]]) ->
     return best, score
 
 
-def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
-    import glob as globlib
-    base = unit_dir(u)
+def _source_index(u: dict) -> tuple[set[Path], dict[str, Path], dict[int, list[Path]], dict[int, list[Path]]]:
+    """(current source files, by content hash, lectures by number, tutorials by number)."""
     current = {p.resolve() for k in SOURCE_KINDS for p in find_sources(u, k)}
-    hashes = {file_hash(p): p for p in current}
     lec_nums: dict[int, list[Path]] = {}
     for p in find_sources(u, "lectures"):
         if lecture_number(p) is not None:
@@ -332,8 +330,69 @@ def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
             m = TUT_FILE.search(p.stem)
             if m and p not in tut_nums.get(int(m.group(1)), []):
                 tut_nums.setdefault(int(m.group(1)), []).append(p)
-    profiles: dict[Path, tuple[str, str]] = {}
+    return current, {file_hash(p): p for p in current}, lec_nums, tut_nums
+
+
+def _replacement(p: Path, rel: Path, h: str, hashes, lec_nums, tut_nums, profiles: dict) -> tuple[str, Path] | None:
+    """(why, the source that replaces it): an identical file, or the same number AND kind AND the same text. None
+    (with the reason printed) when the file stays."""
+    if h in hashes:
+        return "identical", hashes[h]
+    m = TUT_FILE.search(p.stem)
+    pool = (tut_nums.get(int(m.group(1)), []) if m
+            else lec_nums.get(lecture_number(p), []) if re.search(r"(?i)lecture", p.name) else [])
+    if p.suffix.lower() != ".pdf" or not pool:
+        print(f"    keep {rel.as_posix()}: nothing in the sources replaces it")
+        return None
+    for c in pool:
+        profiles.setdefault(c, profile(c))
+    mine = profile(p)
+    repl, score = best_match(mine, {c: profiles[c] for c in pool})
+    if not mine[1]:
+        print(f"    keep {rel.as_posix()}: no text to compare (a scan or your own notes?)")
+        return None
+    if not repl or score < SAME_TEXT:
+        print(f"    keep {rel.as_posix()}: no {mine[0]} in the sources with the same text "
+              f"(best {score:.2f}); not a copy")
+        return None
+    return f"same {'tutorial' if m else 'lecture'} {mine[0]}, {score:.0%} the same text", repl
+
+
+def _move_aside(p: Path, dst: Path, h: str, rel: Path) -> bool:
+    """Moves the file; a file open in another program stays where it is (a half-move is undone)."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        shutil.move(str(p), str(dst))
+        return True
+    except PermissionError:              # open in a PDF viewer or OneDrive: leave it, undo the half-move
+        if p.exists() and dst.exists() and file_hash(dst) == h:
+            dst.unlink()
+        print(f"    keep {rel.as_posix()}: open in another program; close it and run again")
+        return False
+
+
+def _record_move(base: Path, rel: Path, repl: Path, why: str, log: list[str]) -> None:
+    """A row in _superseded/MOVED.md (started with its explanation) and a line in the run log."""
     moved_log = base / "_superseded" / "MOVED.md"
+    new = not moved_log.exists()
+    with open(moved_log, "a", encoding="utf-8") as f:
+        if new:
+            f.write("# Superseded copies\n\nMoved here by scripts/adopt_sources.py: the Canvas mirror "
+                    "(canvas/) is the source now. Nothing was deleted.\n\n| When | File | Replaced by |\n"
+                    "|---|---|---|\n")
+        f.write(f"| {datetime.now(TZ):%Y-%m-%d %H:%M} | {rel.as_posix()} | "
+                f"{repl.relative_to(base).as_posix()} ({why}) |\n")
+    log.append(f"- moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
+
+
+def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
+    """Move old copies of the sources (matching `globs`) to _superseded/ once the Canvas mirror is the source. Only
+    an identical file or a same-number file with the same text moves; nothing is deleted. `do=False` only says what
+    would move."""
+    import glob as globlib
+    base = unit_dir(u)
+    current, hashes, lec_nums, tut_nums = _source_index(u)
+    profiles: dict[Path, tuple[str, str]] = {}
     for pat in globs:
         for s in sorted(globlib.glob(str(base / pat), recursive=True)):
             p = Path(s)
@@ -343,52 +402,19 @@ def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
                     print(f"    keep {rel.as_posix()}: still a source")
                 continue
             h = file_hash(p)
-            if h in hashes:
-                why, repl = "identical", hashes[h]
-            else:                                  # same number AND same kind AND the same text, or it stays
-                m = TUT_FILE.search(p.stem)
-                pool = (tut_nums.get(int(m.group(1)), []) if m
-                        else lec_nums.get(lecture_number(p), []) if re.search(r"(?i)lecture", p.name) else [])
-                if p.suffix.lower() != ".pdf" or not pool:
-                    print(f"    keep {rel.as_posix()}: nothing in the sources replaces it")
-                    continue
-                for c in pool:
-                    profiles.setdefault(c, profile(c))
-                mine = profile(p)
-                repl, score = best_match(mine, {c: profiles[c] for c in pool})
-                if not mine[1]:
-                    print(f"    keep {rel.as_posix()}: no text to compare (a scan or your own notes?)")
-                    continue
-                if not repl or score < SAME_TEXT:
-                    print(f"    keep {rel.as_posix()}: no {mine[0]} in the sources with the same text "
-                          f"(best {score:.2f}); not a copy")
-                    continue
-                why = f"same {'tutorial' if m else 'lecture'} {mine[0]}, {score:.0%} the same text"
+            found = _replacement(p, rel, h, hashes, lec_nums, tut_nums, profiles)
+            if not found:
+                continue
+            why, repl = found
             if not do:
                 print(f"    would move {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
-            else:
-                dst = base / "_superseded" / rel
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                try:
-                    shutil.move(str(p), str(dst))
-                except PermissionError:              # open in a PDF viewer or OneDrive: leave it, undo the half-move
-                    if p.exists() and dst.exists() and file_hash(dst) == h:
-                        dst.unlink()
-                    print(f"    keep {rel.as_posix()}: open in another program; close it and run again")
-                    continue
-                print(f"    moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
-                new = not moved_log.exists()
-                with open(moved_log, "a", encoding="utf-8") as f:
-                    if new:
-                        f.write("# Superseded copies\n\nMoved here by scripts/adopt_sources.py: the Canvas mirror "
-                                "(canvas/) is the source now. Nothing was deleted.\n\n| When | File | Replaced by |\n"
-                                "|---|---|---|\n")
-                    f.write(f"| {datetime.now(TZ):%Y-%m-%d %H:%M} | {rel.as_posix()} | "
-                            f"{repl.relative_to(base).as_posix()} ({why}) |\n")
-                log.append(f"- moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
-                replace_in_notes(u, file_uri(p), file_uri(dst), log,
-                                 f"links to {rel.as_posix()} follow it to _superseded/")
-
+                continue
+            dst = base / "_superseded" / rel
+            if not _move_aside(p, dst, h, rel):
+                continue
+            print(f"    moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
+            _record_move(base, rel, repl, why, log)
+            replace_in_notes(u, file_uri(p), file_uri(dst), log, f"links to {rel.as_posix()} follow it to _superseded/")
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")

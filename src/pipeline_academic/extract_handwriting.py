@@ -63,6 +63,89 @@ def split(pdf: Path, size: int, tag: str) -> list[tuple[int, int, Path]]:
     return chunks
 
 
+def transcribe_chunk(chunk, u: dict, pdf: Path, part_dir: Path, src_hash: str, template: str, manifest: Manifest,
+                     stop: threading.Event) -> str:
+    """One chunk of pages to Markdown (cached by the scan's hash). A quota stop sets `stop` for the other workers."""
+    a, b, cpdf = chunk
+    key, part = f"{pdf.name}:{a}-{b}", part_dir / f"p{a:03d}-{b:03d}.md"
+    if part.exists() and manifest.done(key, src_hash):
+        return f"  = p{a}-{b} (cached)"
+    if stop.is_set():
+        return f"  … p{a}-{b} left for the next run"
+    prompt = (fill(template, first=a, last=b, offset=a - 1, unit_code=u["code"], unit_name=u["name"])
+              + "\n\n" + notation.legend(u))         # your shorthand; cached parts are not redone
+    try:
+        text = gemini.pdf_to_markdown(cpdf, prompt, temperature=0.1)
+    except gemini.DailyQuotaExhausted as e:
+        stop.set()
+        return f"  STOPPED at p{a}-{b}: {e}"
+    part.write_text(text + "\n", "utf-8")
+    with _lock:
+        manifest.mark(key, src_hash)
+    return f"  ok p{a}-{b}"
+
+
+def transcribe_parts(u, pdf, chunks, part_dir, src_hash, template, manifest, stop, workers: int) -> bool:
+    """All chunks, `workers` at a time; -> whether any new part was written."""
+    new_parts = False
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        futures = [ex.submit(transcribe_chunk, c, u, pdf, part_dir, src_hash, template, manifest, stop)
+                   for c in chunks]
+        for f in futures:
+            try:
+                res = f.result()
+                new_parts |= res.startswith("  ok")
+                print(res, flush=True)
+            except Exception as e:
+                diag.record(__name__, e)       # the traceback, for later
+                print(f"  FAIL {str(e)[:200]}", flush=True)
+    return new_parts
+
+
+def transcription_text(u: dict, pdf: Path, parts: list[Path], n_chunks: int) -> tuple[str, int]:
+    """(the transcription note, number of open questions) from the transcribed parts."""
+    body = "\n\n".join(p.read_text("utf-8").strip() for p in parts)
+    confused = re.findall(r"^> \[!confused\]\s*\n((?:>.*\n?)+)", body, re.M)
+    head = ["---", f"unit: {u['code']}", "type: transcription", "source: handwritten", "rank: 1",
+            f"transcribed_by: {gemini.model_name()}", f"generated: {datetime.now(TZ):%Y-%m-%d}",
+            f"original: \"{file_uri(pdf)}\"", f"chunks: {len(parts)}/{n_chunks}", "---", "",
+            f"# {u['code']}: your handwritten annotations",
+            "", f"Machine transcription of your ink from [{pdf.name}]({file_uri(pdf)}). "
+            "Your words outrank slide content. Where a transcription looks wrong, the PDF is the truth.", "",
+            f"## Your open questions ({len(confused)})",
+            "Things you marked as unclear while learning. Resolve each one before the exam.", ""]
+    head += [f"- [ ] {' '.join(ln.lstrip('> ').strip() for ln in c.strip().splitlines())}" for c in confused]
+    return "\n".join(head) + "\n\n## Page by page\n\n" + body + "\n", len(confused)
+
+
+def content_hash(text: str) -> str:
+    return hashlib.sha256(transcription_content(text).encode()).hexdigest()[:16]
+
+
+def write_transcription(u: dict, pdf: Path, text: str, new_parts: bool, manifest: Manifest) -> Path | None:
+    """Writes the note, never over your corrections: an edited note is kept while the scan is unchanged, and moved
+    to _archive/ before a changed scan is re-transcribed. -> the note, or None when it was kept."""
+    out = transcription_for(u, pdf)          # a transcription you renamed keeps its name
+    out.parent.mkdir(parents=True, exist_ok=True)
+    okey = f"{u['code']}:written:{pdf.name}"
+    if out.exists():
+        cur = out.read_text("utf-8")
+        edited = (transcription_content(cur) != transcription_content(text)
+                  and manifest.data.get(okey, {}).get("hash") != content_hash(cur))
+        if edited and not new_parts:
+            print(f"[kept] {out.name}: edited by hand and the scan is unchanged")
+            return None
+        if edited:
+            arch = unit_path(u, "archive")
+            arch.mkdir(parents=True, exist_ok=True)
+            keep = arch / f"{out.stem}_edited_{datetime.now(TZ):%Y-%m-%d_%H%M}.md"
+            out.replace(keep)
+            print(f"[archived] your edited copy as _archive/{keep.name}: the scan changed, re-transcribed")
+    out.write_text(text, "utf-8")
+    manifest.mark(okey, content_hash(text))
+    return out
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -83,70 +166,12 @@ def main() -> None:
             part_dir = STATE / "handwriting_parts" / tag
             part_dir.mkdir(parents=True, exist_ok=True)
             print(f"{u['code']}: {pdf.name}: {len(chunks)} chunks of ≤{args.chunk} pages")
-
-            def run(chunk):
-                a, b, cpdf = chunk
-                key, part = f"{pdf.name}:{a}-{b}", part_dir / f"p{a:03d}-{b:03d}.md"
-                if part.exists() and manifest.done(key, src_hash):
-                    return f"  = p{a}-{b} (cached)"
-                if stop.is_set():
-                    return f"  … p{a}-{b} left for the next run"
-                prompt = (fill(template, first=a, last=b, offset=a - 1, unit_code=u["code"], unit_name=u["name"])
-                          + "\n\n" + notation.legend(u))         # your shorthand; cached parts are not redone
-                try:
-                    text = gemini.pdf_to_markdown(cpdf, prompt, temperature=0.1)
-                except gemini.DailyQuotaExhausted as e:
-                    stop.set()
-                    return f"  STOPPED at p{a}-{b}: {e}"
-                part.write_text(text + "\n", "utf-8")
-                with _lock:
-                    manifest.mark(key, src_hash)
-                return f"  ok p{a}-{b}"
-
-            new_parts = False
-            with ThreadPoolExecutor(max_workers=args.workers) as ex:
-                for f in [ex.submit(run, c) for c in chunks]:
-                    try:
-                        res = f.result()
-                        new_parts |= res.startswith("  ok")
-                        print(res, flush=True)
-                    except Exception as e:
-                        diag.record(__name__, e)       # the traceback, for later
-                        print(f"  FAIL {str(e)[:200]}", flush=True)
-
+            new_parts = transcribe_parts(u, pdf, chunks, part_dir, src_hash, template, manifest, stop, args.workers)
             parts = sorted(part_dir.glob("p*.md"))
-            body = "\n\n".join(p.read_text("utf-8").strip() for p in parts)
-            confused = re.findall(r"^> \[!confused\]\s*\n((?:>.*\n?)+)", body, re.M)
-            out = transcription_for(u, pdf)          # a transcription you renamed keeps its name
-            out.parent.mkdir(parents=True, exist_ok=True)
-            head = ["---", f"unit: {u['code']}", "type: transcription", "source: handwritten", "rank: 1",
-                    f"transcribed_by: {gemini.model_name()}", f"generated: {datetime.now(TZ):%Y-%m-%d}",
-                    f"original: \"{file_uri(pdf)}\"", f"chunks: {len(parts)}/{len(chunks)}", "---", "",
-                    f"# {u['code']}: your handwritten annotations",
-                    "", f"Machine transcription of your ink from [{pdf.name}]({file_uri(pdf)}). "
-                    "Your words outrank slide content. Where a transcription looks wrong, the PDF is the truth.", "",
-                    f"## Your open questions ({len(confused)})",
-                    "Things you marked as unclear while learning. Resolve each one before the exam.", ""]
-            head += [f"- [ ] {' '.join(ln.lstrip('> ').strip() for ln in c.strip().splitlines())}" for c in confused]
-            text = "\n".join(head) + "\n\n## Page by page\n\n" + body + "\n"
-            okey = f"{u['code']}:written:{pdf.name}"
-            sha = lambda t: hashlib.sha256(transcription_content(t).encode()).hexdigest()[:16]     # noqa: E731
-            if out.exists():                         # your corrections in a transcription are never overwritten
-                cur = out.read_text("utf-8")
-                edited = (transcription_content(cur) != transcription_content(text)
-                          and manifest.data.get(okey, {}).get("hash") != sha(cur))
-                if edited and not new_parts:
-                    print(f"[kept] {out.name}: edited by hand and the scan is unchanged")
-                    continue
-                if edited:
-                    arch = unit_path(u, "archive")
-                    arch.mkdir(parents=True, exist_ok=True)
-                    keep = arch / f"{out.stem}_edited_{datetime.now(TZ):%Y-%m-%d_%H%M}.md"
-                    out.replace(keep)
-                    print(f"[archived] your edited copy as _archive/{keep.name}: the scan changed, re-transcribed")
-            out.write_text(text, "utf-8")
-            manifest.mark(okey, sha(text))
-            print(f"[written] {out}  ({len(parts)}/{len(chunks)} chunks, {len(confused)} open questions)")
+            text, n_open = transcription_text(u, pdf, parts, len(chunks))
+            out = write_transcription(u, pdf, text, new_parts, manifest)
+            if out:
+                print(f"[written] {out}  ({len(parts)}/{len(chunks)} chunks, {n_open} open questions)")
 
 
 if __name__ == "__main__":

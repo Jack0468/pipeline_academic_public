@@ -136,6 +136,91 @@ def link_from_hub(u: dict) -> None:
     hub.write_text(md.replace("## Working files\n", "## Working files\n" + line, 1), "utf-8")
 
 
+def intel_prompt(u: dict, template: str, listing: str, official: list[Path]) -> str:
+    ex = u["exam"]
+    return fill(template, unit_code=u["code"], unit_name=u["name"], items=listing,
+                official_files=", ".join(f"`{p.name}`" for p in official) or "(none)",
+                conditions=ex.get("conditions", "not recorded"), materials="; ".join(ex.get("materials") or []),
+                reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
+                total_marks=ex.get("total_marks", "not recorded"),
+                format=(ex.get("format") or "").strip() or "(none)",
+                scope=(ex.get("scope") or "").strip() or "(none)")
+
+
+def ask(u: dict, files: list[Path], prompt: str, texts: list[str], raw_dir: Path) -> str | None:
+    """The model's sorted intel, asked for twice at most; each raw reply is kept in raw_dir. None when neither reply
+    has the required sections. Raises DailyQuotaExhausted and RuntimeError (agy failed even after retries)."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    for attempt in (1, 2):
+        reply = with_retries(gemini.generate, files, prompt, texts, temperature=0.2)
+        raw = raw_dir / f"reply_{datetime.now(TZ):%Y%m%d-%H%M%S}_{attempt}.md"
+        raw.write_text(reply, "utf-8")
+        missing = [s for s in NEEDED if s not in reply]
+        if not missing:
+            return reply.strip()
+        print(f"  attempt {attempt}: reply lacks {', '.join(missing)} (saved as "
+              f"{raw.relative_to(STATE.parent)})" + ("; asking again" if attempt == 1 else ""), flush=True)
+    return None
+
+
+def intel_note(u: dict, body: str, items: list[Path]) -> str:
+    body = re.sub(r"\A#\s[^\n]*\n+", "", body)          # the script writes the title
+    files = "\n".join(f"- [{p.name}]({file_uri(p)})" for p in items)
+    return "\n".join([
+        "---", f"unit: {u['code']}", "type: exam intel", "source: hearsay + ai", "share: never",
+        f"items: {len(items)}", f"model: {gemini.used_model()}",
+        f"generated: {datetime.now(TZ):%Y-%m-%d}", "generator: pipeline_academic/scripts/ingest_intel.py", "---", "",
+        f"# {u['code']}: exam intel (word on the street)", "",
+        "> [!warning] Unverified: student reports, rumours and analyses of them, sorted by an AI. The unit outline, "
+        "Canvas and the lecturer outrank everything here. Use it to weight practice inside the official scope, "
+        "never to skip a topic. Generated: re-run `ingest_intel.py` after adding items, don't edit.", "",
+        body, "", "## Items on file", files, ""])
+
+
+def ingest_unit(u: dict, args, template: str, manifest: Manifest) -> bool:
+    """Sort one unit's intel items into its note (skipped when unchanged). False when the AI quota stops the run."""
+    attach, text, skipped = items(u)
+    for p in skipped:
+        print(f"  WARN {u['code']}: skipped {p.name} (not an image, PDF, .md or .txt, or over {MAX_ATTACH_MB} MB "
+              "in total): save it as a PDF or paste its text into a .md")
+    if not attach and not text:
+        if args.unit:
+            print(f"  {u['code']}: no intel items (drop them in exam_info_research/ in the unit's OneDrive folder)")
+        return True
+    out = unit_path(u, "intel")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    official = scope_files(u)
+    key, h = f"{u['code']}:intel", items_hash(attach + text + official)
+    if not args.force and out.exists() and manifest.done(key, h):
+        print(f"  {u['code']}: {len(attach) + len(text)} intel item(s), unchanged since the last run "
+              "(use --force to redo)")
+        return True
+    print(f"  {u['code']}: sorting {len(attach) + len(text)} intel item(s): "
+          + ", ".join(p.name for p in attach + text), flush=True)
+    if args.dry_run:
+        return True
+    listing, blocks = item_list(attach, text)
+    raw_dir = STATE / "exam_intel" / u["id"]
+    try:
+        body = ask(u, attach + official, intel_prompt(u, template, listing, official), official_texts(u) + blocks,
+                   raw_dir)
+    except gemini.DailyQuotaExhausted as e:
+        print(f"STOPPED: {e}")
+        return False
+    except RuntimeError as e:
+        print(f"  FAIL {u['code']}: {str(e)[:300]}; nothing saved")
+        return True
+    if body is None:
+        print(f"  FAIL {u['code']}: no usable reply after 2 attempts; raw replies in {raw_dir.relative_to(STATE.parent)}")
+        return True
+    out.write_text(intel_note(u, body, attach + text), "utf-8")
+    manifest.mark(key, h, out=str(out))
+    link_from_hub(u)
+    n_claims = len(re.findall(r"^\|(?!\s*:?-)(?!\s*Claim\s*\|)", _section(body, "Claims"), re.M))
+    print(f"  ok {out.relative_to(VAULT)}: {n_claims} claim(s); mocks and the handbook draft now use it", flush=True)
+    return True
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -147,74 +232,8 @@ def main() -> None:
     template = (PROMPTS / "exam_intel.md").read_text("utf-8")
     manifest = Manifest("exam_intel")
     for u in work_units(args.unit, args.allow_sat):
-        attach, text, skipped = items(u)
-        for p in skipped:
-            print(f"  WARN {u['code']}: skipped {p.name} (not an image, PDF, .md or .txt, or over {MAX_ATTACH_MB} MB "
-                  "in total): save it as a PDF or paste its text into a .md")
-        if not attach and not text:
-            if args.unit:
-                print(f"  {u['code']}: no intel items (drop them in exam_info_research/ in the unit's OneDrive folder)")
-            continue
-        out = unit_path(u, "intel")
-        out.parent.mkdir(parents=True, exist_ok=True)
-        official = scope_files(u)
-        key, h = f"{u['code']}:intel", items_hash(attach + text + official)
-        if not args.force and out.exists() and manifest.done(key, h):
-            print(f"  {u['code']}: {len(attach) + len(text)} intel item(s), unchanged since the last run "
-                  "(use --force to redo)")
-            continue
-        print(f"  {u['code']}: sorting {len(attach) + len(text)} intel item(s): "
-              + ", ".join(p.name for p in attach + text), flush=True)
-        if args.dry_run:
-            continue
-        listing, blocks = item_list(attach, text)
-        ex = u["exam"]
-        prompt = fill(template, unit_code=u["code"], unit_name=u["name"], items=listing,
-                      official_files=", ".join(f"`{p.name}`" for p in official) or "(none)",
-                      conditions=ex.get("conditions", "not recorded"), materials="; ".join(ex.get("materials") or []),
-                      reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
-                      total_marks=ex.get("total_marks", "not recorded"),
-                      format=(ex.get("format") or "").strip() or "(none)",
-                      scope=(ex.get("scope") or "").strip() or "(none)")
-        raw_dir = STATE / "exam_intel" / u["id"]
-        raw_dir.mkdir(parents=True, exist_ok=True)
-        body = None
-        try:
-            for attempt in (1, 2):
-                reply = with_retries(gemini.generate, attach + official, prompt, official_texts(u) + blocks,
-                                     temperature=0.2)
-                raw = raw_dir / f"reply_{datetime.now(TZ):%Y%m%d-%H%M%S}_{attempt}.md"
-                raw.write_text(reply, "utf-8")
-                missing = [s for s in NEEDED if s not in reply]
-                if not missing:
-                    body = reply.strip()
-                    break
-                print(f"  attempt {attempt}: reply lacks {', '.join(missing)} (saved as "
-                      f"{raw.relative_to(STATE.parent)})" + ("; asking again" if attempt == 1 else ""), flush=True)
-        except gemini.DailyQuotaExhausted as e:
-            print(f"STOPPED: {e}")
+        if not ingest_unit(u, args, template, manifest):
             return
-        except RuntimeError as e:
-            print(f"  FAIL {u['code']}: {str(e)[:300]}; nothing saved")
-            continue
-        if body is None:
-            print(f"  FAIL {u['code']}: no usable reply after 2 attempts; raw replies in {raw_dir.relative_to(STATE.parent)}")
-            continue
-        body = re.sub(r"\A#\s[^\n]*\n+", "", body)          # the script writes the title
-        files = "\n".join(f"- [{p.name}]({file_uri(p)})" for p in attach + text)
-        out.write_text("\n".join([
-            "---", f"unit: {u['code']}", "type: exam intel", "source: hearsay + ai", "share: never",
-            f"items: {len(attach) + len(text)}", f"model: {gemini.used_model()}",
-            f"generated: {datetime.now(TZ):%Y-%m-%d}", "generator: pipeline_academic/scripts/ingest_intel.py", "---", "",
-            f"# {u['code']}: exam intel (word on the street)", "",
-            "> [!warning] Unverified: student reports, rumours and analyses of them, sorted by an AI. The unit outline, "
-            "Canvas and the lecturer outrank everything here. Use it to weight practice inside the official scope, "
-            "never to skip a topic. Generated: re-run `ingest_intel.py` after adding items, don't edit.", "",
-            body, "", "## Items on file", files, ""]), "utf-8")
-        manifest.mark(key, h, out=str(out))
-        link_from_hub(u)
-        n_claims = len(re.findall(r"^\|(?!\s*:?-)(?!\s*Claim\s*\|)", _section(body, "Claims"), re.M))
-        print(f"  ok {out.relative_to(VAULT)}: {n_claims} claim(s); mocks and the handbook draft now use it", flush=True)
 
 
 if __name__ == "__main__":

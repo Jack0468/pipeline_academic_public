@@ -12,7 +12,7 @@ unchanged except that the share now carries `vault/` next to `peer.py`; new mock
 on branch `refactor/r3-ai-layer`**: `scripts/ai/` (backend protocol with Gemini, fake and hand-off backends; schemas;
 validated tasks with one retry). Converted: the recall check, the practice check and the solution check (mocks and
 reconstructions). Open: the agy structured-output spike (needs real agy calls, so after the exam), then mock writing
-as a validated JSON list of questions. **R1 is done on `refactor/r1-config` and `refactor/r1-package`**: unit configs are validated on load; the code is the `pipeline_academic` package in `src/` with `scripts/` shims, `python -m pipeline_academic`, package metadata and a console script; `.env` is loaded only by entry points (`settings.load_env`). Left for R4: the path constants become a settings object the commands receive; `pip install -e .` in the conda env after the merge. **R4 is under way on `refactor/r1-package`** (2026-11-26): lint known issues down to E501 and B023 (each with its reason); `pipeline.py` and `python -m pipeline_academic` as the single entry; split, each pinned by a golden or fake-model test first: `gen_practice_exam.main`, `mock_writer.build`, `share_vault.main`, `plan_study.build_slots`, `grade_recall.main`, `grade_practice.main` (new golden pins: mock generation, recall check, practice check). Nine functions remain over 60 lines (the handbook PDF and index builders, reconstruct_exam.main, extract_handwriting.main, ingest_intel.main, the outline parser, gcal busy, adopt_sources.supersede); each needs a characterisation test before its split. **R5 so far:** atomic state writes, CI, university details from settings (`PIPELINE_TIMEZONE`, `UNIT_OUTLINE_URL`, `SHARE_NAME`, `CANVAS_BASE`), specific exceptions where the errors are known and tracebacks recorded at batch boundaries (`diag.record`, `state/logs/errors.log`); left: `logging` for diagnostic prints. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
+as a validated JSON list of questions. **R1 is done on `refactor/r1-config` and `refactor/r1-package`**: unit configs are validated on load; the code is the `pipeline_academic` package in `src/` with `scripts/` shims, `python -m pipeline_academic`, package metadata and a console script; `.env` is loaded only by entry points (`settings.load_env`). Left for R4: the path constants become a settings object the commands receive; `pip install -e .` in the conda env after the merge. **Folded into `exam-season-pipeline` on 2026-11-27.** **R4 status:** lint known issues down to E501 (long lines, wrapped as functions are split); `pipeline.py` and `python -m pipeline_academic` as the single entry; split, each pinned by a golden or fake-model test first: `gen_practice_exam.main`, `mock_writer.build`, `share_vault.main`, `plan_study.build_slots`, `grade_recall.main`, `grade_practice.main`, `ingest_intel.main`, `extract_handwriting.main`, `reconstruct_exam.main`. Six functions remain over 60 lines: `build_handbook.pdf` and `to_pandoc`, `book_index.build` (the handbook PDF and its index, used only on request), `fetch_unit_outline.parse`, `gcal_sync.cmd_busy`, `adopt_sources.supersede`. The scripts/ shims stay as the documented commands (friendlier than `python -m`); a settings object passed to commands is still to do. **R5 status:** atomic state writes, CI, university details from settings (`PIPELINE_TIMEZONE`, `UNIT_OUTLINE_URL`, `SHARE_NAME`, `CANVAS_BASE`), specific exceptions where the errors are known, tracebacks recorded at batch boundaries (`diag.record`, `state/logs/errors.log`); left: `logging` for diagnostic prints. **Also done:** any agent CLI as the AI backend and a working hand-off mode (`ai/agents.py`, `GEMINI_BACKEND=command|handoff`), the Obsidian plugin installer, docs/USER_GUIDE.md. Done early: file locations moved into `scripts/paths.py` and `pdf_tools.py` was added on 2026-11-18 (see
 [ARCHITECTURE.md](ARCHITECTURE.md), which also holds the project goal and the redundancy audit). R1's `settings.py`
 grows from `paths.py`. Checklist: BLUEPRINT.md, Track B, "R: Restructure the code" and "S: Peer share".
 
@@ -596,11 +596,18 @@ Checklist: BLUEPRINT Track B, "R" (after R1).
 ## Behaviour fixes queued for after the refactor
 
 Found in the 2026-11-15 audit and left out of the refactor on purpose. Each needs a test first:
-- `marks.py` will count S2 units twice once their marks appear in `TOTAL-MARKS`; any task with "exam" in its
-  name counts as the final exam.
 - Lecture labels shift when a new file reuses a number (L12 becomes L12a and L12b), which breaks ticks, recall
-  file names and attempt names. Store the labels once and keep them.
-- The nightly log is written partly in UTF-16 (PowerShell 5.1 `Tee-Object`).
+  file names and attempt names. Store the labels once and keep them. **Design (2026-11-27), not built yet:**
+  - a label register per unit, `state/manifests/labels_<unit id>.json`, mapping each lecture file (by
+    `common.name_key`, with its content hash as a tie-break) to the label it was first given;
+  - `lecture_labels` returns the registered label for a known file. A new file gets the label today's rules give
+    it, unless that label is taken, in which case it gets the next free suffix (L12b, then L12c), so nothing already
+    in use moves;
+  - `adopt_sources.py` stays the one deliberate way to relabel, and it updates the register as it renumbers;
+  - tests first: a new file that reuses a number keeps the old file's label and its ticks; adopt still renumbers;
+    the golden files are unchanged.
+
+  It waits for a semester start: today every unit is sat, so labels can't drift until new lectures arrive.
 - The share's personal-data scan is pattern-based; consider an allow-list of exported sections instead.
 - The scripts write vault files with the platform's newlines (`write_text` without `newline=`), so the same run gives
   CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them.
@@ -610,6 +617,13 @@ Fixed on 2026-11-25 (branch `fixes/queued`, each with a test):
 - `no_emoji` tidies a bracket only where it removed an emoji (it changed every `( ` in a file);
 - a sat unit gets no weight in the study plan (found by the R0 golden test: it took a 25% share and skewed the
   allocation between the open units).
+
+Fixed on 2026-11-27 (on `exam-season-pipeline`, each with a test):
+- `marks.py` leaves the units configured this semester out of the completed units, so a unit whose mark reaches
+  `TOTAL-MARKS` is no longer counted twice; only the final exam is the exam (a mid-semester, practice, mock or lab
+  exam is coursework);
+- the nightly log is UTF-8 (an `Add-Log` function replaces `Tee-Object`), and `nightly_ai.ps1` gets its unit list from
+  `pipeline.py status --json` (it had imported `common` from `scripts/`, which broke with the move to `src/`).
 
 Fixed in S0, so no longer queued:
 - the share sync deleted anything a classmate put in the folder;

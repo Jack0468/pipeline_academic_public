@@ -329,13 +329,11 @@ def overfull(log: Path, min_pt: float = 3.0) -> list[str]:
     return out
 
 
-def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None = None,
-              n_figpages: int = 0, sec_we: dict[str, list[tuple[int, int]]] | None = None, worked: bool = False) -> str:
-    """handbook.md → pandoc Markdown. With tag=True every content line carries \\label{gl<line>} (its
-    printed page, for the index and headers), Lookup rows get the target section's page number, and each
-    section gets a pointer to its slide-figure pages."""
-    m = markdown.FRONT.match(md)                                            # frontmatter → blank lines,
-    if m:                                                                   # so line numbers still match
+def _prepare(md: str) -> str:
+    r"""handbook.md cleaned for print: front matter as blank lines (so line numbers still match), wikilinks as their
+    labels, request markers gone, callouts as bold labels, \mu outside upright groups, formula lines."""
+    m = markdown.FRONT.match(md)
+    if m:
         md = "\n" * m.group(0).count("\n") + md[m.end():]
     md = re.sub(r"\[\[[^|\]\n]*\|([^\]\n]*)\]\]", r"\1", md)                  # wikilinks → label
     md = re.sub(r"\[\[([^\]\n]*)\]\]", r"\1", md)
@@ -347,11 +345,78 @@ def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None 
     md = md.replace("\u00b5", "$\\mu$")
     # print layout: "$$F$$  (units)" → one line, formula then its units in italics. A formula can't break
     # across lines, so a wide one is shrunk to the column (\fitmath); one that is mostly words is set as text.
-    md = re.sub(r"^\$\$(.+?)\$\$[ \t]*(\S.*)?$", lambda m: formula_line(m.group(1), m.group(2) or ""), md, flags=re.M)
-    src = md.splitlines()
+    return re.sub(r"^\$\$(.+?)\$\$[ \t]*(\S.*)?$", lambda m: formula_line(m.group(1), m.group(2) or ""), md, flags=re.M)
+
+
+def _find_it(concepts: int | None, worked: bool, n_figpages: int) -> list[str]:
+    """The line under the title that says where the index and the rest start (the way in is the index)."""
+    find = ([f"concepts \\lookuppage{{gl{concepts}}}"] if concepts is not None else []) \
+        + (["worked examples \\lookupnum{\\wepage{1}}"] if worked else []) \
+        + (["slide figures \\lookupnum{\\figpage{1}}"] if n_figpages else []) \
+        + [f"**A-Z index \\lookupnum{{\\figpage{{{n_figpages + 1}}}}}**"]
+    return ["", "**Find it:** " + " · ".join(reversed(find)) + ". \"(L3 p.12)\" = lecture 3, slide 12; "
+            "\"(Notes p.N)\" = page N of the unit's reference notes."]
+
+
+def _tag_heading(i: int, title: str, sec_figs, sec_we) -> list[str]:
+    """A section heading with its anchor, then pointers to its slide figures and worked examples."""
+    out = [f"## {title} {{#gl{i}}}"]
+    n = book_index.NUM.match(title)
+    f = (sec_figs or {}).get(n.group(1) if n else "", [])
+    if f:
+        out += ["", f"\\glfigs{{{f[0]}}}{{{f[-1]}}}"]
+    w = (sec_we or {}).get(n.group(1) if n else "", [])
+    if w:
+        out += ["", "\\glwe{" + ", ".join(f"WE{k} p.~\\wepage{{{r}}}" for k, r in w) + "}"]
+    return out
+
+
+def _tag_row(i: int, line: str, nxt: str, cur: str, head: dict, concepts, n_figpages: int) -> list[str]:
+    """A table row with its line label; Lookup rows also get the target section's page, and the Lookup table ends
+    with rows for the concepts, the figures and the index."""
+    if book_index.is_sep(line) or book_index.is_sep(nxt):           # header rows repeat per page
+        return [line]
+    lab = f"\\glmark{{{i}}}"
+    cut = line.index("|", line.index("|") + 1)                     # label at the end of cell 1
+    row = line[:cut].rstrip() + " " + lab + " " + line[cut:]
+    lookup = cur.lower().startswith("lookup")
+    if lookup:
+        c = book_index.cells(line)
+        n = re.match(r"(\d+)\.", c[1]) if len(c) > 1 else None
+        if n and n.group(1) in head:
+            row = row.rstrip().rstrip("|").rstrip() + f" \\lookuppage{{gl{head[n.group(1)]}}} |"
+    out = [row]
+    if lookup and not nxt.startswith("|"):
+        if concepts is not None:
+            out.append(f"| Multiple-choice concepts (definitions, A to Z by topic) | Concepts "
+                       f"\\lookuppage{{gl{concepts}}} |")
+        if n_figpages:
+            out.append("| Slide figures (every cited slide, by section) | Figures \\lookupnum{\\figpage{1}} |")
+        out.append(f"| Index (A to Z: terms, names, symbols) | Index \\lookupnum{{\\figpage{{{n_figpages + 1}}}}} |")
+    return out
+
+
+def _tag_line(i: int, line: str) -> str:
+    """Any other content line with its label: after a list marker, inside a quote, or at the start."""
+    lab = f"\\glmark{{{i}}}"
+    if line.startswith("$$"):
+        return line                                                    # display maths: label above it
+    if line.startswith(">"):
+        return re.sub(r"^>\s?", "> " + lab.replace("\\", "\\\\"), line, count=1)
+    lm = re.match(r"^(\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?)", line)
+    return lm.group(1) + lab + line[lm.end():] if lm and not line.startswith("**") else lab + line
+
+
+def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None = None,
+              n_figpages: int = 0, sec_we: dict[str, list[tuple[int, int]]] | None = None, worked: bool = False) -> str:
+    """handbook.md → pandoc Markdown. With tag=True every content line carries \\label{gl<line>} (its
+    printed page, for the index and headers), Lookup rows get the target section's page number, and each
+    section gets a pointer to its slide-figure pages."""
+    src = _prepare(md).splitlines()
     secs = book_index.sections(src)
     head = {s["key"]: s["line"] for s in secs}
     concepts = next((s["line"] for s in secs if s["title"].lower().startswith("concepts")), None)
+    has_dagger = "†" in md
     out, cur = [], ""
     for i, line in enumerate(src):
         # each formula line and each bold label (Use when / Steps / Trap) is its own paragraph
@@ -362,53 +427,18 @@ def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None 
             cur = h.group(1)
         if not tag or not line.strip() or (line.startswith("#") and not h):
             out.append(line)
-            if line.startswith("# ") and tag:          # the way in is the index: say where it (and the rest) starts
-                find = ([f"concepts \\lookuppage{{gl{concepts}}}"] if concepts is not None else []) \
-                    + (["worked examples \\lookupnum{\\wepage{1}}"] if worked else []) \
-                    + (["slide figures \\lookupnum{\\figpage{1}}"] if n_figpages else []) \
-                    + [f"**A-Z index \\lookupnum{{\\figpage{{{n_figpages + 1}}}}}**"]
-                out += ["", "**Find it:** " + " · ".join(reversed(find)) + ". \"(L3 p.12)\" = lecture 3, slide 12; "
-                        "\"(Notes p.N)\" = page N of the unit's reference notes."]
-            if line.startswith("# ") and "†" in md:
+            if line.startswith("# ") and tag:
+                out += _find_it(concepts, worked, n_figpages)
+            if line.startswith("# ") and has_dagger:
                 out += ["", "*† = textbook formula, not on the lecture slides.*"]
             continue
-        lab = f"\\glmark{{{i}}}"
         nxt = src[i + 1] if i + 1 < len(src) else ""
         if h:
-            out.append(f"## {h.group(1)} {{#gl{i}}}")
-            n = book_index.NUM.match(h.group(1))
-            f = (sec_figs or {}).get(n.group(1) if n else "", [])
-            if f:
-                out += ["", f"\\glfigs{{{f[0]}}}{{{f[-1]}}}"]
-            w = (sec_we or {}).get(n.group(1) if n else "", [])
-            if w:
-                out += ["", "\\glwe{" + ", ".join(f"WE{k} p.~\\wepage{{{r}}}" for k, r in w) + "}"]
+            out += _tag_heading(i, h.group(1), sec_figs, sec_we)
         elif line.startswith("|"):
-            if book_index.is_sep(line) or book_index.is_sep(nxt):           # header rows repeat per page
-                out.append(line)
-                continue
-            cut = line.index("|", line.index("|") + 1)                     # label at the end of cell 1
-            row = line[:cut].rstrip() + " " + lab + " " + line[cut:]
-            if cur.lower().startswith("lookup"):
-                c = book_index.cells(line)
-                n = re.match(r"(\d+)\.", c[1]) if len(c) > 1 else None
-                if n and n.group(1) in head:
-                    row = row.rstrip().rstrip("|").rstrip() + f" \\lookuppage{{gl{head[n.group(1)]}}} |"
-            out.append(row)
-            if cur.lower().startswith("lookup") and not nxt.startswith("|"):
-                if concepts is not None:
-                    out.append(f"| Multiple-choice concepts (definitions, A to Z by topic) | Concepts "
-                               f"\\lookuppage{{gl{concepts}}} |")
-                if n_figpages:
-                    out.append("| Slide figures (every cited slide, by section) | Figures \\lookupnum{\\figpage{1}} |")
-                out.append(f"| Index (A to Z: terms, names, symbols) | Index \\lookupnum{{\\figpage{{{n_figpages + 1}}}}} |")
-        elif line.startswith("$$"):
-            out.append(line)                                                # display maths: label above it
-        elif line.startswith(">"):
-            out.append(re.sub(r"^>\s?", "> " + lab.replace("\\", "\\\\"), line, count=1))
+            out += _tag_row(i, line, nxt, cur, head, concepts, n_figpages)
         else:
-            lm = re.match(r"^(\s*(?:[-*+]|\d+\.)\s+(?:\[[ xX]\]\s+)?)", line)
-            out.append(lm.group(1) + lab + line[lm.end():] if lm and not line.startswith("**") else lab + line)
+            out.append(_tag_line(i, line))
     return no_emoji("\n".join(out))
 
 

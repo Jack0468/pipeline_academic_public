@@ -1,0 +1,61 @@
+{
+ "title": "ABCD1003: Example Control",
+ "session": "Semester 2, 2099",
+ "description": "This unit introduces feedback control of linear time-invariant systems: modelling, stability, the root locus, frequency response and the design of compensators for engineering plants.",
+ "details": {
+  "Academic unit": "Electrical and Computer Engineering",
+  "Credit points": "6",
+  "Prerequisites": "ABCD1001"
+ },
+ "staff": [
+  "Coordinator A. Example"
+ ],
+ "assessments": [
+  {
+   "type": "Final exam",
+   "description": "Written exam",
+   "weight": "60%",
+   "due": "Formal exam period",
+   "length": "2 hours",
+   "ai": "Not allowed",
+   "outcomes": "LO1 LO2"
+  },
+  {
+   "type": "Assignment",
+   "description": "Design report",
+   "weight": "40%",
+   "due": "Week 10",
+   "length": "10 pages",
+   "ai": "Allowed"
+  }
+ ],
+ "assessment_notes": [
+  "Late submissions lose five percent of the available marks per calendar day after the due date."
+ ],
+ "schedule": [
+  {
+   "week": "Week 01",
+   "topic": "Modelling",
+   "activity": "Lecture (2 hr)",
+   "outcomes": ""
+  },
+  {
+   "week": "Week 02",
+   "topic": "Stability",
+   "activity": "Tutorial (1 hr)",
+   "outcomes": "LO1"
+  }
+ ],
+ "study_commitment": "Typically 1.5 to 2 hours of study for each hour of contact.",
+ "readings": "Example, Feedback Systems, 3rd edition.",
+ "learning_outcomes": [
+  [
+   "LO1",
+   "Analyse the stability of feedback systems"
+  ],
+  [
+   "LO2",
+   "Design a compensator to meet specifications"
+  ]
+ ]
+}

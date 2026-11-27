@@ -100,6 +100,119 @@ def context_texts(u: dict) -> list[str]:
     return texts
 
 
+def reconstruct_prompt(u: dict, template: str, rec: Path, year: str, sections: str) -> str:
+    ex = u["exam"]
+    sections_rule, paper_layout = section_scope(sections, section_b_marks(u))
+    return fill(template, year=year, unit_code=u["code"], unit_name=u["name"],
+                sections_rule=sections_rule, paper_layout=paper_layout,
+                recall=rec.read_text("utf-8", errors="replace").strip(),
+                reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
+                pace=f"{ex.get('total_marks', 100)} marks total, {pace(u)[1]}",
+                conditions=ex.get("conditions", ""), materials="; ".join(ex.get("materials") or []),
+                format=(ex.get("format") or "").strip() or "(not recorded: infer it from the notes)",
+                section_b_marks=section_b_marks(u))
+
+
+def ask_paper(u: dict, files: list[Path], prompt: str, raw_dir: Path, year: str) -> tuple[str, str] | None:
+    """(questions, solutions), asked for twice at most; each raw reply is kept (to inspect or salvage). None when
+    neither reply could be split. Raises DailyQuotaExhausted and RuntimeError."""
+    raw_dir.mkdir(parents=True, exist_ok=True)
+    for attempt in (1, 2):                 # a second try if the reply can't be split
+        reply = with_retries(gemini.generate, files, prompt, context_texts(u))
+        raw = raw_dir / f"exam_{year}_reply_{datetime.now(TZ):%Y%m%d-%H%M%S}.md"
+        raw.write_text(reply, "utf-8")
+        try:
+            return mock_writer.split_reply(reply)
+        except ValueError:
+            print(f"  attempt {attempt}: no solutions separator in the reply (saved as "
+                  f"{raw.relative_to(STATE.parent)})" + ("; asking again" if attempt == 1 else ""), flush=True)
+    return None
+
+
+def check_solutions(u: dict, questions: str, solutions: str, verify_t: str) -> tuple[str, str]:
+    """(solutions, how they were checked): a second pass re-solves them; an incomplete reply keeps the originals."""
+    print("  checking the solutions…", flush=True)
+    try:
+        solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
+                              fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
+                              texts=["QUESTIONS (the reconstructed exam paper):\n\n" + questions,
+                                     "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions, temperature=0.1)
+        return solutions, "checked by a second Gemini pass"
+    except tasks.MalformedReply as e:
+        print(f"  WARN the solution check's reply was incomplete twice ({'; '.join(e.problems)}); kept "
+              "the unchecked solutions")
+        return solutions, "unchecked (the check's reply was incomplete)"
+    except (gemini.DailyQuotaExhausted, RuntimeError) as e:
+        print(f"  (solutions left unchecked: {str(e)[:150]})")
+        return solutions, "unchecked"
+
+
+WARN = ("> [!warning] Reconstructed from memory after the exam. Wording, marks and every value tagged "
+        "[inferred] are best guesses. Real exam content: for your own revision only, never share or post it.\n\n")
+
+
+def write_reconstruction(u: dict, rec: Path, year: str, q_out: Path, s_out: Path, questions: str, solutions: str,
+                         checked: str) -> None:
+    ex = u["exam"]
+
+    def front(kind):
+        return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"year: {year}", "source: recall + ai",
+                          "rank: 6", "share: never", f"recall: \"{rec.name}\"", f"model: {gemini.used_model()}",
+                          f"generated: {datetime.now(TZ):%Y-%m-%d}", "---", ""])
+    q_out.write_text(front("exam reconstruction") + "\n" + WARN
+                     + f"# {u['code']} {year} final exam (reconstructed)\n\n> [!info] {ex.get('reading_min', 10)} min "
+                     f"reading + {ex.get('writing_min', 120)} min writing. {ex.get('conditions', '')}. "
+                     f"{ex.get('total_marks', 100)} marks; {pace(u)[1]}.\n\n" + questions + "\n", "utf-8")
+    s_out.write_text(front("exam reconstruction solutions") + "\n" + WARN
+                     + f"> [!check] AI-written solutions, {checked}. Where your answer disagrees, check the cited "
+                     "slide before trusting either.\n\n"
+                     + f"# {u['code']} {year} final exam (reconstructed): solutions\n\n" + solutions + "\n", "utf-8")
+
+
+def reconstruct(u: dict, rec: Path, args, template: str, verify_t: str, manifest: Manifest) -> bool:
+    """One recall file to a paper and its solutions (skipped when unchanged). False when the AI quota stops the run."""
+    year = year_of(rec)
+    tag = "" if args.sections == "AB" else f"_section_{args.sections.lower()}"
+    q_out = rec.parent / f"exam_{year}_reconstructed{tag}.md"
+    s_out = rec.parent / f"exam_{year}_reconstructed{tag}_solutions.md"
+    key, h = f"{u['code']}:{rec.relative_to(VAULT).as_posix()}:{args.sections}", file_hash(rec)
+    if not args.force and q_out.exists() and manifest.done(key, h):
+        print(f"  {u['code']}: {rec.name}: unchanged since the last reconstruction (use --force to redo)")
+        return True
+    lectures = find_sources(u, "lectures")
+    scope = scope_files(u)
+    print(f"  {u['code']}: reconstructing the {year} exam from {rec.name} "
+          f"({len(lectures)} lectures, {len(scope)} scope pages)", flush=True)
+    if args.dry_run:
+        return True
+    raw_dir = STATE / "exam_reconstructions" / u["id"]
+    try:
+        got = ask_paper(u, scope + lectures, reconstruct_prompt(u, template, rec, year, args.sections), raw_dir, year)
+    except gemini.DailyQuotaExhausted as e:
+        print(f"STOPPED: {e}")
+        return False
+    except RuntimeError as e:
+        print(f"  FAIL {u['code']}: {str(e)[:300]}; nothing saved")
+        return True
+    if got is None:
+        print(f"  FAIL {u['code']}: no usable reply after 2 attempts; the raw replies are in "
+              f"{raw_dir.relative_to(STATE.parent)}")
+        return True
+    questions, solutions = got
+    questions, leaks = strip_answer_leaks(questions)
+    if leaks:
+        print(f"  WARN removed {leaks} answer line(s) from the paper", flush=True)
+    checked = "unchecked"
+    if not args.no_verify:
+        solutions, checked = check_solutions(u, questions, solutions, verify_t)
+    write_reconstruction(u, rec, year, q_out, s_out, questions, solutions, checked)
+    manifest.mark(key, h, out=str(q_out))
+    n_inf = len(re.findall(r"\[inferred\]", questions))
+    print(f"  ok {q_out.name} + {s_out.name}: {len(mock_writer.blocks(questions))} question(s), "
+          f"{n_inf} inferred value(s); solutions {checked}", flush=True)
+    return True
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
@@ -116,92 +229,8 @@ def main() -> None:
     manifest = Manifest("exam_reconstructions")
     for u in load_units(args.unit):
         for rec in recall_files(u, args.recall):
-            year = year_of(rec)
-            tag = "" if args.sections == "AB" else f"_section_{args.sections.lower()}"
-            q_out = rec.parent / f"exam_{year}_reconstructed{tag}.md"
-            s_out = rec.parent / f"exam_{year}_reconstructed{tag}_solutions.md"
-            key, h = f"{u['code']}:{rec.relative_to(VAULT).as_posix()}:{args.sections}", file_hash(rec)
-            if not args.force and q_out.exists() and manifest.done(key, h):
-                print(f"  {u['code']}: {rec.name}: unchanged since the last reconstruction (use --force to redo)")
-                continue
-            lectures = find_sources(u, "lectures")
-            scope = scope_files(u)
-            print(f"  {u['code']}: reconstructing the {year} exam from {rec.name} "
-                  f"({len(lectures)} lectures, {len(scope)} scope pages)", flush=True)
-            if args.dry_run:
-                continue
-            ex = u["exam"]
-            sections_rule, paper_layout = section_scope(args.sections, section_b_marks(u))
-            prompt = fill(template, year=year, unit_code=u["code"], unit_name=u["name"],
-                          sections_rule=sections_rule, paper_layout=paper_layout,
-                          recall=rec.read_text("utf-8", errors="replace").strip(),
-                          reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
-                          pace=f"{ex.get('total_marks', 100)} marks total, {pace(u)[1]}",
-                          conditions=ex.get("conditions", ""), materials="; ".join(ex.get("materials") or []),
-                          format=(ex.get("format") or "").strip() or "(not recorded: infer it from the notes)",
-                          section_b_marks=section_b_marks(u))
-            raw_dir = STATE / "exam_reconstructions" / u["id"]
-            raw_dir.mkdir(parents=True, exist_ok=True)
-            questions = solutions = None
-            try:
-                for attempt in (1, 2):                 # a second try if the reply can't be split
-                    reply = with_retries(gemini.generate, scope + lectures, prompt, context_texts(u))
-                    raw = raw_dir / f"exam_{year}_reply_{datetime.now(TZ):%Y%m%d-%H%M%S}.md"
-                    raw.write_text(reply, "utf-8")      # kept, so a failed reply can be inspected or salvaged
-                    try:
-                        questions, solutions = mock_writer.split_reply(reply)
-                        break
-                    except ValueError:
-                        print(f"  attempt {attempt}: no solutions separator in the reply (saved as "
-                              f"{raw.relative_to(STATE.parent)})" + ("; asking again" if attempt == 1 else ""), flush=True)
-            except gemini.DailyQuotaExhausted as e:
-                print(f"STOPPED: {e}")
+            if not reconstruct(u, rec, args, template, verify_t, manifest):
                 return
-            except RuntimeError as e:
-                print(f"  FAIL {u['code']}: {str(e)[:300]}; nothing saved")
-                continue
-            if questions is None:
-                print(f"  FAIL {u['code']}: no usable reply after 2 attempts; the raw replies are in "
-                      f"{raw_dir.relative_to(STATE.parent)}")
-                continue
-            questions, leaks = strip_answer_leaks(questions)
-            if leaks:
-                print(f"  WARN removed {leaks} answer line(s) from the paper", flush=True)
-            checked = "unchecked"
-            if not args.no_verify:
-                print("  checking the solutions…", flush=True)
-                try:
-                    solutions = tasks.run(tasks.SOLUTION_CHECK, retrying(gemini.generate), [],
-                                          fill(verify_t, unit_code=u["code"], unit_name=u["name"]),
-                                          texts=["QUESTIONS (the reconstructed exam paper):\n\n" + questions,
-                                                 "SOLUTIONS TO CHECK:\n\n" + solutions], context=solutions,
-                                          temperature=0.1)
-                    checked = "checked by a second Gemini pass"
-                except tasks.MalformedReply as e:
-                    print(f"  WARN the solution check's reply was incomplete twice ({'; '.join(e.problems)}); kept "
-                          "the unchecked solutions")
-                    checked = "unchecked (the check's reply was incomplete)"
-                except (gemini.DailyQuotaExhausted, RuntimeError) as e:
-                    print(f"  (solutions left unchecked: {str(e)[:150]})")
-            def front(kind):
-                return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"year: {year}",
-                                                        "source: recall + ai", "rank: 6", "share: never",
-                                                        f"recall: \"{rec.name}\"", f"model: {gemini.used_model()}",
-                                                        f"generated: {datetime.now(TZ):%Y-%m-%d}", "---", ""])
-            warn = ("> [!warning] Reconstructed from memory after the exam. Wording, marks and every value tagged "
-                    "[inferred] are best guesses. Real exam content: for your own revision only, never share or post it.\n\n")
-            q_out.write_text(front("exam reconstruction") + "\n" + warn
-                             + f"# {u['code']} {year} final exam (reconstructed)\n\n> [!info] {ex.get('reading_min', 10)} min "
-                             f"reading + {ex.get('writing_min', 120)} min writing. {ex.get('conditions', '')}. "
-                             f"{ex.get('total_marks', 100)} marks; {pace(u)[1]}.\n\n" + questions + "\n", "utf-8")
-            s_out.write_text(front("exam reconstruction solutions") + "\n" + warn
-                             + f"> [!check] AI-written solutions, {checked}. Where your answer disagrees, check the cited "
-                             "slide before trusting either.\n\n"
-                             + f"# {u['code']} {year} final exam (reconstructed): solutions\n\n" + solutions + "\n", "utf-8")
-            manifest.mark(key, h, out=str(q_out))
-            n_inf = len(re.findall(r"\[inferred\]", questions))
-            print(f"  ok {q_out.name} + {s_out.name}: {len(mock_writer.blocks(questions))} question(s), "
-                  f"{n_inf} inferred value(s); solutions {checked}", flush=True)
 
 
 if __name__ == "__main__":

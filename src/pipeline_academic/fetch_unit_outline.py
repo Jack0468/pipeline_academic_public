@@ -57,33 +57,35 @@ def section_tables(soup, heading: str):
     return h, (h.find_all_next("table") if h else [])
 
 
-def parse(html: str) -> dict:
-    from bs4 import BeautifulSoup
-    s = BeautifulSoup(html, "html.parser")
-    d = {"title": clean(s.find("h1").get_text()) if s.find("h1") else "",
-         "session": clean(s.find("h1").find_next("h3").get_text()) if s.find("h1") else ""}
-
+def _description(s) -> str:
+    """The first long paragraph after the Overview heading."""
     ov = s.find(lambda t: t.name == "h2" and clean(t.get_text()) == "Overview")
-    desc = ""
     if ov:
         for el in ov.find_all_next(["div", "p"]):
             txt = clean(el.get_text(" "))
             if len(txt) > 120 and "Unit details" not in txt[:40]:
-                desc = txt
-                break
-    d["description"] = desc
+                return txt
+    return ""
 
+
+def _details(s) -> dict[str, str]:
     details = {}
-    h, tables = section_tables(s, "Unit details and rules")
+    _, tables = section_tables(s, "Unit details and rules")
     if tables:
         for tr in tables[0].find_all("tr"):
             c = [clean(x.get_text(" ")).rstrip(" ?") for x in tr.find_all(["th", "td"])]
             if len(c) >= 2:
                 details[c[0].rstrip(" ?")] = c[1]
-    d["details"] = details
-    h, tables = section_tables(s, "Teaching staff")
-    d["staff"] = [clean(tr.get_text(" ")) for tr in tables[0].find_all("tr")] if tables else []
+    return details
 
+
+def _staff(s) -> list[str]:
+    _, tables = section_tables(s, "Teaching staff")
+    return [clean(tr.get_text(" ")) for tr in tables[0].find_all("tr")] if tables else []
+
+
+def _assessments(s) -> tuple[list[dict], list[str]]:
+    """(the assessment table's rows, the notes under the Assessment summary heading)."""
     assess = []
     h, _ = section_tables(s, "Assessment summary")
     table = next((t for t in s.find_all("table")              # find it by its header row, not position
@@ -98,7 +100,6 @@ def parse(html: str) -> dict:
                 assess.append(cur)
             elif cur and c and c[0].startswith("Outcomes assessed"):
                 cur["outcomes"] = c[0].replace("Outcomes assessed:", "").strip()
-    d["assessments"] = assess
     notes = []
     if h:
         for el in h.find_all_next(["p", "li"]):
@@ -108,8 +109,10 @@ def parse(html: str) -> dict:
             t = clean(el.get_text(" "))
             if len(t) > 40 and t not in notes:
                 notes.append(t)
-    d["assessment_notes"] = notes
+    return assess, notes
 
+
+def _schedule(s) -> list[dict]:
     weeks = []
     for t in s.find_all("table"):
         head = [clean(x.get_text(" ")) for x in t.find("tr").find_all(["th", "td"])]
@@ -118,20 +121,39 @@ def parse(html: str) -> dict:
                 c = [clean(x.get_text(" ")) for x in tr.find_all(["th", "td"])]
                 if len(c) >= 3:
                     weeks.append(dict(zip(["week", "topic", "activity", "outcomes"], c + [""], strict=False)))
-    d["schedule"] = weeks
+    return weeks
 
-    sc = s.find(lambda t: t.name == "h3" and clean(t.get_text()) == "Study commitment")
-    d["study_commitment"] = clean(sc.find_next("p").get_text(" ")) if sc else ""
-    rr = s.find(lambda t: t.name == "h3" and clean(t.get_text()) == "Required readings")
-    d["readings"] = clean(rr.find_next(["div", "p", "ul"]).get_text(" ")) if rr else ""
 
+def _after_heading(s, title: str, tags) -> str:
+    """The text of the first `tags` element after the h3 `title` ('' if there is none)."""
+    h = s.find(lambda t: t.name == "h3" and clean(t.get_text()) == title)
+    return clean(h.find_next(tags).get_text(" ")) if h else ""
+
+
+def _outcomes(s) -> list[tuple[str, str]]:
+    """(LO1, 'Analyse ...') for each bold learning-outcome list item, once each."""
     los = []
     for li in s.find_all("li"):
         m = re.match(r"^(LO\d+)\s*\.?\s*(.+)", clean(li.get_text(" ")))
         if m and li.find("b") and m.group(1) not in [x[0] for x in los]:
             los.append((m.group(1), m.group(2)[0].upper() + m.group(2)[1:]))
-    d["learning_outcomes"] = los
-    return d
+    return los
+
+
+def parse(html: str) -> dict:
+    """The outline page as data: title, session, description, details, staff, assessments and their notes, the
+    weekly schedule, study commitment, readings and learning outcomes."""
+    from bs4 import BeautifulSoup
+    s = BeautifulSoup(html, "html.parser")
+    assessments, notes = _assessments(s)
+    return {"title": clean(s.find("h1").get_text()) if s.find("h1") else "",
+            "session": clean(s.find("h1").find_next("h3").get_text()) if s.find("h1") else "",
+            "description": _description(s), "details": _details(s), "staff": _staff(s),
+            "assessments": assessments, "assessment_notes": notes, "schedule": _schedule(s),
+            "study_commitment": _after_heading(s, "Study commitment", "p"),
+            "readings": _after_heading(s, "Required readings", ["div", "p", "ul"]),
+            "learning_outcomes": _outcomes(s)}
+
 
 
 def final_exam(d: dict) -> dict | None:

@@ -22,7 +22,7 @@ def commands() -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     from pipeline_academic import settings
-    settings.load_env()                     # once, before any module reads a location
+    settings.start()                        # .env and the run log, once, before any module reads a location
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__.strip() + "\n\nCommands:\n  " + "  ".join(sorted(FRONT)) + "\n  " + "\n  ".join(commands()))
         return 0

@@ -14,10 +14,12 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from pipeline_academic import runlog
 from pipeline_academic.ai import schema
 from pipeline_academic.vault import paper
 
 SUMMARY = re.compile(r"```json\s*(\{.*?\})\s*```\s*$", re.S)
+LOG = runlog.get(__name__)
 RETRY_NOTE = ("\n\nYOUR PREVIOUS REPLY COULD NOT BE USED: {problems}. Write the whole reply again, following the "
               "required format exactly.")
 
@@ -98,6 +100,7 @@ def run(task: Task, generate: Callable[..., str], pdfs, prompt: str, texts=None,
     except MalformedReply as e:
         if attempts is not None:
             attempts.rejected.append(e.problems)
+        LOG.warning("%s: reply rejected (%s); asking once more", task.name, "; ".join(e.problems[:5]))
         retry = prompt + RETRY_NOTE.format(problems="; ".join(e.problems[:5]))
     reply = generate(pdfs, retry, texts=texts, **kw)
     try:
@@ -105,4 +108,5 @@ def run(task: Task, generate: Callable[..., str], pdfs, prompt: str, texts=None,
     except MalformedReply as e:
         if attempts is not None:
             attempts.rejected.append(e.problems)
+        LOG.error("%s: second reply rejected too (%s)", task.name, "; ".join(e.problems[:5]))
         raise

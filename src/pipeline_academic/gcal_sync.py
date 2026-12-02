@@ -296,60 +296,63 @@ def account_email(svc) -> str:
     return "(email unknown: log in with --discover)"
 
 
-def cmd_busy() -> None:
-    units = load_units()
-    start = datetime.now(TZ).replace(minute=0, second=0, microsecond=0)
-    end = max(u["exam"]["start_dt"] for u in units) + timedelta(days=1)
-    busy, errors, report, seen = [], [], [], set()
-    accts = ([None] if TOKEN.exists() else []) + extra_accounts()
-    if not TOKEN.exists():
-        print("  ! main account not logged in (it owns the study calendar): run  gcal_sync.py auth --discover")
-    skipped_all = []
+class _BusySet:
+    """Busy intervals from every account, each event once (the same event seen through two accounts counts once)."""
 
-    def add(b, cal, acct):
+    def __init__(self):
+        self.busy: list[dict] = []
+        self._seen: set = set()
+
+    def add(self, b: dict, cal: str, acct: str | None) -> None:
         key = (b["start"], b["end"], b.get("title"))
-        if key not in seen:                                         # same event via two accounts: count once
-            seen.add(key)
-            busy.append({**b, "calendar": cal, "account": acct or "main"})
+        if key not in self._seen:
+            self._seen.add(key)
+            self.busy.append({**b, "calendar": cal, "account": acct or "main"})
 
-    for acct in accts:
-        svc = service(account=acct)
-        cals = busy_calendars(svc, BUSY_CALS if acct is None else [])
-        ids = list(cals)
-        if EVENTS_SCOPE in _scopes:                                 # event by event where we can read events
-            fallback = []
-            for cid in ids:
-                try:
-                    evs, skipped = list_events(svc, cid, start, end)
-                except Exception:  # noqa: BLE001  (free/busy-only access: the merged busy blocks are used)
-                    fallback.append(cid)                            # free/busy-only access: merged blocks
-                    continue
-                for b in evs:
-                    add(b, cals[cid], acct)
-                skipped_all += [(cals[cid], *s) for s in skipped]
-                report.append((acct or "main", cals[cid] + " [events]", len(evs)))
-            ids = fallback
-        for i in range(0, len(ids), 15):    # >~20 calendars per call fails with tooManyCalendarsRequested
-            res = svc.freebusy().query(body={"timeMin": start.isoformat(), "timeMax": end.isoformat(),
-                                             "timeZone": TIMEZONE, "calendarExpansionMax": 50,
-                                             "items": [{"id": c} for c in ids[i:i + 15]]}).execute()
-            for cal, info in res.get("calendars", {}).items():
-                errors += [f"{acct or 'main'} / {cals.get(cal, cal)}: {e.get('reason')}" for e in info.get("errors", [])]
-                n = 0
-                for b in info.get("busy", []):
-                    n += 1
-                    add({"start": b["start"], "end": b["end"]}, cals.get(cal, cal), acct)
-                report.append((acct or "main", cals.get(cal, cal) + " [free/busy]", n))
-        hint = " --account " + acct if acct else ""
-        if LIST_SCOPE not in _scopes:
-            report.append((acct or "main", f"[only listed calendars: run auth{hint} --discover --events]", 0))
-        elif EVENTS_SCOPE not in _scopes:
-            report.append((acct or "main", f"[merged free/busy only: run auth{hint} --discover --events]", 0))
-    busy.sort(key=lambda b: b["start"])
-    out = STATE / "gcal_busy.json"
-    out.parent.mkdir(exist_ok=True)
-    atomic_write_text(out, json.dumps({"fetched": datetime.now(TZ).isoformat(timespec="seconds"),
-                               "calendars": [f"{a} / {c}" for a, c, _ in report], "busy": busy}, indent=2))
+
+def _from_events(svc, cals: dict, ids: list[str], acct, start, end, found: _BusySet, report: list,
+                 skipped_all: list) -> list[str]:
+    """Event by event, where events can be read; -> the calendars that allow free/busy only."""
+    fallback = []
+    for cid in ids:
+        try:
+            evs, skipped = list_events(svc, cid, start, end)
+        except Exception:  # noqa: BLE001  (free/busy-only access: the merged busy blocks are used)
+            fallback.append(cid)
+            continue
+        for b in evs:
+            found.add(b, cals[cid], acct)
+        skipped_all += [(cals[cid], *s) for s in skipped]
+        report.append((acct or "main", cals[cid] + " [events]", len(evs)))
+    return fallback
+
+
+def _from_freebusy(svc, cals: dict, ids: list[str], acct, start, end, found: _BusySet, report: list,
+                   errors: list) -> None:
+    """Merged busy blocks, 15 calendars per call (more than about 20 fails with tooManyCalendarsRequested)."""
+    for i in range(0, len(ids), 15):
+        res = svc.freebusy().query(body={"timeMin": start.isoformat(), "timeMax": end.isoformat(),
+                                         "timeZone": TIMEZONE, "calendarExpansionMax": 50,
+                                         "items": [{"id": c} for c in ids[i:i + 15]]}).execute()
+        for cal, info in res.get("calendars", {}).items():
+            errors += [f"{acct or 'main'} / {cals.get(cal, cal)}: {e.get('reason')}" for e in info.get("errors", [])]
+            n = 0
+            for b in info.get("busy", []):
+                n += 1
+                found.add({"start": b["start"], "end": b["end"]}, cals.get(cal, cal), acct)
+            report.append((acct or "main", cals.get(cal, cal) + " [free/busy]", n))
+
+
+def _scope_hint(acct, report: list) -> None:
+    """What to log in with to see more, when the account's access is limited."""
+    hint = " --account " + acct if acct else ""
+    if LIST_SCOPE not in _scopes:
+        report.append((acct or "main", f"[only listed calendars: run auth{hint} --discover --events]", 0))
+    elif EVENTS_SCOPE not in _scopes:
+        report.append((acct or "main", f"[merged free/busy only: run auth{hint} --discover --events]", 0))
+
+
+def _print_busy(busy: list[dict], report: list, skipped_all: list, errors: list, end, out: Path) -> None:
     print(f"  {len(busy)} busy interval(s) until {end:%Y-%m-%d} → {out.name}")
     for a, c, n in report:
         print(f"    {a:<10} {c:<45} {n:>3}")
@@ -358,10 +361,10 @@ def cmd_busy() -> None:
         e = datetime.fromisoformat(b["end"]).astimezone(TZ)
         hours = (e - s).total_seconds() / 3600
         if i < 40 or hours > LONG_H:
-            end = f"{e:%H:%M}" if e.date() == s.date() else f"{e:%a %d %b %H:%M}"
+            to = f"{e:%H:%M}" if e.date() == s.date() else f"{e:%a %d %b %H:%M}"
             warn = (f"   WARN {hours:.0f} h merged block: may hide events inside; log in with --events"
                     if hours > LONG_H else "")
-            print(f"      {s:%a %d %b %H:%M}–{end}  {b.get('title', '')}  ({b['calendar']}){warn}")
+            print(f"      {s:%a %d %b %H:%M}–{to}  {b.get('title', '')}  ({b['calendar']}){warn}")
     if len(busy) > 40:
         print(f"      … {len(busy) - 40} more")
     if skipped_all:
@@ -370,6 +373,32 @@ def cmd_busy() -> None:
             print(f"      {str(when)[:16]}  {title}  ({cal}): {why}")
     for e in errors:
         print(f"  ! {e}")
+
+
+def cmd_busy() -> None:
+    """Busy times from every calendar of every logged-in account, from now to the day after the last exam, to
+    state/gcal_busy.json (plan_study.py avoids them)."""
+    units = load_units()
+    start = datetime.now(TZ).replace(minute=0, second=0, microsecond=0)
+    end = max(u["exam"]["start_dt"] for u in units) + timedelta(days=1)
+    found, errors, report, skipped_all = _BusySet(), [], [], []
+    accts = ([None] if TOKEN.exists() else []) + extra_accounts()
+    if not TOKEN.exists():
+        print("  ! main account not logged in (it owns the study calendar): run  gcal_sync.py auth --discover")
+    for acct in accts:
+        svc = service(account=acct)
+        cals = busy_calendars(svc, BUSY_CALS if acct is None else [])
+        ids = list(cals)
+        if EVENTS_SCOPE in _scopes:
+            ids = _from_events(svc, cals, ids, acct, start, end, found, report, skipped_all)
+        _from_freebusy(svc, cals, ids, acct, start, end, found, report, errors)
+        _scope_hint(acct, report)
+    busy = sorted(found.busy, key=lambda b: b["start"])
+    out = STATE / "gcal_busy.json"
+    out.parent.mkdir(exist_ok=True)
+    atomic_write_text(out, json.dumps({"fetched": datetime.now(TZ).isoformat(timespec="seconds"),
+                                       "calendars": [f"{a} / {c}" for a, c, _ in report], "busy": busy}, indent=2))
+    _print_busy(busy, report, skipped_all, errors, end, out)
 
 
 def main() -> None:

@@ -25,7 +25,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini, pdf_tools, progress
+from pipeline_academic import gemini, outcome, pdf_tools, progress
 from pipeline_academic.ai import tasks
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
@@ -96,9 +96,8 @@ def append_notes_sheet(u, stem: str, label: str, d: dict) -> int:
 
 
 def append_errors(u, stem: str, label: str, d: dict, when: str) -> int:
-    log = unit_path(u, "error_log")
-    if not log.exists():
-        return 0
+    from pipeline_academic.scaffold_vault import ensure_error_log
+    log = ensure_error_log(u)
     entries = [(f"recall:{stem}:{it.get('n')}",
                 f"- {when} · **{label} recall Q{it.get('n')}** ({it.get('verdict')}): {it.get('fix', '').strip()} "
                 f"<!-- recall:{stem}:{it.get('n')} -->")
@@ -144,6 +143,7 @@ def dashboard() -> None:
         "|---|---|---|---|---|---|",
     ]
     L += [f"| {a} | {b} | {c} | {d} | {e} | {f} |" for a, b, c, d, e, f in rows] or ["| – | – | – | – | – | – |"]
+    (VAULT / "00_dashboard").mkdir(parents=True, exist_ok=True)      # a check can run before the first refresh
     (VAULT / "00_dashboard" / "recall_checks.md").write_text("\n".join(L) + "\n", "utf-8")
 
 
@@ -195,38 +195,41 @@ def file_result(u: dict, att: Path, label: str, data: dict, out: Path, when: str
 
 
 def check_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, manifest: Manifest, args,
-                  passmark: float) -> bool:
-    """Check one scanned attempt (skipped when unchanged). False when the AI quota stops the run."""
+                  passmark: float) -> int:
+    """Check one scanned attempt (skipped when unchanged). -> outcome.DONE, FAILED, or STOPPED (quota or hand-off)."""
     label = attempt_label(att, set(by_label))
     if not label:
         print(f"  ? {u['code']}: {att.name}: no lecture label in the name (expected recall_L<n>.pdf)")
-        return True
+        return outcome.DONE
     h, key = file_hash(att), f"{u['code']}:{att.name}"
     out = unit_path(u, "recall_checks") / f"{u['code']}_{att.stem}.md"
     if not args.force and out.exists() and manifest.done(key, h):
-        return True
+        return outcome.DONE
     recall_file = unit_path(u, "recall") / f"{u['code']}_{label}.md"
     print(f"  {u['code']} {label}: checking {att.name}" + ("" if recall_file.exists() else " (no recall file yet)"))
     if args.dry_run:
-        return True
+        return outcome.DONE
     try:
         md, data, why = ask(u, label, att, by_label[label], recall_file, template)
     except gemini.DailyQuotaExhausted as e:
         print(f"STOPPED: {e}")
-        return False
+        return outcome.STOPPED
+    except (RuntimeError, OSError) as e:           # the AI failed even after its retries: the next attempt still runs
+        return outcome.fail("grade_recall", f"{u['code']} {att.name}", e)
     when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(check_note(u, label, att, by_label[label], md, data, when), "utf-8")
     if not data:                       # no usable summary: keep the text, but don't file it as done
         print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no score, error-log "
               "entries or tick. Saved as is; it is checked again on the next run.")
-        return True
+        return outcome.FAILED
     manifest.mark(key, h, out=str(out), score=score(data))
     file_result(u, att, label, data, out, when, passmark)
-    return True
+    return outcome.DONE
 
 
-def main() -> None:
+def main() -> int:
+    """-> outcome.DONE, FAILED (some attempt failed) or STOPPED (quota or hand-off; the rest waits)."""
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--allow-sat", action="store_true", help=ALLOW_SAT_HELP)
@@ -237,17 +240,22 @@ def main() -> None:
     template = (PROMPTS / "grade_recall.md").read_text("utf-8")
     passmark = float(load_yaml(CONFIG / "study_plan.yaml").get("recall_pass", 0.6))
     manifest = Manifest("recall_checks")
+    codes = []
     for u in work_units(args.unit, args.allow_sat):
         if not (u.get("sources") or {}).get("recall_attempts"):
             u.setdefault("sources", {})["recall_attempts"] = [DEFAULT_GLOB]
         labels = lecture_labels(find_sources(u, "lectures"))
         by_label = {lab: p for p, lab in labels.items()}
         for att in find_sources(u, "recall_attempts"):
-            if not check_attempt(u, att, by_label, template, manifest, args, passmark):
-                return
+            codes.append(check_attempt(u, att, by_label, template, manifest, args, passmark))
+            if codes[-1] == outcome.STOPPED:
+                break
+        if codes and codes[-1] == outcome.STOPPED:
+            break
     if not args.dry_run:
         dashboard()
+    return outcome.worst(codes)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

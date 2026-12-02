@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import sys
 from datetime import datetime
+from pathlib import Path
 
 from pipeline_academic import progress
 from pipeline_academic.common import (
@@ -213,6 +214,14 @@ def notes_sheet(u) -> str:
     )
 
 
+def ensure_error_log(u) -> Path:
+    """The unit's error log, started from the template if it doesn't exist yet: a check can run before the first
+    refresh, and its wrong and partial items must not be lost."""
+    p = unit_path(u, "error_log")
+    write_if_absent(p, ERROR_LOG.format(code=u["code"]))
+    return p
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     marks = json.loads((STATE / "marks.json").read_text("utf-8")) if (STATE / "marks.json").exists() else {}
@@ -238,7 +247,7 @@ def main() -> None:
         hand = find_sources(u, "handwritten")
         w(unit_path(u, "hub"), unit_hub(u, lectures, practice, hand, marks))
         w(unit_path(u, "notes_sheet"), notes_sheet(u))
-        w(unit_path(u, "error_log"), ERROR_LOG.format(code=u["code"]))
+        w(unit_path(u, "error_log"), ERROR_LOG.format(code=u["code"]))   # (ensure_error_log, reporting it)
         w(unit_path(u, "stuck_log"), STUCK_LOG.format(code=u["code"]))
         w(unit_path(u, "past_papers"), past_papers(u, practice))
         w(unit_path(u, "plan"), plan_starter(u))        # a starter only: the plan is then yours and Claude's

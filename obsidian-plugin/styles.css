@@ -5,7 +5,7 @@
 .study-loop-card h4 { margin: 0 0 var(--size-4-1); }
 .study-loop-muted { color: var(--text-muted); font-size: var(--font-ui-small); }
 .study-loop-chips { display: flex; flex-wrap: wrap; gap: var(--size-4-1); }
-.study-loop-chip { font-size: var(--font-ui-smaller); }
+.study-loop-chip { font-size: var(--font-ui-small); }
 .study-loop-chip.is-gap { border-left: 3px solid var(--color-red); }
 .study-loop-chip.is-shaky { border-left: 3px solid var(--color-orange); }
 .study-loop-chip.is-untested { border-left: 3px solid var(--text-faint); }
@@ -13,3 +13,9 @@
 .study-loop-checks li.is-warn strong { color: var(--color-orange); }
 .study-loop-loghead { display: flex; justify-content: space-between; align-items: center; }
 .study-loop-log { max-height: 16em; overflow-y: auto; font-size: var(--font-ui-smaller); white-space: pre-wrap; }
+.study-loop-heading { font-size: var(--font-ui-medium); margin: var(--size-4-3) 0 var(--size-4-2); }
+.study-loop-result { margin: var(--size-4-2) 0; }
+.study-loop-result.is-done { border-left: 3px solid var(--color-green); padding-left: var(--size-4-2); }
+.study-loop-result.is-stopped { border-left: 3px solid var(--color-orange); padding-left: var(--size-4-2); }
+.study-loop-result.is-failed { border-left: 3px solid var(--color-red); padding-left: var(--size-4-2); }
+.study-loop-actions button:disabled { opacity: 0.5; cursor: not-allowed; }

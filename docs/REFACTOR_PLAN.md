@@ -618,7 +618,11 @@ Found in the 2026-11-15 audit and left out of the refactor on purpose. Each need
   It waits for a semester start: today every unit is sat, so labels can't drift until new lectures arrive.
 - The share's personal-data scan is pattern-based; consider an allow-list of exported sections instead.
 - The scripts write vault files with the platform's newlines (`write_text` without `newline=`), so the same run gives
-  CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them.
+  CRLF on Windows and LF elsewhere. The golden files are Windows output; CI on Windows (R5) matches them. **The
+  cross-platform pass (2026-12-03, still to do):** CI also runs the suite on Ubuntu and macOS, but without the seven
+  whole-run golden tests and not yet blocking. To include them: compare the snapshots with newlines normalised
+  (`world.compare_golden`), and normalise `file:///<drive>` links in `world.normalise` (Windows sandbox paths have a
+  drive letter, POSIX ones start with `/`, so the two `file://` forms differ). Then make the job blocking.
 
 Fixed on 2026-11-25 (branch `fixes/queued`, each with a test):
 - temporary copies of `results.xlsx` are deleted after reading (`common.locked_copy`);

@@ -27,4 +27,5 @@ def test_index_matches_golden():
         golden.write_bytes(got.encode("utf-8"))
     assert got == golden.read_bytes().decode("utf-8")
     terms = {d["term"] for d in ix.e.values()}
-    assert {"PID", "Nyquist"} <= terms and "Stability" not in terms      # a word also used in lowercase is no name
+    assert {"PID", "Nyquist plot"} <= terms and "Stability" not in terms   # a word also used in lowercase is no name
+    assert {"Smith chart", "Bode plot"} <= terms          # a name is indexed with the word that usually follows it

@@ -15,13 +15,15 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"     # the command shims (refresh.ps1 runs the same)
+from pipeline_academic import outcome
+
 REFRESH = ["marks", "plan_study", "scaffold_vault", "pace_recall", "link_slides", "link_tutorials", "knowledge_gaps"]
 MARK = ["grade_recall", "grade_practice"]
 UNIT_STEPS = {"pace_recall", "link_slides", "link_tutorials", "knowledge_gaps", "grade_recall", "grade_practice"}
@@ -160,18 +162,52 @@ def changed_notes(before: dict[str, float], after: dict[str, float], limit: int 
     return sorted(hits, key=lambda r: -after[r])[:limit]
 
 
+# Lines a step prints that the student must see in the summary: why it stopped or failed (outcome.py)
+NOTE = re.compile(r"^\s*(STOPPED\b.*|FAIL\b.*)$")
+HANDOFF = re.compile(r"hand-off written to (.+?): paste")
+PKG_ROOT = Path(__file__).resolve().parents[1]           # the folder holding the package (src/ in the repo)
+
+
+def run_script(script: str, args: list[str], echo: bool = True) -> tuple[int, list[str]]:
+    """One step as `python -m pipeline_academic <step>` (works from the repo and from an installed package), its
+    output passed through as it comes. -> (exit code, its STOPPED and FAIL lines)."""
+    env = dict(os.environ, PYTHONIOENCODING="utf-8",
+               PYTHONPATH=os.pathsep.join(p for p in (str(PKG_ROOT), os.environ.get("PYTHONPATH", "")) if p))
+    out, notes = (sys.stdout if echo else sys.stderr), []
+    with subprocess.Popen([sys.executable, "-m", "pipeline_academic", script, *args], cwd=PKG_ROOT.parent,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                          errors="replace", env=env) as p:
+        for line in p.stdout:
+            out.write(line)
+            out.flush()
+            if NOTE.match(line):
+                notes.append(line.strip())
+    return p.returncode, notes
+
+
 def run_steps(steps: list[tuple[str, list[str]]], runner=None, echo=True) -> list[dict]:
-    """Run each script in turn; one failing step doesn't stop the others. -> [{step, ok, code}]"""
-    def default(script: str, args: list[str]) -> int:
-        cmd = [sys.executable, str(SCRIPTS / f"{script}.py"), *args]
-        return subprocess.run(cmd, cwd=SCRIPTS.parent, stdout=None if echo else sys.stderr).returncode
-    runner = runner or default
+    """Run each step in turn; one failing step doesn't stop the others. -> [{step, ok, code, outcome, notes}].
+    A runner returns its exit code, or (exit code, notes)."""
+    runner = runner or (lambda script, args: run_script(script, args, echo))
     results = []
     for script, args in steps:
         print(f"== {script}", flush=True, file=sys.stdout if echo else sys.stderr)   # --json: progress on stderr
-        code = runner(script, args)
-        results.append({"step": script, "ok": code == 0, "code": code})
+        res = runner(script, args)
+        code, notes = res if isinstance(res, tuple) else (res, [])
+        results.append({"step": script, "ok": code == 0, "code": code, "outcome": outcome.name(code),
+                        "notes": notes})
     return results
+
+
+def summarise(results: list[dict]) -> dict:
+    """The overall outcome of the steps, the lines that explain it, and the hand-off folder if one is waiting."""
+    worst = outcome.worst([r["code"] for r in results])
+    notes = [n for r in results if r["code"] != 0 for n in r["notes"]]
+    if worst != outcome.DONE and not notes:
+        notes = [f"{r['step']} {r['outcome']} (exit {r['code']}): see the log above"
+                 for r in results if r["code"] != 0]
+    handoff = next((m.group(1) for n in notes for m in [HANDOFF.search(n)] if m), None)
+    return {"outcome": outcome.name(worst), "message": notes[:5], "handoff": handoff, "code": worst}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,10 +246,14 @@ def main(argv: list[str] | None = None) -> int:
         before = note_times(paths.VAULT)
         result = {"steps": run_steps(steps, echo=not a.json)}
         result["changed"] = changed_notes(before, note_times(paths.VAULT))
-        ok = all(s["ok"] for s in result["steps"])
+        result.update(summarise(result["steps"]))
+        ok = result["outcome"] == "done"
+        if not a.json and not ok:
+            print(f"\n{a.command}: {result['outcome']}." + "".join(f"\n  {m}" for m in result["message"]))
     if a.json:
         print(json.dumps({"command": a.command, "ok": ok, **result}, ensure_ascii=False))
-    return 0 if ok else 1
+    # 0 done, 1 failed, 2 stopped (quota or a waiting hand-off: run it again later)
+    return result.get("code", 0 if ok else 1)
 
 
 if __name__ == "__main__":

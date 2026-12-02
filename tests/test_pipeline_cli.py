@@ -66,3 +66,33 @@ def test_changed_notes_lists_what_a_run_wrote(tmp_path):
     os.utime(tmp_path / "a.md", (time.time() + 5, time.time() + 5))
     assert pipeline.changed_notes(before, pipeline.note_times(tmp_path)) == ["a.md", "b.md"]
     assert ".obsidian/x.md" not in pipeline.note_times(tmp_path)
+
+
+def test_the_summary_says_why_a_run_stopped_and_where_the_hand_off_is():
+    steps = [("grade_recall", []), ("grade_practice", [])]
+    notes = {"grade_recall": (2, ["STOPPED: hand-off written to C:/h/abc: paste the prompt into the chat"]),
+             "grade_practice": (0, [])}
+    res = pipeline.run_steps(steps, runner=lambda s, a: notes[s], echo=False)
+    assert [r["outcome"] for r in res] == ["stopped", "done"]
+    s = pipeline.summarise(res)
+    assert s["outcome"] == "stopped" and s["code"] == 2 and s["handoff"] == "C:/h/abc"
+    assert s["message"] == ["STOPPED: hand-off written to C:/h/abc: paste the prompt into the chat"]
+
+
+def test_a_failure_without_its_own_line_still_gets_a_message():
+    s = pipeline.summarise(pipeline.run_steps([("marks", [])], runner=lambda s, a: -11, echo=False))
+    assert s["outcome"] == "failed" and s["code"] == 1 and "marks failed (exit -11)" in s["message"][0]
+
+
+def test_failed_beats_stopped_and_all_done_is_done():
+    runs = {"a": (1, ["FAIL x: boom"]), "b": (2, ["STOPPED: quota"]), "c": (0, [])}
+    res = pipeline.run_steps([(k, []) for k in runs], runner=lambda s, a: runs[s], echo=False)
+    assert pipeline.summarise(res)["outcome"] == "failed"
+    assert pipeline.summarise(res[2:])["outcome"] == "done" and pipeline.summarise(res[2:])["message"] == []
+
+
+def test_a_step_runs_as_a_module_and_its_notes_are_caught(capsys):
+    """run_script uses python -m pipeline_academic, so it works without the scripts/ folder (an installed package)."""
+    code, notes = pipeline.run_script("unit_inputs", ["--help"], echo=False)
+    assert code == 0 and notes == []
+    assert "usage" in capsys.readouterr().err.lower()

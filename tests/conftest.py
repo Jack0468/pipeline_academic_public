@@ -25,6 +25,7 @@ LOCATIONS = {
     "PIPELINE_OUT": SANDBOX / "out",
     "PIPELINE_CONFIG": SANDBOX / "config",
     "PIPELINE_PRIVATE": SANDBOX / "private",
+    "PIPELINE_SECRETS": SANDBOX / "secrets",      # never the real Google login
 }
 for _var, _path in LOCATIONS.items():
     os.environ[_var] = str(_path)        # set, not setdefault: .env must never win (load_dotenv does not override)

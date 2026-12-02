@@ -277,6 +277,7 @@ Use this to try another AI agent or someone else's notes without touching your r
 | "STOPPED: daily ... quota exhausted" | Wait for the reset; finished work is cached and the same command resumes |
 | "hand-off written to ..." | Paste the task into your chat AI, save `reply.md` there, run the command again |
 | The agent backend fails or answers nothing | Run its command by hand with a short prompt; adjust `AI_COMMAND`; raise `AI_TIMEOUT_S` |
+| An AI step is slow, or you want to know which agent answered | `state/logs/pipeline.log` has one line per AI call (backend, agent, time, reply size; never the text) and every retry. `PIPELINE_LOG_LEVEL=info` shows them as they happen |
 | A reply "was unusable twice" | The text is saved but not filed; it is tried again on the next run |
 | unit_inputs reports CRITICAL | A lecture is missing or duplicated: fix the `sources` globs before making mocks |
 | The panel shows "Get started" | Follow the fixes listed; press Check again |

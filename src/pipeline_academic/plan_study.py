@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import sys
 from collections import Counter, defaultdict
@@ -41,6 +42,8 @@ from pipeline_academic.common import (
 )
 
 WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+# The calendar's name (the same as the one gcal_sync.py pushes to)
+CALENDAR_NAME = os.environ.get("GCAL_CALENDAR_NAME", "Exam study (pipeline)")
 
 
 def hm(s: str) -> time:
@@ -212,6 +215,13 @@ def day_blocks(r: Rules, cfg, d: date, window, under_way) -> tuple[list, list]:
     return chosen, prefs
 
 
+def resting(cfg, units, d: date) -> bool:
+    """A rest day (`rest_days`): no blocks and no review, unless an exam is within the next 2 days."""
+    rest = {str(x)[:3].title() for x in cfg.get("rest_days") or []}
+    return WEEKDAYS[d.weekday()] in rest and not any(0 <= (u["exam"]["start_dt"].date() - d).days <= 2
+                                                     for u in units)
+
+
 def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
     """Free blocks from *now* (rolling re-plan: missed blocks simply drop off) to the last exam.
 
@@ -229,6 +239,9 @@ def build_slots(cfg, units, now: datetime, under_way: list[dict] = ()):
     d = max(date.fromisoformat(str(cfg["start_date"])), now.date())
     slots, reviews = [], []
     while d <= r.last.date():
+        if resting(cfg, units, d):
+            d += timedelta(days=1)
+            continue
         window = day_window(r, d)
         chosen, prefs = day_blocks(r, cfg, d, window, under_way)
         slots += [{"start": s, "end": e, "moved": (s, e) not in prefs} for s, e in sorted(chosen)]
@@ -369,7 +382,7 @@ def utc(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
-def vevent(uid, start, end, summary, desc="", location="", alarms=()):
+def vevent(uid, start, end, summary, desc="", location="", alarms=(), alarm_text=""):
     L = ["BEGIN:VEVENT", f"UID:{uid}@pipeline-academic", f"DTSTAMP:{utc(datetime.now(TZ))}",
          f"DTSTART:{utc(start)}", f"DTEND:{utc(end)}", f"SUMMARY:{ics_escape(summary)}"]
     if desc:
@@ -377,7 +390,7 @@ def vevent(uid, start, end, summary, desc="", location="", alarms=()):
     if location:
         L.append(f"LOCATION:{ics_escape(location)}")
     for minutes in alarms:
-        L += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{ics_escape(summary)}",
+        L += ["BEGIN:VALARM", "ACTION:DISPLAY", f"DESCRIPTION:{ics_escape(alarm_text or summary)}",
               f"TRIGGER:-PT{minutes}M", "END:VALARM"]
     L.append("END:VEVENT")
     return L
@@ -385,7 +398,7 @@ def vevent(uid, start, end, summary, desc="", location="", alarms=()):
 
 def calendar(events):
     L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//pipeline_academic//study plan//EN",
-         "CALSCALE:GREGORIAN", "X-WR-CALNAME:Exam study 2026 S2"]
+         "CALSCALE:GREGORIAN", f"X-WR-CALNAME:{CALENDAR_NAME}"]
     for e in events:
         L += e
     L.append("END:VCALENDAR")
@@ -394,6 +407,30 @@ def calendar(events):
 
 def uid(*parts) -> str:
     return hashlib.sha1("|".join(map(str, parts)).encode()).hexdigest()[:16]
+
+
+def block_events(cfg, slots, reviews) -> list[list[str]]:
+    """The study blocks and evening reviews as calendar events. Alerts (`reminders`): one before the first block of
+    each day, saying how to start, and one before each review; the other blocks have none, so it reminds, not nags."""
+    rem = cfg.get("reminders") or {}
+    first = {}
+    for s in slots:
+        first.setdefault(s["start"].date(), s["start"])
+    ev = []
+    for s in slots:
+        alert = rem.get("first_block_min") if first[s["start"].date()] == s["start"] else None
+        ev.append(vevent(uid("blk", s["start"]), s["start"], s["end"], s["title"], s["desc"],
+                         alarms=() if alert is None else (int(alert),),
+                         alarm_text=f"Next: {s['title']}. Start with a 5-minute blurt, notes closed."))
+    review = rem.get("review_min")
+    for r in reviews:
+        ev.append(vevent(uid("rev", r["start"]), r["start"], r["end"], REVIEW_TITLE,
+                         "Redo the Re-test items in 00_dashboard/recall_checks + recall questions you missed in the "
+                         "last 3 days + re-attempt error_log items without looking. 45 min max.",
+                         alarms=() if review is None else (int(review),),
+                         alarm_text="Evening review, about 45 minutes: redo tonight's re-tests. Skip it if you're "
+                         "done for today."))
+    return ev
 
 
 def exam_events(units):
@@ -429,20 +466,7 @@ def main() -> None:
     CALENDAR_DIR.mkdir(parents=True, exist_ok=True)
     ev = exam_events(units)
     EXAMS_ICS.write_text(calendar(ev), "utf-8", newline="")
-    for s in slots:
-        ev.append(vevent(uid("blk", s["start"]), s["start"], s["end"], s["title"], s["desc"]))
-    for r in reviews:
-        ev.append(
-            vevent(
-                uid("rev", r["start"]),
-                r["start"],
-                r["end"],
-                REVIEW_TITLE,
-                "Redo the Re-test items in 00_dashboard/recall_checks + recall questions you missed in the last 3 "
-                "days + re-attempt error_log items "
-                "without looking. 45 min max.",
-            )
-        )
+    ev += block_events(cfg, slots, reviews)
     STUDY_ICS.write_text(calendar(ev), "utf-8", newline="")
 
     md = render(slots, reviews, units, quota, weight, marks, prog, triage, now)
@@ -476,6 +500,14 @@ def unit_plans(units, now) -> list[str]:
     return L
 
 
+def week_hours(slots, reviews, now) -> str:
+    """'This week: 18 h planned (12 blocks and 6 reviews).' for the next 7 days."""
+    soon = [x for x in list(slots) + list(reviews) if now <= x["start"] < now + timedelta(days=7)]
+    h = sum((x["end"] - x["start"]).total_seconds() for x in soon) / 3600
+    nb = sum(1 for x in slots if now <= x["start"] < now + timedelta(days=7))
+    return f"**This week: {h:.0f} h planned** ({nb} blocks and {len(soon) - nb} reviews)."
+
+
 def render(slots, reviews, units, quota, weight, marks, prog, triage, now):
     count = Counter(s["unit"] for s in slots)
     L = [
@@ -486,6 +518,8 @@ def render(slots, reviews, units, quota, weight, marks, prog, triage, now):
         "---",
         "",
         "# Study plan from now to the end of exams",
+        "",
+        week_hours(slots, reviews, now),
         "",
         f"> [!info] Re-planned from **{now:%a %d %b %H:%M}**. Missed blocks drop off and the remaining work is "
         "re-spread. Tick progress in [[00_dashboard/progress|Progress check-in]], then run "

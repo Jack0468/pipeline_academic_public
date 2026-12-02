@@ -271,6 +271,14 @@ the 5 append helpers, 3 progress editors and the 11 front-matter parsers are gon
 - **Spike first (1 h):** confirm that agy's JSON-schema output (see the `antigravity_cli` skill) works for
   long replies with LaTeX. If it doesn't, keep Markdown replies but parse them through `vault/paper.py`,
   with strict checks.
+  **Done 2026-12-02: it works.** With agy 1.5.18 and `gemini-4-neon-medium`, a 10-question mock (6 multiple choice,
+  4 extended answer with parts) came back schema-valid on the first attempt. Its 34,000 characters of questions and
+  worked solutions held 1,092 LaTeX commands (47 distinct, including `bmatrix` matrices with `\\` row breaks). None
+  lost its backslash and no control characters appeared. It rendered through pandoc and xelatex unchanged. Time:
+  257 s, 36k output tokens. `gemini-4-carbon-medium` was still running after 13 minutes, so Neon is the default. The
+  spike also found that agy had renamed its models, which broke every agy call. That is fixed: `gemini.agy_model`
+  falls back with a warning, and `doctor` reports it. So the mock writers can move to a JSON list of questions,
+  rendered by `vault/paper.py`.
 - Convert one task at a time, simplest first: `grade_recall` (already ends in JSON), `grade_practice`, the
   solution check, then the mock writers (questions as a JSON list, rendered with `vault/paper.py`).
   `gen_recall`, handwriting transcription, `ingest_intel` and `reconstruct_exam` can stay Markdown, since nothing

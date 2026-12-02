@@ -26,7 +26,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import gemini, pdf_tools, progress
+from pipeline_academic import gemini, outcome, pdf_tools, progress
 from pipeline_academic.ai import tasks
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
@@ -111,9 +111,8 @@ def reference(u, att: Path, by_label: dict[str, Path]):
 
 
 def append_log(u, stem: str, title: str, d: dict, when: str) -> int:
-    log = unit_path(u, "error_log")
-    if not log.exists():
-        return 0
+    from pipeline_academic.scaffold_vault import ensure_error_log
+    log = ensure_error_log(u)                       # a check can run before the first refresh
     entries = []
     for p in d.get("parts", []):
         key = f"practice:{stem}:{p.get('id')}"
@@ -173,6 +172,7 @@ def dashboard() -> None:
          "then run `scripts\\nightly_ai.ps1` or `grade_practice.py`.", "",
          "| Unit | Reference | Attempt | Marks | Time used / allocated | Check |", "|---|---|---|---|---|---|"]
     L += rows or ["| - | - | - | - | - | - |"]
+    (VAULT / "00_dashboard").mkdir(parents=True, exist_ok=True)
     (VAULT / "00_dashboard" / "practice_checks.md").write_text("\n".join(L) + "\n", "utf-8")
 
 
@@ -254,27 +254,30 @@ def file_result(u: dict, att: Path, title: str, d: dict, when: str, counter: str
                               if bumped else ""))
 
 
-def mark_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, manifest: Manifest, args) -> bool:
-    """Mark one scanned attempt (skipped when it and its note are unchanged). False when the AI quota stops the run."""
+def mark_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, manifest: Manifest, args) -> int:
+    """Mark one scanned attempt (skipped when it and its note are unchanged). -> outcome.DONE, FAILED, or STOPPED
+    (quota or hand-off)."""
     ref = reference(u, att, by_label)
     if not ref:
         print(f"  ? {u['code']}: {att.name}: no matching reference (expected L<n>_practice_<k>.pdf or "
               "mock_exam_<n>_attempt.pdf, with that recall file or mock existing)")
-        return True
+        return outcome.DONE
     title, ref_text, slides, counter = ref
     note = attempt_note(att)
     h, key = file_hash(att) + (f"+{file_hash(note)[:8]}" if note else ""), f"{u['code']}:{att.name}"
     out = unit_path(u, "practice_checks") / f"{u['code']}_{att.stem}.md"
     if not args.force and out.exists() and manifest.done(key, h):
-        return True
+        return outcome.DONE
     print(f"  {u['code']}: marking {att.name} against {title}" + (f" (with your note {note.name})" if note else ""))
     if args.dry_run:
-        return True
+        return outcome.DONE
     try:
         md, d, why = ask(u, att, title, ref_text, slides, note, template)
     except gemini.DailyQuotaExhausted as e:
         print(f"STOPPED: {e}")
-        return False
+        return outcome.STOPPED
+    except (RuntimeError, OSError) as e:           # the AI failed even after its retries: the next attempt still runs
+        return outcome.fail("grade_practice", f"{u['code']} {att.name}", e)
     when = datetime.fromtimestamp(att.stat().st_mtime, TZ).strftime("%Y-%m-%d")
     marks, tm, reported = marks_and_time(d, out.read_text("utf-8") if out.exists() else "")
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -282,14 +285,15 @@ def mark_attempt(u: dict, att: Path, by_label: dict[str, Path], template: str, m
     if not d:                          # no usable summary: keep the text, but don't file it as done
         print(f"    WARN {out.name}: the reply's summary was unusable twice ({why}), so no marks, error-log "
               "entries or counter bump. Saved as is; it is marked again on the next run.")
-        return True
+        return outcome.FAILED
     first = not manifest.data.get(key)                      # count each attempt file once
     manifest.mark(key, h, out=str(out), marks=marks, counted=True)
     file_result(u, att, title, d, when, counter, first, marks, tm, out)
-    return True
+    return outcome.DONE
 
 
-def main() -> None:
+def main() -> int:
+    """-> outcome.DONE, FAILED (some attempt failed) or STOPPED (quota or hand-off; the rest waits)."""
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--allow-sat", action="store_true", help=ALLOW_SAT_HELP)
@@ -299,16 +303,21 @@ def main() -> None:
     args = ap.parse_args()
     template = (PROMPTS / "grade_practice.md").read_text("utf-8")
     manifest = Manifest("practice_checks")
+    codes = []
     for u in work_units(args.unit, args.allow_sat):
         if not (u.get("sources") or {}).get("practice_attempts"):
             u.setdefault("sources", {})["practice_attempts"] = [DEFAULT_GLOB]
         by_label = {lab: p for p, lab in lecture_labels(find_sources(u, "lectures")).items()}
         for att in find_sources(u, "practice_attempts"):
-            if not mark_attempt(u, att, by_label, template, manifest, args):
-                return
+            codes.append(mark_attempt(u, att, by_label, template, manifest, args))
+            if codes[-1] == outcome.STOPPED:
+                break
+        if codes and codes[-1] == outcome.STOPPED:
+            break
     if not args.dry_run:
         dashboard()
+    return outcome.worst(codes)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

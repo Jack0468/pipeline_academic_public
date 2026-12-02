@@ -124,6 +124,16 @@ def without_results(units: list[dict], why: str) -> dict:
                       for u in units}}
 
 
+def write_without_results(why: str) -> None:
+    """marks.json and the marks page when there is no results workbook (see without_results)."""
+    STATE.mkdir(exist_ok=True)
+    (STATE / "marks.json").write_text(json.dumps(without_results(load_units(), why), indent=2), "utf-8")
+    dst = VAULT / "00_dashboard" / "marks.md"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(NO_RESULTS_PAGE.format(why=why), "utf-8")
+    print(f"  marks: {why}. The plan weights your units equally (marks are optional).")
+
+
 def results_problem(cfg: dict, units: list[dict]) -> str:
     """Why marks can't be read from a results workbook ('' when they can)."""
     if not cfg.get("results_xlsx"):
@@ -146,13 +156,7 @@ def main() -> None:
     cfg = load_yaml(tpath) if tpath.exists() else {}
     why = results_problem(cfg, load_units())
     if why:
-        STATE.mkdir(exist_ok=True)
-        (STATE / "marks.json").write_text(json.dumps(without_results(load_units(), why), indent=2), "utf-8")
-        dst = VAULT / "00_dashboard" / "marks.md"
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        dst.write_text(NO_RESULTS_PAGE.format(why=why), "utf-8")
-        print(f"  marks: {why}. The plan weights your units equally (marks are optional).")
-        return
+        return write_without_results(why)
     target = args.target or float(cfg["target_eihwam"])
     lw = {int(k): v for k, v in cfg["level_weight"].items()}
     with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards

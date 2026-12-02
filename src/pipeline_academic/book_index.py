@@ -232,7 +232,7 @@ def _names_and_acronyms(lines: list[str], skip: set[int]) -> tuple[dict, dict]:
         for m in re.finditer(r"(?<=[a-z,(] )([A-Z][a-z]{2,}(?:[\u2013\-][A-Z][a-z]+)?)(?:\u2019s|'s)?\b", t):
             if m.group(1) not in STOP_NAMES and m.group(1).lower() not in Index.lower_words:
                 names[m.group(1)].add(i)
-                nxt = re.match(r"\s+([a-z]{3,})", t[m.end():])
+                nxt = re.match(r"\s+([a-z]{3,})\b", t[m.end():])
                 word = nxt.group(1) if nxt and nxt.group(1) not in FOLLOW_STOP else ""
                 follow[m.group(1)][(m.group(0)[len(m.group(1)):] + " " + word) if word else ""] += 1
     # acronyms that only appear as maths subscripts (theta_HP, L_FS) are labels, not terms

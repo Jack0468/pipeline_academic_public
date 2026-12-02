@@ -1,0 +1,33 @@
+# A release of the Study loop plugin, so students install it without Node.js (review 2026-12-02): push a tag like
+# v0.3.0 whose number matches obsidian-plugin/manifest.json, and the built plugin is attached to a GitHub release.
+# scripts/install_plugin.py downloads it from there when there is no local build.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build and test
+        working-directory: obsidian-plugin
+        run: |
+          npm ci
+          npm run build
+          npm test
+      - name: The tag must match the plugin's version
+        working-directory: obsidian-plugin
+        run: test "${GITHUB_REF_NAME#v}" = "$(node -p "require('./manifest.json').version")"
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            obsidian-plugin/main.js
+            obsidian-plugin/manifest.json
+            obsidian-plugin/styles.css

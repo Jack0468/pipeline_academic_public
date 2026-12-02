@@ -1,6 +1,6 @@
 {
   "name": "study-loop",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Obsidian plugin for pipeline_academic: one panel and three actions",
   "scripts": {

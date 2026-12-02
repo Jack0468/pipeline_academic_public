@@ -41,8 +41,10 @@ def install(vault: Path, python: str = sys.executable, source: Path = SOURCE) ->
         data = json.loads(data_path.read_text("utf-8")) if data_path.exists() else {}
     except ValueError:
         data = {}
-    data.setdefault("pipelineFolder", str(REPO))         # your own settings win
-    data.setdefault("pythonPath", python)
+    # your own settings win; an empty one (what the plugin saves when it is turned on before this runs) is filled
+    for key, value in (("pipelineFolder", str(REPO)), ("pythonPath", python)):
+        if not str(data.get(key) or "").strip():
+            data[key] = value
     data_path.write_text(json.dumps(data, indent=2), "utf-8")
     return dest
 

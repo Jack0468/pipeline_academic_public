@@ -82,8 +82,25 @@ class HandoffBackend:
         self.root, self.name = Path(root), name
 
     def folder(self, pdfs, prompt, texts) -> Path:
-        h = hashlib.sha256("\n".join([prompt, *(texts or []), *(p.name for p in pdfs)]).encode("utf-8"))
+        """The task's folder, keyed on what the files contain, not their names: a lecture replaced by a new version
+        of the same name is a new task, so an old reply is never reused for it."""
+        h = hashlib.sha256("\n".join([prompt, *(texts or [])]).encode("utf-8"))
+        for p in pdfs:
+            h.update(hashlib.sha256(Path(p).read_bytes()).digest())
         return self.root / h.hexdigest()[:12]
+
+    @staticmethod
+    def upload_names(pdfs) -> list[str]:
+        """A distinct name for each file to upload (two inputs can share a name, such as two units' slides)."""
+        names, taken = [], set()
+        for p in pdfs:
+            p, k, name = Path(p), 1, Path(p).name
+            while name.lower() in taken:
+                k += 1
+                name = f"{p.stem}_{k}{p.suffix}"
+            taken.add(name.lower())
+            names.append(name)
+        return names
 
     def generate(self, pdfs, prompt, texts=None, temperature=0.3, search=False) -> str:
         d = self.folder(pdfs, prompt, texts)
@@ -91,12 +108,13 @@ class HandoffBackend:
         if reply.exists() and reply.read_text("utf-8").strip():
             return reply.read_text("utf-8").strip()
         (d / "files").mkdir(parents=True, exist_ok=True)
-        for p in pdfs:
-            shutil.copyfile(p, d / "files" / p.name)
+        names = self.upload_names(pdfs)
+        for p, name in zip(pdfs, names, strict=True):
+            shutil.copyfile(p, d / "files" / name)
         for i, t in enumerate(texts or []):
             (d / f"context_{i + 1}.md").write_text(t, "utf-8")
         (d / "prompt.md").write_text(prompt, "utf-8")
-        files = [f"files/{p.name}" for p in pdfs] + [f"context_{i + 1}.md" for i in range(len(texts or []))]
+        files = [f"files/{n}" for n in names] + [f"context_{i + 1}.md" for i in range(len(texts or []))]
         (d / "README.md").write_text(
             "# Hand-off\n\n1. Start a new chat. Upload these files:\n" + "".join(f"   - {f}\n" for f in files)
             + "2. Paste the whole of prompt.md as your message" + (" (web search allowed)" if search else "") + ".\n"
@@ -114,16 +132,22 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, log: Callable[[str], None] = _say, **kw):
-    """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion and a pending hand-off
-    are not retried."""
+def with_retries(fn, *a, tries: int = 3, wait_s: int | None = None, log: Callable[[str], None] = _say, **kw):
+    """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion, a pending hand-off and
+    a missing agent program are not retried. The wait between tries is AI_RETRY_WAIT_S seconds (default 30)."""
+    import os
+
     from pipeline_academic import gemini
+    if wait_s is None:
+        wait_s = int(os.environ.get("AI_RETRY_WAIT_S", "30"))
     for attempt in range(1, tries + 1):
         try:
             return fn(*a, **kw)
         except (gemini.DailyQuotaExhausted, HandoffPending):
             raise
         except RuntimeError as e:
+            if type(e).__name__ == "AgentMissing":     # a setup problem: waiting won't fix it
+                raise
             if attempt == tries:
                 runlog.get(__name__).error("model call failed %d time(s), giving up: %s", tries, str(e)[:300])
                 raise

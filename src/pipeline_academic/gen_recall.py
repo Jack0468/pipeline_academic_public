@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
 from pipeline_academic import diag, gemini
+from pipeline_academic.ai.backend import with_retries
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -45,7 +46,7 @@ def job(u, pdf, label, manifest, template):
     prompt = fill(template, unit_code=u["code"], unit_name=u["name"], label=label,
                   conditions=u["exam"]["conditions"])
     try:
-        body = gemini.pdf_to_markdown(pdf, prompt)
+        body = with_retries(gemini.pdf_to_markdown, pdf, prompt)
     except gemini.DailyQuotaExhausted:
         _stop.set()
         raise

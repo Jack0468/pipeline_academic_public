@@ -67,7 +67,8 @@ def inputs(u) -> tuple[list[str], str]:
         md = p.read_text("utf-8")
         body = "\n".join(x for x in (section(md, "Notes-sheet candidates"), section(md, "Common traps")) if x)
         if body:
-            notes.append(f"### {p.stem}\n{re.sub(r'\[\[[^|\]]*\|([^\]]*)\]\]', r'\1', body)}")
+            labels = re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", body)     # (no backslash inside an f-string: 3.10)
+            notes.append(f"### {p.stem}\n{labels}")
     texts.append("RECALL NOTES (per lecture):\n\n" + "\n\n".join(notes))
     errs = []
     log = unit_path(u, "error_log")

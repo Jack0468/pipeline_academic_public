@@ -78,7 +78,8 @@ def agy_model() -> str:
             print(f"  WARN agy no longer offers the model {AGY_MODEL!r}; using {_agy_resolved!r}. Set AGY_MODEL in "
                   f".env to one that `agy models` lists.", flush=True)
             from pipeline_academic import runlog
-            runlog.get("ai").warning("AGY_MODEL %s not offered by agy; using %s", AGY_MODEL, _agy_resolved)
+            # INFO: the WARN line above is what you see; at WARNING the log would print it a second time
+            runlog.get("ai").info("AGY_MODEL %s not offered by agy; using %s", AGY_MODEL, _agy_resolved)
     return _agy_resolved
 
 
@@ -91,7 +92,29 @@ class DailyQuotaExhausted(RuntimeError):
         if retry_s:
             from datetime import datetime, timedelta
             when = f"; resets in ~{retry_s / 3600:.1f} h (~{datetime.now() + timedelta(seconds=retry_s):%a %H:%M})"
-        super().__init__(f"daily Gemini quota exhausted for {', '.join(models())}{when}")
+        super().__init__(f"daily AI quota exhausted for {', '.join(models())}{when}")
+
+
+# How a failed AI call's message reads: a used-up daily or subscription limit (stop, resume after the reset), or a
+# short throttle (retry in a minute). A per-minute limit is checked first: its message also says "quota".
+PER_MINUTE = re.compile(r"per[ _-]?minute|perminute|requests per min", re.I)
+DAILY = re.compile(r"per[ _-]?day|perday|daily|usage limit|limit reached|quota (?:exceeded|exhausted|reached)"
+                   r"|exhausted your|out of credits|insufficient[ _]quota", re.I)
+# a 429 only as an HTTP status ("HTTP 429", "error 429", "429 Too Many Requests"), not any number in a message
+THROTTLE = re.compile(r"(?:HTTP|status|error|code)\W{0,3}429\b|\b429\W+(?:too many|resource)|rate[ _-]?limit"
+                      r"|too many requests|overloaded|try again (?:in|later)", re.I)
+SOME_QUOTA = re.compile(r"quota|RESOURCE_EXHAUSTED", re.I)
+
+
+def limit_kind(message: str) -> str:
+    """'daily' (stop: the run resumes after the reset), 'throttle' (retry shortly) or '' (not a limit)."""
+    if PER_MINUTE.search(message):
+        return "throttle"
+    if DAILY.search(message):
+        return "daily"
+    if THROTTLE.search(message):
+        return "throttle"
+    return "daily" if SOME_QUOTA.search(message) else ""     # an unexplained quota error: safest to stop
 
 
 def model_name() -> str:
@@ -262,7 +285,8 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
     with tempfile.TemporaryDirectory(prefix="agy_") as tmp:
         names = []
         for i, p in enumerate(pdfs):
-            dst = Path(tmp) / f"{i:02d}_{re.sub(r'[^\w.-]+', '_', p.name)}"
+            safe = re.sub(r"[^\w.-]+", "_", p.name)           # (no backslash inside an f-string: Python 3.10)
+            dst = Path(tmp) / f"{i:02d}_{safe}"
             shutil.copyfile(p, dst)
             names.append(dst.name)
         taken = {"TASK.md"} | set(names)
@@ -296,8 +320,11 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
             if data.get("status") != "SUCCESS":
                 break                   # a real error: don't retry, report it
     msg = (out + " " + r.stderr)[-600:]
-    if re.search(r"quota|RESOURCE_EXHAUSTED|rate limit|429", msg, re.I):
+    kind = limit_kind(msg)
+    if kind == "daily":
         raise DailyQuotaExhausted(None)
+    if kind == "throttle":                # with_retries tries again after its wait
+        raise RuntimeError(f"agy is rate-limited for now (exit {r.returncode}): {msg.strip()[:200]}")
     raise RuntimeError(f"agy failed (exit {r.returncode}): {msg.strip()[:300]}")
 
 

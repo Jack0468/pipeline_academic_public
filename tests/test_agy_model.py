@@ -28,8 +28,9 @@ def test_a_stale_model_falls_back_once_with_a_warning(monkeypatch, capsys):
     assert gemini.agy_model() == "gemini-4-neon-medium"
     assert gemini.agy_model() == "gemini-4-neon-medium"
     assert len(calls) == 1                                      # asked once per run
-    out = capsys.readouterr().out
-    assert out.count("WARN agy no longer offers the model 'gemini-3.8-flash-medium'") == 1
+    cap = capsys.readouterr()
+    assert cap.out.count("WARN agy no longer offers the model 'gemini-3.8-flash-medium'") == 1
+    assert "not offered" not in cap.err                          # said once, not again by the log
 
 
 def test_an_offered_model_is_used_as_configured(monkeypatch, capsys):

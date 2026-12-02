@@ -26,7 +26,9 @@ from pathlib import Path
 from pipeline_academic import runlog
 
 PRESETS = {
-    "claude": ["claude", "-p", "--allowedTools", "Read"],
+    # --allowedTools takes several values: "--" ends them, or the instruction would be read as a tool name and
+    # claude -p would get no prompt (found in the live trial, 2026-12-02)
+    "claude": ["claude", "-p", "--allowedTools", "Read", "--"],
     "codex": ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only"],
     "gemini": ["gemini", "-p"],
 }
@@ -41,13 +43,23 @@ How to run this task:
 """
 
 
+SEARCH_PRESETS = {      # the same agents when a task may search the web (search=True)
+    "claude": ["claude", "-p", "--allowedTools", "Read", "WebSearch", "WebFetch", "--"],
+}
+
+
+class AgentMissing(RuntimeError):
+    """The agent's program is not installed or AI_COMMAND is wrong: a setup problem, so it is never retried."""
+
+
 def split_command(text: str) -> list[str]:
     """A command line into its parts; quotes group words (a Windows path with spaces) and are removed."""
     return [m.group(1) if m.group(1) is not None else m.group(2) for m in re.finditer(r'"([^"]*)"|(\S+)', text)]
 
 
-def command() -> tuple[str, list[str]]:
-    """(name for the front matter, command line) from AI_COMMAND or AI_AGENT."""
+def command(search: bool = False) -> tuple[str, list[str]]:
+    """(name for the front matter, command line) from AI_COMMAND or AI_AGENT; with `search`, the preset that may
+    search the web where the agent needs one."""
     custom = os.environ.get("AI_COMMAND", "").strip()
     if custom:
         cmd = split_command(custom)
@@ -55,7 +67,7 @@ def command() -> tuple[str, list[str]]:
     agent = os.environ.get("AI_AGENT", "claude").strip().lower()
     if agent not in PRESETS:
         raise RuntimeError(f"AI_AGENT={agent!r} has no preset ({', '.join(PRESETS)}): set AI_COMMAND instead")
-    return agent, list(PRESETS[agent])
+    return agent, list((SEARCH_PRESETS if search else PRESETS).get(agent, PRESETS[agent]))
 
 
 def found() -> bool:
@@ -69,14 +81,16 @@ def found() -> bool:
 
 def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -> tuple[str, str]:
     """-> (answer, agent name). Raises RuntimeError on a failed or empty run (with_retries retries those)."""
-    from pipeline_academic.gemini import DailyQuotaExhausted, context_name
-    name, cmd = command()
+    from pipeline_academic.gemini import DailyQuotaExhausted, context_name, limit_kind
+    name, cmd = command(search)
     exe = shutil.which(cmd[0]) or cmd[0]
     timeout = int(os.environ.get("AI_TIMEOUT_S", "1200"))
-    with tempfile.TemporaryDirectory(prefix="agent_") as tmp:
+    # a timed-out agent can still hold a file open on Windows: cleaning up must not hide the real error
+    with tempfile.TemporaryDirectory(prefix="agent_", ignore_cleanup_errors=True) as tmp:
         names = []
         for i, p in enumerate(pdfs):
-            dst = Path(tmp) / f"{i:02d}_{re.sub(r'[^\w.-]+', '_', p.name)}"
+            safe = re.sub(r"[^\w.-]+", "_", p.name)           # (no backslash inside an f-string: Python 3.10)
+            dst = Path(tmp) / f"{i:02d}_{safe}"
             shutil.copyfile(p, dst)
             names.append(dst.name)
         taken = {"TASK.md"} | set(names)
@@ -95,13 +109,16 @@ def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -
         except subprocess.TimeoutExpired:
             raise RuntimeError(f"{name} timed out after {timeout}s") from None
         except FileNotFoundError:
-            raise RuntimeError(f"{name}: program {cmd[0]!r} not found (install it, or fix AI_COMMAND)") from None
+            raise AgentMissing(f"{name}: program {cmd[0]!r} not found (install it, or fix AI_COMMAND)") from None
     out = (r.stdout or "").strip()
     runlog.get(__name__).debug("%s: exit %d, %d chars on stdout, %d on stderr", name, r.returncode, len(out),
                                len(r.stderr or ""))
     if r.returncode != 0 or not out:
         msg = ((r.stdout or "") + " " + (r.stderr or ""))[-600:]
-        if re.search(r"quota|rate limit|usage limit|429", msg, re.I):
+        kind = limit_kind(msg)
+        if kind == "daily":
             raise DailyQuotaExhausted(None)
+        if kind == "throttle":            # with_retries tries again after its wait
+            raise RuntimeError(f"{name} is rate-limited for now (exit {r.returncode}): {msg.strip()[:200]}")
         raise RuntimeError(f"{name} failed (exit {r.returncode}): {msg.strip()[:300] or 'no answer'}")
     return out, name

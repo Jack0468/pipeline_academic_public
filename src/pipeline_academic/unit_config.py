@@ -42,6 +42,23 @@ UNIT = {
 }
 CODE = re.compile(r"^[A-Z]{4}\d{4}$")
 
+# What an optional field means when it is left out. load_units fills these in, so the scripts can read every
+# field here directly and a config with only the required fields still runs (tests/test_minimal_config.py).
+DEFAULTS = {"session": "", "confidence": 3}
+EXAM_DEFAULTS = {"venue": "", "seat": None, "conditions": "", "materials": [], "notes_sheet": None,
+                 "scope": "", "format": ""}
+
+
+def with_defaults(u: dict) -> dict:
+    """The unit with every optional field present (a copy of each default, so units never share a list)."""
+    for k, v in DEFAULTS.items():
+        u.setdefault(k, v)
+    for k, v in EXAM_DEFAULTS.items():
+        if u["exam"].get(k) is None and v is not None:
+            u["exam"][k] = list(v) if isinstance(v, list) else v
+        u["exam"].setdefault(k, v)
+    return u
+
 
 def problems(u: dict) -> list[str]:
     """What is wrong with one unit config ([] if nothing)."""

@@ -49,10 +49,15 @@ def test_recall_errors_and_notes_sheet_lines(unit_cfg):
     assert "- [x] **L3 Q3**" in read(u, "notes_sheet")                                     # kept, not added again
 
 
-def test_missing_files_are_not_created(unit_cfg):
-    assert grade_recall.append_errors(unit_cfg, "s", "L1", RECALL, "d") == 0
+def test_a_missing_error_log_is_started_but_a_missing_notes_sheet_is_not(unit_cfg):
+    """A check can run before the first refresh: its wrong and partial items must not be lost (live trial,
+    2026-12-02), so the error log is started from the scaffold's template. The notes sheet is only for units with a
+    restricted sheet, so it is still never created here."""
+    assert grade_recall.append_errors(unit_cfg, "s", "L1", RECALL, "d") == 2
+    log = common.unit_path(unit_cfg, "error_log").read_text("utf-8")
+    assert log.startswith("---\nunit: ABCD1003\ntype: error log") and "<!-- recall:s:4 -->" in log
     assert grade_recall.append_notes_sheet(unit_cfg, "s", "L1", RECALL) == 0
-    assert not common.unit_path(unit_cfg, "error_log").exists()
+    assert not common.unit_path(unit_cfg, "notes_sheet").exists()
 
 
 PRACTICE = {"parts": [{"id": "Q1a", "verdict": "correct", "awarded": 2, "max": 2},

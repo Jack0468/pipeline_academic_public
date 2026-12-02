@@ -20,7 +20,8 @@ dependencies = ["pyyaml", "python-dotenv", "openpyxl", "pypdf", "pymupdf", "tzda
 ai = ["google-genai"]
 google = ["google-api-python-client", "google-auth-oauthlib"]
 canvas = ["beautifulsoup4"]
-dev = ["pytest", "ruff"]
+# the suite also tests the outline parser (bs4); the Google and Gemini parts are tested with fakes
+dev = ["pytest", "ruff", "beautifulsoup4"]
 
 [project.scripts]
 pipeline-academic = "pipeline_academic.__main__:main"
@@ -38,11 +39,10 @@ addopts = "-q"
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"              # the conda env (environment.yml)
+target-version = "py310"              # the oldest Python the project supports (requires-python); the conda env
+                                      # runs 3.12. Lint must not suggest newer APIs (datetime.UTC is 3.11+).
 extend-exclude = ["tests/golden"]     # recorded output, compared byte for byte
 src = ["src", "tests"]                # the package and the test helpers are first-party imports
-# peer.py and vault/ (copied beside it) run on classmates' machines with whatever Python they have: 3.10+.
-per-file-target-version = { "src/pipeline_academic/peer.py" = "py310", "src/pipeline_academic/vault/*.py" = "py310" }
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]

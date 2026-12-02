@@ -39,6 +39,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_academic import gemini
+from pipeline_academic.ai.backend import with_retries
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -50,12 +51,12 @@ from pipeline_academic.common import (
     file_uri,
     fill,
     find_sources,
+    md_section,
     scope_files,
     unit_link,
     unit_path,
     work_units,
 )
-from pipeline_academic.gen_practice_exam import _section, with_retries
 
 ATTACH = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".pdf"}      # sent as files (agy reads images and PDFs)
 TEXT = {".md", ".txt"}                                              # sent as text blocks
@@ -103,7 +104,7 @@ def lecture_formulas(u: dict) -> str:
     out = []
     for p in sorted(unit_path(u, "recall").glob("*.md")):
         md = p.read_text("utf-8")
-        body = _section(md, "Notes-sheet candidates")
+        body = md_section(md, "Notes-sheet candidates")
         if body:
             body = re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", body)        # [[link|label]] → label
             out.append(f"### {p.stem}\n" + re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", body))
@@ -218,7 +219,7 @@ def ingest_unit(u: dict, args, template: str, manifest: Manifest) -> bool:
     out.write_text(intel_note(u, body, attach + text), "utf-8")
     manifest.mark(key, h, out=str(out))
     link_from_hub(u)
-    n_claims = len(re.findall(r"^\|(?!\s*:?-)(?!\s*Claim\s*\|)", _section(body, "Claims"), re.M))
+    n_claims = len(re.findall(r"^\|(?!\s*:?-)(?!\s*Claim\s*\|)", md_section(body, "Claims"), re.M))
     print(f"  ok {out.relative_to(VAULT)}: {n_claims} claim(s); mocks and the handbook draft now use it", flush=True)
     return True
 

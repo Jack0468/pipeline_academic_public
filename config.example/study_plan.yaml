@@ -1,5 +1,5 @@
-# Settings for scripts/plan_study.py. All times are Australia/Sydney.
-timezone: Australia/Sydney
+# Settings for scripts/plan_study.py. Times are in your time zone: PIPELINE_TIMEZONE in .env (default
+# Australia/Sydney). Without this file the planner uses exactly these values.
 start_date: 2027-02-23          # earliest study day. The plan always starts from *now* (rolling re-plan)
 
 # Daily focus blocks [start, end]. Edit freely; re-run to regenerate the .ics.

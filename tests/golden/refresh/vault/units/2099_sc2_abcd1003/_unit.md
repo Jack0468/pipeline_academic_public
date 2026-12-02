@@ -6,9 +6,9 @@ source: pipeline_academic
 ---
 # ABCD1003 Example Control
 
-> [!important] Exam Monday 23 Nov 2099, 13:00 · Example Hall · seat 
+> [!important] Exam Monday 23 Nov 2099, 13:00 · Example Hall
 > OPEN book. Materials: Calculator.
-> Reading 10 min + writing 120 min. [Map]()
+> Reading 10 min + writing 120 min.
 
 **Coursework banked:** 31.0 / 40 · **Exam weight:** 60% · exam % needed for unit 80: **82**, for 85: **90** (see [[00_dashboard/marks|marks]])
 

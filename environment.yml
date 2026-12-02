@@ -8,6 +8,7 @@ dependencies:
   - tzdata
   - python-dotenv
   - pypdf
+  - pymupdf           # slide figures, PDF pages, the handbook (pyproject.toml lists it too)
   - pytest            # tests/ (REFACTOR_PLAN R0)
   - ruff              # lint, line length 120 (pyproject.toml)
   - pip

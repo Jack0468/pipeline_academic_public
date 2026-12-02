@@ -15,13 +15,15 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
-SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"     # the command shims (refresh.ps1 runs the same)
+from pipeline_academic import outcome
+
 REFRESH = ["marks", "plan_study", "scaffold_vault", "pace_recall", "link_slides", "link_tutorials", "knowledge_gaps"]
 MARK = ["grade_recall", "grade_practice"]
 UNIT_STEPS = {"pace_recall", "link_slides", "link_tutorials", "knowledge_gaps", "grade_recall", "grade_practice"}
@@ -33,66 +35,118 @@ def check(name: str, ok: bool, fix: str = "", level: str = "fail") -> dict:
     return {"check": name, "status": "ok" if ok else level, "fix": "" if ok else fix}
 
 
-def doctor() -> list[dict]:
-    """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
+BACKENDS = ("api", "agy", "command", "handoff")
+
+
+def _package_checks() -> list[dict]:
     out = [check("Python 3.10 or newer", sys.version_info >= (3, 10), "Install Python 3.12 (python.org), then "
                  "run the command again with it.")]
-    for mod, what in (
-        ("yaml", "pyyaml"),
-        ("openpyxl", "openpyxl"),
-        ("pymupdf", "pymupdf"),
-        ("dotenv", "python-dotenv"),
-    ):
+    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pymupdf", "pymupdf"),
+                      ("dotenv", "python-dotenv")):
         out.append(check(f"package {what}", importlib.util.find_spec(mod) is not None,
                          f"Install it: python -m pip install {what}"))
-    if any(c["status"] != "ok" for c in out):
-        return out                                    # the rest needs the packages
-    from pipeline_academic import paths
+    return out
+
+
+def _unit_config_problems(units: list[Path]) -> list[str]:
+    """The unit config files with problems, each with the first one (a file that isn't YAML at all included)."""
+    import yaml
+
+    from pipeline_academic import common, unit_config
+    bad = []
+    for p in units:
+        try:
+            probs = unit_config.problems(common.load_yaml(p) or {})
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None)
+            probs = [f"not valid YAML{f' (line {mark.line + 1})' if mark else ''}"]
+        if probs:
+            bad.append(f"{p.name}: {probs[0]}")
+    return bad
+
+
+def _config_checks(paths) -> list[dict]:
     units = sorted((paths.CONFIG / "units").glob("*.yaml"))
-    out.append(check("your config folder", paths.CONFIG.is_dir(),
-                     f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
-                     f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"))
-    out.append(check("at least one unit", bool(units),
-                     "Add one file per unit to config/units/ (config.example/units/ shows every field)."))
+    out = [check("your config folder", paths.CONFIG.is_dir(),
+                 f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
+                 f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"),
+           check("at least one unit", bool(units),
+                 "Add one file per unit to config/units/ (config.example/units/ shows every field).")]
     if units:
-        from pipeline_academic import common, unit_config
-        bad = [p.name for p in units if unit_config.problems(common.load_yaml(p))]
-        out.append(check("unit configs are valid", not bad, "Fix " + ", ".join(bad) + ": run `python scripts/"
-                         "pipeline.py status` to see each problem."))
-    out.append(check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
-                     f"Looked in: {paths.VAULT}"))
-    out.append(check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
-                     "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn"))
-    backend = os.environ.get("GEMINI_BACKEND", "api").lower()
+        bad = _unit_config_problems(units)
+        out.append(check("unit configs are valid", not bad, "Fix " + "; ".join(bad[:3])
+                         + (f" (and {len(bad) - 3} more)" if len(bad) > 3 else "")))
+    out.append(check("your study plan settings", (paths.CONFIG / "study_plan.yaml").exists(),
+                     "Optional: without config/study_plan.yaml the planner uses the example's study hours. Copy "
+                     "config.example/study_plan.yaml there to choose your own.", level="warn"))
+    if units and not any(c["status"] == "fail" for c in out):
+        from pipeline_academic import common, marks
+        why = marks.results_problem(common.load_yaml(paths.CONFIG / "targets.yaml")
+                                    if (paths.CONFIG / "targets.yaml").exists() else {}, common.load_units())
+        out.append(check("marks from a results workbook", not why, f"Optional: {why}. Without it the plan gives "
+                         "every unit the same weight.", level="warn"))
+    return out
+
+
+def _folder_checks(paths) -> list[dict]:
+    return [check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
+                  f"Looked in: {paths.VAULT}"),
+            check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
+                  "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn")]
+
+
+def _agy_checks() -> list[dict]:
+    found = shutil.which("agy") or shutil.which("agy.exe")
+    out = [check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
+                 "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn")]
+    if found:
+        from pipeline_academic import gemini
+        offered = gemini.agy_models()
+        out.append(check("AI: agy is logged in and lists its models", offered is not None,
+                         "Run `agy` once and log in with your Google account.", level="warn"))
+        if offered:
+            out.append(check(f"AI: agy offers the model {gemini.AGY_MODEL}", gemini.AGY_MODEL in offered,
+                             f"agy renamed its models: set AGY_MODEL in .env to one of `agy models`, for "
+                             f"example {gemini.agy_fallback(gemini.AGY_MODEL, offered)} (until then the "
+                             f"pipeline uses that one and warns).", level="warn"))
+    return out
+
+
+def _ai_checks(backend: str) -> list[dict]:
+    if backend not in BACKENDS:
+        return [check(f"AI: GEMINI_BACKEND={backend}", False, f"GEMINI_BACKEND must be one of {', '.join(BACKENDS)}: "
+                      "fix it in .env (docs/USER_GUIDE.md, section 5).")]
     if backend == "command":
         from pipeline_academic.ai import agents
         try:
             name, cmd = agents.command()
         except RuntimeError as e:
             name, cmd = "agent", [str(e)]
-        out.append(check(f"AI: agent command ({name})", agents.found(), f"Install {cmd[0]} and log in, or set "
-                         "AI_AGENT (claude, codex, gemini) or AI_COMMAND in .env (docs/USER_GUIDE.md).", level="warn"))
-    elif backend == "handoff":
-        out.append(check("AI: hand-off (you paste each task into a chat)", True))
-    elif backend == "agy":
-        found = shutil.which("agy") or shutil.which("agy.exe")
-        out.append(check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
-                         "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn"))
-        if found:
-            from pipeline_academic import gemini
-            offered = gemini.agy_models()
-            out.append(check("AI: agy is logged in and lists its models", offered is not None,
-                             "Run `agy` once and log in with your Google account.", level="warn"))
-            if offered:
-                out.append(check(f"AI: agy offers the model {gemini.AGY_MODEL}", gemini.AGY_MODEL in offered,
-                                 f"agy renamed its models: set AGY_MODEL in .env to one of `agy models`, for "
-                                 f"example {gemini.agy_fallback(gemini.AGY_MODEL, offered)} (until then the "
-                                 f"pipeline uses that one and warns).", level="warn"))
-    else:
-        out.append(check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
-                         "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still "
-                         "work; marking and new practice don't.", level="warn"))
-    return out
+        return [check(f"AI: agent command ({name})", agents.found(), f"Install {cmd[0]} and log in, or set "
+                      "AI_AGENT (claude, codex, gemini) or AI_COMMAND in .env (docs/USER_GUIDE.md).", level="warn")]
+    if backend == "handoff":
+        return [check("AI: hand-off (you paste each task into a chat)", True)]
+    if backend == "agy":
+        return _agy_checks()
+    try:
+        has_sdk = importlib.util.find_spec("google.genai") is not None
+    except ModuleNotFoundError:
+        has_sdk = False
+    return [check("package google-genai (for the Gemini API)", has_sdk,
+                  "Install it: python -m pip install google-genai", level="warn"),
+            check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
+                  "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still work; "
+                  "marking and new practice don't.", level="warn")]
+
+
+def doctor() -> list[dict]:
+    """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
+    out = _package_checks()
+    if any(c["status"] != "ok" for c in out):
+        return out                                    # the rest needs the packages
+    from pipeline_academic import paths
+    out += _config_checks(paths) + _folder_checks(paths)
+    return out + _ai_checks(os.environ.get("GEMINI_BACKEND", "api").lower())
 
 
 # --- status --------------------------------------------------------------------------------------------------
@@ -104,13 +158,12 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
         return []
 
     from pipeline_academic.common import TZ
-    from pipeline_academic.gcal_sync import parse_ics
+    from pipeline_academic.gcal_sync import ics_datetime, parse_ics
     out = []
     for e in parse_ics(paths.STUDY_ICS):
-        if "DTSTART" not in e or e.get("SUMMARY", "").startswith("EXAM"):
+        if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
             continue
-        start = datetime.strptime(e["DTSTART"], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
-        end = datetime.strptime(e["DTEND"], "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
+        start, end = ics_datetime(e, "DTSTART").astimezone(TZ), ics_datetime(e, "DTEND").astimezone(TZ)
         if end > now:
             out.append({"title": e.get("SUMMARY", ""), "start": start.isoformat(timespec="minutes"),
                         "end": end.isoformat(timespec="minutes")})
@@ -160,18 +213,52 @@ def changed_notes(before: dict[str, float], after: dict[str, float], limit: int 
     return sorted(hits, key=lambda r: -after[r])[:limit]
 
 
+# Lines a step prints that the student must see in the summary: why it stopped or failed (outcome.py)
+NOTE = re.compile(r"^\s*(STOPPED\b.*|FAIL\b.*)$")
+HANDOFF = re.compile(r"hand-off written to (.+?): paste")
+PKG_ROOT = Path(__file__).resolve().parents[1]           # the folder holding the package (src/ in the repo)
+
+
+def run_script(script: str, args: list[str], echo: bool = True) -> tuple[int, list[str]]:
+    """One step as `python -m pipeline_academic <step>` (works from the repo and from an installed package), its
+    output passed through as it comes. -> (exit code, its STOPPED and FAIL lines)."""
+    env = dict(os.environ, PYTHONIOENCODING="utf-8",
+               PYTHONPATH=os.pathsep.join(p for p in (str(PKG_ROOT), os.environ.get("PYTHONPATH", "")) if p))
+    out, notes = (sys.stdout if echo else sys.stderr), []
+    with subprocess.Popen([sys.executable, "-m", "pipeline_academic", script, *args], cwd=PKG_ROOT.parent,
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                          errors="replace", env=env) as p:
+        for line in p.stdout:
+            out.write(line)
+            out.flush()
+            if NOTE.match(line):
+                notes.append(line.strip())
+    return p.returncode, notes
+
+
 def run_steps(steps: list[tuple[str, list[str]]], runner=None, echo=True) -> list[dict]:
-    """Run each script in turn; one failing step doesn't stop the others. -> [{step, ok, code}]"""
-    def default(script: str, args: list[str]) -> int:
-        cmd = [sys.executable, str(SCRIPTS / f"{script}.py"), *args]
-        return subprocess.run(cmd, cwd=SCRIPTS.parent, stdout=None if echo else sys.stderr).returncode
-    runner = runner or default
+    """Run each step in turn; one failing step doesn't stop the others. -> [{step, ok, code, outcome, notes}].
+    A runner returns its exit code, or (exit code, notes)."""
+    runner = runner or (lambda script, args: run_script(script, args, echo))
     results = []
     for script, args in steps:
         print(f"== {script}", flush=True, file=sys.stdout if echo else sys.stderr)   # --json: progress on stderr
-        code = runner(script, args)
-        results.append({"step": script, "ok": code == 0, "code": code})
+        res = runner(script, args)
+        code, notes = res if isinstance(res, tuple) else (res, [])
+        results.append({"step": script, "ok": code == 0, "code": code, "outcome": outcome.name(code),
+                        "notes": notes})
     return results
+
+
+def summarise(results: list[dict]) -> dict:
+    """The overall outcome of the steps, the lines that explain it, and the hand-off folder if one is waiting."""
+    worst = outcome.worst([r["code"] for r in results])
+    notes = [n for r in results if r["code"] != 0 for n in r["notes"]]
+    if worst != outcome.DONE and not notes:
+        notes = [f"{r['step']} {r['outcome']} (exit {r['code']}): see the log above"
+                 for r in results if r["code"] != 0]
+    handoff = next((m.group(1) for n in notes for m in [HANDOFF.search(n)] if m), None)
+    return {"outcome": outcome.name(worst), "message": notes[:5], "handoff": handoff, "code": worst}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,10 +297,14 @@ def main(argv: list[str] | None = None) -> int:
         before = note_times(paths.VAULT)
         result = {"steps": run_steps(steps, echo=not a.json)}
         result["changed"] = changed_notes(before, note_times(paths.VAULT))
-        ok = all(s["ok"] for s in result["steps"])
+        result.update(summarise(result["steps"]))
+        ok = result["outcome"] == "done"
+        if not a.json and not ok:
+            print(f"\n{a.command}: {result['outcome']}." + "".join(f"\n  {m}" for m in result["message"]))
     if a.json:
         print(json.dumps({"command": a.command, "ok": ok, **result}, ensure_ascii=False))
-    return 0 if ok else 1
+    # 0 done, 1 failed, 2 stopped (quota or a waiting hand-off: run it again later)
+    return result.get("code", 0 if ok else 1)
 
 
 if __name__ == "__main__":

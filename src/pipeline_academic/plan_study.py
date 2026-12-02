@@ -20,14 +20,13 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
 from pipeline_academic import progress
 from pipeline_academic.common import (
     CALENDAR_DIR,
-    CONFIG,
     EXAMS_ICS,
     STATE,
     STUDY_ICS,
@@ -36,7 +35,8 @@ from pipeline_academic.common import (
     find_sources,
     lecture_labels,
     load_units,
-    load_yaml,
+    parse_iso,
+    study_plan_settings,
     unit_plan,
 )
 
@@ -64,17 +64,17 @@ def gcal_busy() -> list[tuple[datetime, datetime]]:
         return []
     data = json.loads(p.read_text("utf-8"))
     if data.get("fetched"):
-        age_h = (datetime.now(TZ) - datetime.fromisoformat(data["fetched"])).total_seconds() / 3600
+        age_h = (datetime.now(TZ) - parse_iso(data["fetched"])).total_seconds() / 3600
         if age_h > 24:
             print(
                 f"  ! busy times are {age_h / 24:.1f} days old (Google login expired?): events added since then "
                 "are not avoided. Log in again: python scripts\\gcal_sync.py auth --discover --events",
                 file=sys.stderr,
             )
-    max_h = float(load_yaml(CONFIG / "study_plan.yaml").get("max_busy_hours", 12))
+    max_h = float(study_plan_settings().get("max_busy_hours", 12))
     out = []
     for b in data.get("busy", []):
-        s, e = datetime.fromisoformat(b["start"]).astimezone(TZ), datetime.fromisoformat(b["end"]).astimezone(TZ)
+        s, e = parse_iso(b["start"]).astimezone(TZ), parse_iso(b["end"]).astimezone(TZ)
         if (e - s).total_seconds() / 3600 > max_h:  # a marker (or merged free/busy block), not a commitment
             print(
                 f"  ! ignoring {(e - s).total_seconds() / 3600:.0f} h busy block "
@@ -100,14 +100,14 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     p = STUDY_ICS
     if not p.exists():
         return [], []
-    from pipeline_academic.gcal_sync import parse_ics
-    def t(v):
-        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
+    from pipeline_academic.gcal_sync import ics_datetime, parse_ics
+    def t(e, key):
+        return ics_datetime(e, key).astimezone(TZ)
     blocks, reviews = [], []
     for e in parse_ics(p):
         if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
             continue
-        s, end = t(e["DTSTART"]), t(e["DTEND"])
+        s, end = t(e, "DTSTART"), t(e, "DTEND")
         if not s < now < end:
             continue
         if e.get("SUMMARY") == REVIEW_TITLE:
@@ -366,7 +366,7 @@ def ics_fold(line: str) -> str:
 
 
 def utc(dt: datetime) -> str:
-    return dt.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def vevent(uid, start, end, summary, desc="", location="", alarms=()):
@@ -410,7 +410,7 @@ def exam_events(units):
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    cfg = load_yaml(CONFIG / "study_plan.yaml")
+    cfg = study_plan_settings()
     mpath = STATE / "marks.json"
     if not mpath.exists():
         sys.exit("state/marks.json missing: run scripts/marks.py first")

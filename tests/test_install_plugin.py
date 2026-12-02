@@ -44,3 +44,14 @@ def test_clear_errors(built, tmp_path):
     (src / "main.js").unlink()
     with pytest.raises(SystemExit, match="build the plugin first"):
         install_plugin.install(vault, source=src)
+
+
+def test_empty_settings_saved_by_the_plugin_are_filled(built):
+    """Turning the plugin on before running the installer saves empty settings (engineering review, 2026-12-02)."""
+    src, vault = built
+    dest = vault / ".obsidian" / "plugins" / "study-loop"
+    dest.mkdir(parents=True)
+    (dest / "data.json").write_text(json.dumps({"pipelineFolder": "", "pythonPath": "  "}), "utf-8")
+    install_plugin.install(vault, python="C:/py/python.exe", source=src)
+    data = json.loads((dest / "data.json").read_text("utf-8"))
+    assert data == {"pipelineFolder": str(install_plugin.REPO), "pythonPath": "C:/py/python.exe"}

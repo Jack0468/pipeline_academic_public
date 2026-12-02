@@ -6,9 +6,9 @@ source: pipeline_academic
 ---
 # ABCD1004 Example Networks
 
-> [!important] Exam Thursday 26 Nov 2099, 17:00 · Example Hall · seat 
+> [!important] Exam Thursday 26 Nov 2099, 17:00 · Example Hall
 > RESTRICTED open book. Materials: Calculator.
-> Reading 10 min + writing 120 min. [Map]()
+> Reading 10 min + writing 120 min.
 
 **Coursework banked:** 31.0 / 40 · **Exam weight:** 60% · exam % needed for unit 80: **82**, for 85: **90** (see [[00_dashboard/marks|marks]])
 

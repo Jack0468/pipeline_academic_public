@@ -19,3 +19,6 @@
 .study-loop-result.is-stopped { border-left: 3px solid var(--color-orange); padding-left: var(--size-4-2); }
 .study-loop-result.is-failed { border-left: 3px solid var(--color-red); padding-left: var(--size-4-2); }
 .study-loop-actions button:disabled { opacity: 0.5; cursor: not-allowed; }
+.study-loop-today strong { display: block; margin-bottom: var(--size-4-1); }
+.study-loop-steps { margin: var(--size-4-1) 0 var(--size-4-2); padding-left: var(--size-4-6); }
+.study-loop-steps li { margin-bottom: var(--size-2-1); }

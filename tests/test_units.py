@@ -136,3 +136,14 @@ def test_the_powershell_runners_call_scripts_that_exist():
         assert "sys.path.insert(0, 'scripts')" not in text, ps1.name
         for name in set(re.findall(r"scripts\\(\w+)\.py", text)):
             assert (SCRIPTS / f"{name}.py").exists(), f"{ps1.name} calls scripts/{name}.py, which doesn't exist"
+
+
+def test_no_control_characters_in_the_source():
+    r"""A shell heredoc twice turned a regex's \b into a backspace character (book_index 2026-11-27, pipeline
+    2026-12-03): a silent bug, since the pattern still compiles. Tabs are the only control character allowed."""
+    root = Path(__file__).parents[1]
+    files = [*root.glob("src/**/*.py"), *root.glob("scripts/*.py"), *root.glob("tests/*.py"),
+             *root.glob("obsidian-plugin/src/*.ts"), *root.glob("obsidian-plugin/test/*.mjs")]
+    bad = [f"{f.relative_to(root)}:{i}" for f in files for i, line in enumerate(f.read_text("utf-8").splitlines(), 1)
+           if any(ord(c) < 32 and c != "\t" for c in line)]
+    assert not bad, bad

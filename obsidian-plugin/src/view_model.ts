@@ -16,6 +16,8 @@ export interface Unit {
   sat: boolean;
   gaps?: Record<Status, string[]>;
   gaps_note?: string;
+  recall_notes?: Record<string, string>;     // lecture label -> its recall note
+  retests?: Retest[];
 }
 
 export interface Result {
@@ -31,7 +33,11 @@ export function plural(n: number, one: string, many = `${one}s`): string {
 
 /** The result of an action in one sentence: what happened and what to do next. */
 export function summary(action: Action, answer: Answer | null, log: string[] = []): Result {
-  const label = ACTIONS[action].label;
+  return summaryFor(ACTIONS[action].label, answer, log);
+}
+
+/** The same, for any labelled run (a toolbox tool). */
+export function summaryFor(label: string, answer: Answer | null, log: string[] = []): Result {
   if (!answer) return { kind: "failed", text: `${label}: it stopped before it finished. The log says why.` };
   const outcome = answer.outcome ?? (answer.ok ? "done" : "failed");      // (an older pipeline has no outcome)
   const why = (answer.message ?? []).find((m) => m.trim()) ?? "";
@@ -68,3 +74,32 @@ export function progressLine(gaps: Record<Status, string[]> | undefined): string
 export function examLine(days: number): string {
   return days <= 0 ? "Exam today" : days === 1 ? "Exam tomorrow" : `Exam in ${days} days`;
 }
+
+export interface Block { title: string; start: string; end: string; steps?: string[] }
+
+export interface Today {
+  heading: string;          // "Now" during a block, otherwise "Next"
+  title: string;
+  steps: string[];
+  start: string;
+  end: string;
+}
+
+/** The first card: the block under way or the next one, with what to do in it. Null when there is no plan. */
+export function today(blocks: Block[], now: Date): Today | null {
+  const b = blocks[0];
+  if (!b) return null;
+  const on = new Date(b.start) <= now && now < new Date(b.end);
+  return { heading: on ? "Now" : "Next", title: b.title, steps: b.steps ?? [], start: b.start, end: b.end };
+}
+
+export interface Retest { lecture: string; items: string[]; note: string }
+
+/** "L3: prompts 2, 4 and 7" for tonight's evening review. */
+export function retestLine(r: Retest): string {
+  const items = r.items.map((x) => x.replace(/^(?:prompt|q)\s*/i, ""));
+  const list = items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}` : items[0] ?? "";
+  return `${r.lecture}: ${items.length === 1 ? "prompt" : "prompts"} ${list}`;
+}
+
+export interface Tool { id: string; label: string; when: string; ai: boolean; confirm: boolean }

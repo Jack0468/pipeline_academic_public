@@ -9,7 +9,7 @@ import runpy
 import sys
 from pathlib import Path
 
-FRONT = {"doctor", "status", "refresh", "mark", "practice", "nightly"}
+FRONT = {"doctor", "status", "refresh", "mark", "practice", "nightly", "tool"}
 
 
 def commands() -> list[str]:

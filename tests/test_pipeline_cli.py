@@ -185,3 +185,57 @@ def test_an_optional_steps_fail_lines_are_warnings_even_when_it_exits_0():
     res[0]["soft"] = True
     s = pipeline.summarise(res)
     assert s["outcome"] == "done" and s["warnings"] == ["FAIL ABCD1003: http://x/ABCD1003: refused"]
+
+
+def test_a_blocks_description_becomes_its_steps():
+    desc = "1) Blurt: closed-book. 2) Open the slides, fix gaps. 3) Answer the recall questions."
+    assert pipeline.block_steps(desc) == ["Blurt: closed-book", "Open the slides, fix gaps",
+                                          "Answer the recall questions"]
+    assert pipeline.block_steps("Full mock exam under exam conditions.") == ["Full mock exam under exam conditions."]
+    assert pipeline.block_steps("") == []
+
+
+def test_tonights_retests_come_from_recent_recall_checks(unit_cfg, sandbox):
+    from datetime import datetime, timedelta
+    checks = common.unit_path(unit_cfg, "recall_checks")
+    checks.mkdir(parents=True)
+    now = datetime(2099, 11, 16, 18, 0, tzinfo=common.TZ)
+    for name, age, retest in (("ABCD1003_recall_L1.md", 1, "- 2\n- 3, 4"), ("ABCD1003_recall_L2.md", 9, "- 1"),
+                              ("ABCD1003_recall_L3.md", 0, "None")):
+        when = (now - timedelta(days=age)).date().isoformat()
+        (checks / name).write_text(f"---\nlecture: {name[16:18]}\nattempt_date: {when}\n---\n# x\n\n"
+                                   f"## Re-test tonight\n{retest}\n", "utf-8")
+    got = pipeline.retests(unit_cfg, now)
+    assert [(r["lecture"], r["items"]) for r in got] == [("L1", ["2", "3", "4"])]  # L2 too old, L3 nothing to redo
+    assert got[0]["note"].endswith("recall_checks/ABCD1003_recall_L1.md")
+
+
+def test_each_lecture_chip_knows_its_recall_note(unit_cfg):
+    rec = common.unit_path(unit_cfg, "recall")
+    rec.mkdir(parents=True)
+    (rec / "ABCD1003_L1.md").write_text("x", "utf-8")
+    (rec / "ABCD1003_L6a.md").write_text("x", "utf-8")
+    notes = pipeline.recall_notes(unit_cfg)
+    assert set(notes) == {"L1", "L6a"} and notes["L1"].endswith("recall/ABCD1003_L1.md")
+
+
+def test_the_toolbox_is_an_allowlist_and_needs_a_unit(capsys):
+    with pytest.raises(SystemExit):
+        pipeline.main(["tool", "rm_rf", "--unit", "ABCD1003"])
+    with pytest.raises(SystemExit):
+        pipeline.main(["tool", "recall"])
+    assert "tool needs one of" in capsys.readouterr().err
+    tools = {t["id"]: t for t in pipeline.tool_list()}
+    assert tools["share"]["confirm"] and not tools["share_preview"]["confirm"] and tools["recall"]["ai"]
+
+
+def test_a_zero_ai_tool_runs_for_its_unit(unit_cfg, capsys):
+    assert pipeline.main(["tool", "inputs", "--unit", "ABCD1003", "--json"]) == 0
+    answer = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert answer["outcome"] == "done" and answer["steps"][0]["step"] == "unit_inputs"
+
+
+def test_status_lists_the_tools_and_the_weeks_hours(unit_cfg):
+    st = pipeline.status()
+    assert {t["id"] for t in st["tools"]} >= {"recall", "handbook", "share"} and st["week_hours"] == 0.0
+    assert "recall_notes" in st["units"][0] and "retests" in st["units"][0]

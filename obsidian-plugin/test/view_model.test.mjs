@@ -65,3 +65,18 @@ test("a refresh that finished with a warning says so (an expired Google login), 
   assert.equal(r.kind, "done");
   assert.match(r.text, /^Update my plan: done\. Note: Google Calendar busy times weren't refreshed/);
 });
+
+test("the Today card shows the block under way, else the next one, with its steps", () => {
+  const blocks = [{ title: "ABCD1003 cover: L1, L2", start: "2099-11-16T09:00+11:00", end: "2099-11-16T10:30+11:00",
+    steps: ["Blurt", "Check against the slides"] }];
+  const during = vm.today(blocks, new Date("2099-11-16T09:30+11:00"));
+  assert.equal(during.heading, "Now");
+  assert.deepEqual(during.steps, ["Blurt", "Check against the slides"]);
+  assert.equal(vm.today(blocks, new Date("2099-11-16T08:00+11:00")).heading, "Next");
+  assert.equal(vm.today([], new Date()), null);
+});
+
+test("tonight's re-tests read like a list a person would write", () => {
+  assert.equal(vm.retestLine({ lecture: "L3", items: ["2", "4", "7"], note: "x" }), "L3: prompts 2, 4 and 7");
+  assert.equal(vm.retestLine({ lecture: "L1", items: ["Prompt 5"], note: "x" }), "L1: prompt 5");
+});

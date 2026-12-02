@@ -56,7 +56,8 @@ def main() -> None:
     version = json.loads((dest / "manifest.json").read_text("utf-8"))["version"]
     print(f"  installed Study loop {version} in your vault's .obsidian/plugins/{PLUGIN_ID}/")
     print("  Next: in Obsidian, Settings, Community plugins: turn on Study loop (reload Obsidian if it isn't listed),")
-    print("  then click the graduation cap in the left ribbon. The panel's Get started list shows anything left to set up.")
+    print("  then click the graduation cap in the left ribbon. The panel's Get started list shows anything left "
+          "to set up.")
 
 
 if __name__ == "__main__":

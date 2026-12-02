@@ -1,6 +1,7 @@
 """Peer-safe export of the vault: the study material classmates can use, none of your personal data.
 
-    python scripts/share_vault.py                     # all units → SHARE_PATH (default: OneDrive\\SHARED\\usyd-course-notes)
+    python scripts/share_vault.py                     # all units → SHARE_PATH
+                                                      # (default: OneDrive\\SHARED\\usyd-course-notes)
     python scripts/share_vault.py --unit ABCD1001 --include-handbook   # only once the formula-sheet author agrees
     python scripts/share_vault.py --dry-run           # list what would be exported (and what is held back)
     python scripts/share_vault.py --allow-assignment-derived   # after reviewing the held-back mocks
@@ -90,8 +91,10 @@ KEEP_FRONT = {"unit", "lecture", "source", "rank", "model", "generated", "type",
 
 # Mock exams are written from the sharer's record (error log, marker feedback, own submissions, handwritten notes,
 # weak points). clean_mock() removes those traces; MOCK_GUARD then refuses the export if any survive.
-PRIVATE_SOURCE = re.compile(r"(?i)marker|student|handwritten|context_\d+|own work|answer.?sheet|submission|error.?log|"
-                            r"weak|practi[cs]ed|recall|record|canvas|\.md\b|my notes|your notes|intel|word on the street")
+PRIVATE_SOURCE = re.compile(
+    r"(?i)marker|student|handwritten|context_\d+|own work|answer.?sheet|submission|error.?log|"
+    r"weak|practi[cs]ed|recall|record|canvas|\.md\b|my notes|your notes|intel|word on the street"
+)
 ASSIGNMENT = re.compile(r"(?i)\bassignment\b|\bassgn?\b|\bA[1-9]\s*Q\d")
 MOCK_GUARD = [r"(?im)^\*Targets:", r"(?i)student record", r"(?i)marker (notes|comment|feedback)", r"(?i)\berror.?log\b",
               r"(?i)student notes", r"(?i)\bcontext_\d+", r"(?i)weak points?", r"(?i)\bassignment \d"]
@@ -255,8 +258,10 @@ def readme_unit(u, files: dict[str, list[str]], outline: str) -> str:
     return "\n".join(L) + "\n"
 
 
-SHARED_NOTE = ("> [!info] {title}. Shared from a classmate's own notes (handwriting transcribed by AI), so check anything "
-               "that matters against the slides. Advice in it is what was said at the time, not official.\n\n")
+SHARED_NOTE = (
+    "> [!info] {title}. Shared from a classmate's own notes (handwriting transcribed by AI), so check anything "
+    "that matters against the slides. Advice in it is what was said at the time, not official.\n\n"
+)
 
 
 def shared_notes(u: dict, unit_dir: Path, names: set[str]) -> tuple[list[tuple[str, str]], list[str]]:

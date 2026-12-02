@@ -140,13 +140,29 @@ def analyse(tasks: list[Task], finals: dict[str, float]) -> dict:
 
 
 def render(a: dict, today: str) -> str:
-    L = ["---", "type: results insights", "source: generated", "generator: pipeline_academic/scripts/results_insights.py",
-         f"updated: {today}", "share: never", "---", "", "# Patterns in your results", "",
-         "> [!info] Private: never exported. Each unit is one data point: read a difference as a question to look "
-         "into, not a cause. Means with n and the range; no significance tests.", "",
-         f"{a['units']} unit(s) with marked tasks, {a['tasks']} task(s); {len(a['ai'])} AI-assisted task(s) reported "
-         "apart.", "", "## By kind of assessment", "(each unit's weighted mark for that kind, then the mean over units)",
-         "", "| Kind | Your mark |", "|---|---|"]
+    L = [
+        "---",
+        "type: results insights",
+        "source: generated",
+        "generator: pipeline_academic/scripts/results_insights.py",
+        f"updated: {today}",
+        "share: never",
+        "---",
+        "",
+        "# Patterns in your results",
+        "",
+        "> [!info] Private: never exported. Each unit is one data point: read a difference as a question to look "
+        "into, not a cause. Means with n and the range; no significance tests.",
+        "",
+        f"{a['units']} unit(s) with marked tasks, {a['tasks']} task(s); {len(a['ai'])} AI-assisted task(s) reported "
+        "apart.",
+        "",
+        "## By kind of assessment",
+        "(each unit's weighted mark for that kind, then the mean over units)",
+        "",
+        "| Kind | Your mark |",
+        "|---|---|",
+    ]
     L += [f"| {k} | {describe(v)} |" for k, v in a["kinds"].items()] or ["| - | - |"]
     gaps = a["gaps"]
     L += ["", "## Coursework against the final exam", "(coursework mark minus exam mark, per unit with both)", ""]
@@ -169,7 +185,9 @@ def main() -> None:
     import openpyxl
     cfg = load_yaml(CONFIG / "targets.yaml")
     extra = load_yaml(CONFIG / "analysis.yaml") if (CONFIG / "analysis.yaml").exists() else {}
-    ai = {str(k).lower(): {str(t).strip().lower() for t in v or []} for k, v in (extra.get("ai_assisted") or {}).items()}
+    ai = {
+        str(k).lower(): {str(t).strip().lower() for t in v or []} for k, v in (extra.get("ai_assisted") or {}).items()
+    }
     skip = {str(s) for s in extra.get("exclude_sheets") or []}
     with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:
         wb = openpyxl.load_workbook(copy, data_only=True)

@@ -200,7 +200,8 @@ def context_name(text: str, taken: set[str]) -> str:
     t = text.lstrip()
     m = re.match(r"HANDWRITTEN[^\n:]*:\s*(.+?)(?:\.md)?\s*$", t.split("\n", 1)[0])
     if m:
-        stem = re.sub(r"[^\w.-]+", "_", m.group(1)).strip("_")     # "handwritten_Scan from ... PM" → handwritten_Scan_from_..._PM
+        # "handwritten_Scan from ... PM" → handwritten_Scan_from_..._PM
+        stem = re.sub(r"[^\w.-]+", "_", m.group(1)).strip("_")
     else:
         m = re.match(r"[A-Z][A-Z' ]{1,40}?(?=\s*[(:\n]|\s+[a-z]|$)", t)
         stem = re.sub(r"\W+", "_", m.group(0).replace("'", "").strip().lower()).strip("_") if m else ""

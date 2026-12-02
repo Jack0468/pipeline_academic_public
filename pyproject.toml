@@ -47,11 +47,6 @@ per-file-target-version = { "src/pipeline_academic/peer.py" = "py310", "src/pipe
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]
 
-[tool.ruff.lint.per-file-ignores]
-# Known issues in the pipeline modules as of R0 (2026-11-25), so `ruff check` is clean and any NEW issue shows.
-# Each one goes in a later phase; remove it from this list when it does:
-#   E501 long lines: wrapped as each long function is split (R4), not by a blanket reformat, so the merge with the
-#        exam-season branch stays readable
-# Cleared 2026-11-26/27: B023 (no closures over loop variables left), F401/I001, B033, F541, UP037, UP017, E731 (lambdas became defs), E741, B905 (zip strict=False,
-# the old behaviour), B007, B904.
-"src/pipeline_academic/*.py" = ["E501"]
+# No known issues are ignored. The R0 list (2026-11-25) was cleared by 2026-12-02: B023, F401/I001, B033, F541, UP037,
+# UP017, E731, E741, B905, B007, B904, and E501 (long statements reformatted one at a time with `ruff format --range`;
+# prompt and page templates whose text is the output carry a noqa at the string's end).

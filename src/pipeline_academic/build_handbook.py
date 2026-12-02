@@ -59,7 +59,8 @@ def inputs(u) -> tuple[list[str], str]:
         if m:
             covered |= set(range(int(m.group(1)), int(m.group(2)) + 1))
         for tag in re.findall(r"^## \d+\..*\(([^)]*)\)\s*$", txt, re.M):     # "## 4. IPv4 ... (L5)"
-            if not re.search(r"L\d+\s*[-–]\s*L?\d+", tag):               # a range such as (L1-L12) is a table, not coverage
+            # a range such as (L1-L12) is a table, not coverage
+            if not re.search(r"L\d+\s*[-–]\s*L?\d+", tag):
                 covered |= {int(x) for x in re.findall(r"L(\d+)", tag)}
     notes = []
     for p in sorted(unit_path(u, "recall").glob("*.md")):
@@ -85,7 +86,8 @@ def inputs(u) -> tuple[list[str], str]:
     intel = intel_block(u, "handbook")          # word on the street (ingest_intel.py): what gets full detail
     if intel:
         texts.append(intel)
-    nums = sorted({int(m.group(1)) for p in unit_path(u, "recall").glob("*.md")          # the unit's real lecture numbers
+    # the unit's real lecture numbers
+    nums = sorted({int(m.group(1)) for p in unit_path(u, "recall").glob("*.md")
                    if (m := re.search(r"_L(\d+)[a-z]?$", p.stem))} - {0})          # L0 is usually the unit outline
     missing = [f"L{i}" for i in nums if i not in covered]
     gap = ("lectures " + ", ".join(missing)) if covered and missing else "none known"   # all covered: no gap section
@@ -109,7 +111,7 @@ SECTION = """Each section, exactly:
 $$<formula>$$  <units / condition>   (one formula per display line; keep each line short enough for a narrow column)
 **Steps:** 1. ... 2. ... (only for multi-step problem types; terse imperatives)
 **Trap (you):** <the student's own error and the fix> [<its source: error log <date> / recall check L<n> / practice check <name> / marker: <assessment>>]
-**Trap:** <common trap from the recall notes>"""
+**Trap:** <common trap from the recall notes>"""  # noqa: E501  (prompt text: one rule per line)
 
 
 def parts(sheet_sections: int, gap: str) -> list[str]:
@@ -157,7 +159,7 @@ _Not printed: these feed the A-Z index, so an exam phrasing finds its section._
 |---|---|
 | <exam phrasing, e.g. "far-field distance", "polar form of Z", "receiver accepts or discards"> | <section number and title> |
 (30 to 60 rows: the different ways an exam question could ask for each problem type, each at most 5 words,
-including synonyms and the reverse direction; use ONLY these section titles: {titles})"""
+including synonyms and the reverse direction; use ONLY these section titles: {titles})"""  # noqa: E501  (prompt text)
 
 
 def draft(u) -> Path:
@@ -191,8 +193,10 @@ def draft(u) -> Path:
              f"model: {gemini.used_model()}", "owner: you (the pipeline never overwrites this file)", "---", ""]
     body, relabelled = check_own_traps(body)
     if relabelled:
-        print(f"  {relabelled} 'Trap (you)' line(s) named no source in your record: relabelled as plain traps or dropped",
-              flush=True)
+        print(
+            f"  {relabelled} 'Trap (you)' line(s) named no source in your record: relabelled as plain traps or dropped",
+            flush=True,
+        )
     out.write_text("\n".join(front) + body.strip() + "\n", "utf-8")
     return out
 
@@ -420,7 +424,12 @@ def to_pandoc(md: str, tag: bool = False, sec_figs: dict[str, list[int]] | None 
     out, cur = [], ""
     for i, line in enumerate(src):
         # each formula line and each bold label (Use when / Steps / Trap) is its own paragraph
-        if re.match(r"^(\$|\*\*|\\fitmath|\\noindent)", line) and out and out[-1].strip() and not out[-1].startswith("|"):
+        if (
+            re.match(r"^(\$|\*\*|\\fitmath|\\noindent)", line)
+            and out
+            and out[-1].strip()
+            and not out[-1].startswith("|")
+        ):
             out.append("")
         h = re.match(r"^## (.*?)\s*$", line)
         if h:
@@ -742,14 +751,38 @@ def worked_pdf(u, md_path: Path, tmp: Path, name: str, title: str, layout: str, 
                    # shrink a slightly wide formula; let a much wider one wrap as text rather than become unreadable
                    "\\newcommand{\\wefit}[1]{\\sbox{\\glfitbox}{$\\displaystyle #1$}%\n"
                    "\\ifdim\\wd\\glfitbox>1.3\\linewidth $#1$\\else\\fitmath{#1}\\fi}\n"
-                   f"\\AtBeginDocument{{\\sloppy\\setcounter{{page}}{{{first_page}}}}}\n", "utf-8")   # narrow columns: wrap, never overflow
+                   # narrow columns: wrap, never overflow
+                   f"\\AtBeginDocument{{\\sloppy\\setcounter{{page}}{{{first_page}}}}}\n", "utf-8")
     L = LAYOUTS[layout]
-    r = subprocess.run(["pandoc", str(src), "-s", "-o", str(tex), "-H", str(hdr), "--toc", "--toc-depth=2",
-                        "-V", "toc-title=Worked examples by calculation type",
-                        "-V", f"geometry:a4paper,margin={L['margin']}", "-V", f"fontsize={L['fontsize']}",
-                        "-V", "documentclass=extarticle", "-V", "mainfont=Calibri",
-                        "-f", "markdown+tex_math_dollars+pipe_tables+hard_line_breaks+lists_without_preceding_blankline"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    r = subprocess.run(
+        [
+            "pandoc",
+            str(src),
+            "-s",
+            "-o",
+            str(tex),
+            "-H",
+            str(hdr),
+            "--toc",
+            "--toc-depth=2",
+            "-V",
+            "toc-title=Worked examples by calculation type",
+            "-V",
+            f"geometry:a4paper,margin={L['margin']}",
+            "-V",
+            f"fontsize={L['fontsize']}",
+            "-V",
+            "documentclass=extarticle",
+            "-V",
+            "mainfont=Calibri",
+            "-f",
+            "markdown+tex_math_dollars+pipe_tables+hard_line_breaks+lists_without_preceding_blankline",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
     if r.returncode:
         sys.exit("pandoc failed on the worked examples:\n" + r.stderr[-2500:])
     tex.write_text(columnar(tex.read_text("utf-8")), "utf-8")
@@ -785,7 +818,9 @@ def worked_section(u, tmp: Path, title: str, layout: str) -> dict:
     log = (tmp / "we_trial.log").read_text("utf-8", errors="replace")
     fits = [int(x) for x in re.findall(r"^GLFIT (\d+)", log, re.M)]
     if fits:
-        print(f"  {u['code']}: worked examples: {len(fits)} wide formula(s) shrunk (smallest {min(fits)}% of normal size)")
+        print(
+            f"  {u['code']}: worked examples: {len(fits)} wide formula(s) shrunk (smallest {min(fits)}% of normal size)"
+        )
     wide = overfull(tmp / "we_trial.log")
     if wide:
         print(f"  WARN {u['code']}: {len(wide)} worked-example line(s) wider than the column")
@@ -854,7 +889,9 @@ def _index_pdf(tmp: Path, tex_s: str, ix: book_index.Index, we: dict | None, n_b
     terms are added as WE entries. -> the number of entries."""
     index_tex = INDEX_TEX
     if we:
-        index_tex = index_tex.replace("Plain: other mentions.", "Plain: other mentions. WE~24: worked example on page 24.")
+        index_tex = index_tex.replace(
+            "Plain: other mentions.", "Plain: other mentions. WE~24: worked example on page 24."
+        )
         for v in we["items"].values():
             for term in [v["title"], *book_index.split_top(v["title"]), *v["terms"]]:
                 term = book_index.drop_parens(term)
@@ -894,7 +931,9 @@ def _back_matter_headers(we: dict | None, n_we: int, placed: list, n_figpages: i
                                           else f"WE{shown[0][1]} to WE{shown[-1][1]}")) if shown else "Worked examples"
             info.append((txt, "WE"))
     for pg in range(n_figpages):
-        ks = sorted({k for k, _, _, q in placed if q == pg}, key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0))
+        ks = sorted(
+            {k for k, _, _, q in placed if q == pg}, key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0)
+        )
         nums = [k for k in ks if k.isdigit()]
         txt = "Slide figures" + (f": \u00a7{nums[0]}" + (f" to \u00a7{nums[-1]}" if nums[-1] != nums[0] else "")
                                  if nums else "")
@@ -941,9 +980,15 @@ def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, work
                     sys.exit(f"worked examples came out at {d.page_count} pages, expected {n_we}")
         n_ix = 0
         if index:
-            ix = book_index.build(full.splitlines(), line_pages, fig_pages, sec_abs, see=pcfg.get("see"), terms=pcfg.get("terms"))
+            ix = book_index.build(
+                full.splitlines(), line_pages, fig_pages, sec_abs, see=pcfg.get("see"), terms=pcfg.get("terms")
+            )
             n_ix = _index_pdf(tmp, tex_s, ix, we, n_body, n_body + n_we + n_figpages + 1)
-        parts = ([tmp / "we.pdf"] if we else []) + ([tmp / "fig.pdf"] if placed else []) + ([tmp / "ix.pdf"] if index else [])
+        parts = (
+            ([tmp / "we.pdf"] if we else [])
+            + ([tmp / "fig.pdf"] if placed else [])
+            + ([tmp / "ix.pdf"] if index else [])
+        )
         n_total = _merge(body, parts, tmp / "merged.pdf")
         info += _back_matter_headers(we, n_we, placed, n_figpages)
         info += [("Index", "IDX")] * (n_total - len(info))
@@ -955,8 +1000,11 @@ def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, work
                             fig_range=(n_body + n_we + 1, n_body + n_we + n_figpages) if n_figpages else None,
                             duplex=pcfg.get("duplex", True))
         pdf_tools.publish(tmp / "final.pdf", out)
-    print(f"  {u['code']}: layout {layout}; {n_body} handbook + {n_we} worked-example + {n_figpages} figure + {n_total - n_body - n_we - n_figpages}"
-          f" index page(s) = {n_total}; {len(placed)} slide figure(s); {n_ix} index entries; {len(groups)} edge tabs")
+    print(
+        f"  {u['code']}: layout {layout}; {n_body} handbook + {n_we} worked-example + {n_figpages} figure + "
+        f"{n_total - n_body - n_we - n_figpages} index page(s) = {n_total}; {len(placed)} slide figure(s); "
+        f"{n_ix} index entries; {len(groups)} edge tabs"
+    )
     return out
 
 
@@ -1015,8 +1063,11 @@ def main() -> None:
                          "combined: the default with --with-worked-examples")
     ap.add_argument("--no-figures", action="store_true", help="skip the slide-figure appendix")
     ap.add_argument("--no-index", action="store_true", help="skip the A-Z index")
-    ap.add_argument("--with-worked-examples", action="store_true",
-                    help="with --pdf: write the separate combined print, with worked_examples.md as a section of the book")
+    ap.add_argument(
+        "--with-worked-examples",
+        action="store_true",
+        help="with --pdf: write the separate combined print, with worked_examples.md as a section of the book",
+    )
     ap.add_argument("--if-stale", action="store_true",
                     help="with --pdf: only units whose handbook.md is newer than handbook.pdf (refresh.ps1)")
     a = ap.parse_args()

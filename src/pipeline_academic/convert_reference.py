@@ -63,16 +63,30 @@ def main() -> None:
         for n in want:
             out_doc.insert_pdf(doc, from_page=n - 1, to_page=n - 1)
         out_doc.save(part)
-        print(f"  {u['code']}: converting {len(want)} page(s) of {src.name} with {gemini.AGY_MODEL if gemini.BACKEND == 'agy' else 'API'}…",
-              flush=True)
+        print(
+            f"  {u['code']}: converting {len(want)} page(s) of {src.name} with "
+            f"{gemini.AGY_MODEL if gemini.BACKEND == 'agy' else 'API'}…",
+            flush=True,
+        )
         md = gemini.generate([part], fill((PROMPTS / "reference_convert.md").read_text("utf-8"),
                                           unit_code=u["code"], unit_name=u["name"]), temperature=0.1)
     out = unit_path(u, "sources") / f"{u['code']}_formulas_{a.name}.md"
     out.parent.mkdir(parents=True, exist_ok=True)
-    front = ["---", f"unit: {u['code']}", "type: reference notes", "source: shared-notes", f"author: {a.author}",
-             f"original: \"{file_uri(src)}\"", f"pages: \"{a.pages}\"",
-             f"converted_by: {gemini.used_model()} (faithful conversion; check page 1 by hand)",
-             f"converted: {datetime.now(TZ):%Y-%m-%d}", "share: never", "generator: pipeline_academic/scripts/convert_reference.py", "---", ""]
+    front = [
+        "---",
+        f"unit: {u['code']}",
+        "type: reference notes",
+        "source: shared-notes",
+        f"author: {a.author}",
+        f'original: "{file_uri(src)}"',
+        f'pages: "{a.pages}"',
+        f"converted_by: {gemini.used_model()} (faithful conversion; check page 1 by hand)",
+        f"converted: {datetime.now(TZ):%Y-%m-%d}",
+        "share: never",
+        "generator: pipeline_academic/scripts/convert_reference.py",
+        "---",
+        "",
+    ]
     note = (f"> [!info] Faithful Markdown conversion of PDF pages {a.pages} of [{src.name}]({file_uri(src)}) "
             f"(author: {a.author}). The backbone for build_handbook.py; edit the handbook, not this file.\n\n")
     out.write_text("\n".join(front) + note + no_emoji(md).strip() + "\n", "utf-8")

@@ -37,7 +37,12 @@ def doctor() -> list[dict]:
     """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
     out = [check("Python 3.10 or newer", sys.version_info >= (3, 10), "Install Python 3.12 (python.org), then "
                  "run the command again with it.")]
-    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pymupdf", "pymupdf"), ("dotenv", "python-dotenv")):
+    for mod, what in (
+        ("yaml", "pyyaml"),
+        ("openpyxl", "openpyxl"),
+        ("pymupdf", "pymupdf"),
+        ("dotenv", "python-dotenv"),
+    ):
         out.append(check(f"package {what}", importlib.util.find_spec(mod) is not None,
                          f"Install it: python -m pip install {what}"))
     if any(c["status"] != "ok" for c in out):
@@ -108,8 +113,13 @@ def status(now: datetime | None = None) -> dict:
     units = []
     for u in common.load_units():
         sat = common.exam_over(u, now)
-        row = {"code": u["code"], "name": u.get("name", ""), "exam": u["exam"]["start_dt"].isoformat(timespec="minutes"),
-               "days_to_exam": (u["exam"]["start_dt"].date() - now.date()).days, "sat": sat}
+        row = {
+            "code": u["code"],
+            "name": u.get("name", ""),
+            "exam": u["exam"]["start_dt"].isoformat(timespec="minutes"),
+            "days_to_exam": (u["exam"]["start_dt"].date() - now.date()).days,
+            "sat": sat,
+        }
         if not sat:
             ev = knowledge_gaps.for_unit(u)
             row["gaps"] = {s: sorted(e.label for e in ev.values() if e.status == s)

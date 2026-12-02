@@ -127,7 +127,9 @@ def add_properties(text: str, code: str, kind: str | None) -> tuple[str, list[st
     if "type" not in keys and kind:
         added.append("type")
         if "unit" in keys:
-            body = re.sub(r"(?m)^(unit:.*?)(\r?)$", lambda x: f"{x.group(1)}{nl}type: {kind}{x.group(2)}", body, count=1)
+            body = re.sub(
+                r"(?m)^(unit:.*?)(\r?)$", lambda x: f"{x.group(1)}{nl}type: {kind}{x.group(2)}", body, count=1
+            )
         else:
             body = f"type: {kind}{nl}{body}"
     if "unit" not in keys:
@@ -233,7 +235,8 @@ def set_config(u: dict, on: bool) -> None:
     nl = "\r\n" if "\r\n" in text else "\n"
     text = re.sub(r"(?m)^vault_layout:.*(?:\r?\n)", "", text)
     if on:
-        line = f"vault_layout: {CURRENT_LAYOUT}           # folder standard: docs/VAULT_STANDARD.md (scripts/migrate_vault.py){nl}"
+        line = (f"vault_layout: {CURRENT_LAYOUT}           "
+                f"# folder standard: docs/VAULT_STANDARD.md (scripts/migrate_vault.py){nl}")
         text = re.sub(r"(?m)^(session:.*\r?\n)", lambda m: m.group(1) + line, text, count=1)
     with open(p, "w", encoding="utf-8", newline="") as f:
         f.write(text)

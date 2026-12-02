@@ -173,8 +173,10 @@ def cue_note(c: dict) -> str:
 
 # Lines that state an answer ("**Correct Answer: B**", "Answer: (C)", "Answer key: DDAB..."), not stems that merely
 # say "select the correct option".
-ANSWER_LEAK = re.compile(r"(?im)^[\s>*_]*(?:(?:correct\s+)?(?:answer|option)|answer\s+key|mc_key)[\s*_]*[:=][^\n]*(?:\n|\Z)"
-                         "|" + paper.SPLIT_LINE)
+ANSWER_LEAK = re.compile(
+    r"(?im)^[\s>*_]*(?:(?:correct\s+)?(?:answer|option)|answer\s+key|mc_key)[\s*_]*[:=][^\n]*(?:\n|\Z)"
+    "|" + paper.SPLIT_LINE
+)
 
 
 def strip_answer_leaks(paper: str, key: str = "") -> tuple[str, int]:
@@ -379,8 +381,15 @@ def mock_front(u: dict, kind: str, n: int, seed: int, res: dict, prep: Prepared,
                issues: list[str]) -> str:
     """Front matter. The answer key and the seed (which regenerates the key) go in the solutions only, never the
     paper. mock_uid is the stable ID classmates' results refer to (REFACTOR_PLAN R2), the same one the share uses."""
-    secret = ([f"seed: {seed}"] + ([f"mc_key: {res['key']}"] if res["key"] else [])
-              + [f"context: [{', '.join(prep.context)}]", f"pdfs: {len(prep.pdfs)}"]) if kind == "mock solutions" else []
+    secret = (
+        (
+            [f"seed: {seed}"]
+            + ([f"mc_key: {res['key']}"] if res["key"] else [])
+            + [f"context: [{', '.join(prep.context)}]", f"pdfs: {len(prep.pdfs)}"]
+        )
+        if kind == "mock solutions"
+        else []
+    )
     uid = paper.mock_uid(u["code"], paper.session_label(u.get("session")), n, str(seed))
     return "\n".join(["---", f"unit: {u['code']}", f"type: {kind}", f"mock: {n}", f"mock_uid: {uid}",
                       "source: ai", "rank: 6", f"model: {gemini.used_model()}", f"research: {str(research).lower()}",

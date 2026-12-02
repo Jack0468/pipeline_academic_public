@@ -382,7 +382,8 @@ EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u23E9-\u23F
 EMOJI_WORDS = [("\u2705", "correct"), ("\U0001F7E1", "partial"), ("\u274C", "wrong"), ("\u2B1C", "not attempted"),
                ("\U0001F4D2", "deferred"), ("\U0001F512", "(locked)"), ("\U0001F4CE", "Attachment:"), ("\u2605", "(A)"),
                ("\u2610", "[ ]"), ("\u2713", "ok"), ("\u2714", "ok"), ("\u2717", "FAIL"), ("\u2718", "FAIL"),
-               ("\u26A0", "WARN"), ("\u23F1", ""), ("\u23F3", ""), ("\u21BB", "")]   # escapes: no literal emojis in code
+               # escapes: no literal emojis in code
+               ("\u26A0", "WARN"), ("\u23F1", ""), ("\u23F3", ""), ("\u21BB", "")]
 
 
 def no_emoji(text: str) -> str:

@@ -277,7 +277,9 @@ def sync_unit(u: dict, course: dict, files: bool, videos: bool = False) -> dict:
     announcements, downloaded = [], []
     for an in anns:
         body = text(an.get("message", ""))
-        atts = [{"name": x.get("display_name") or x.get("filename"), "url": x.get("url")} for x in an.get("attachments", [])]
+        atts = [
+            {"name": x.get("display_name") or x.get("filename"), "url": x.get("url")} for x in an.get("attachments", [])
+        ]
         links = re.findall(r'href="([^"]*/files/(\d+)[^"]*)"', an.get("message", "") or "")
         for _, fid in links:                                      # files linked inline in the message
             try:
@@ -320,10 +322,24 @@ def pct(a) -> str:
 
 def render(u: dict, d: dict) -> str:
     c = d["course"]
-    L = ["---", f"unit: {u['code']}", "type: canvas record", "source: canvas", f"course: {c['code']} ({c['id']})", f"fetched: {d['fetched'][:16]}",
-         "generator: pipeline_academic/scripts/canvas_sync.py", "---", "", f"# {u['code']}: Canvas", "",
-         f"[Open course]({BASE}/courses/{c['id']})", "", "## Marked work",
-         "| Assessment | Score | Out of | % | Graded | Marker comment |", "|---|---|---|---|---|---|"]
+    L = [
+        "---",
+        f"unit: {u['code']}",
+        "type: canvas record",
+        "source: canvas",
+        f"course: {c['code']} ({c['id']})",
+        f"fetched: {d['fetched'][:16]}",
+        "generator: pipeline_academic/scripts/canvas_sync.py",
+        "---",
+        "",
+        f"# {u['code']}: Canvas",
+        "",
+        f"[Open course]({BASE}/courses/{c['id']})",
+        "",
+        "## Marked work",
+        "| Assessment | Score | Out of | % | Graded | Marker comment |",
+        "|---|---|---|---|---|---|",
+    ]
     for a in d["assignments"]:
         if a["score"] is None and a["state"] not in ("submitted", "pending_review"):
             continue
@@ -341,7 +357,10 @@ def render(u: dict, d: dict) -> str:
         L += ["", "## Exam-related announcements (full text)"]
         for a in ex:
             L += ["", f"### {a['posted']}: {a['title']}", "", a["text"]]
-            L += [f"- Attachment: {f['name']}" + (f" (saved: `{f['local']}`)" if f.get("local") else "") for f in a["files"]]
+            L += [
+                f"- Attachment: {f['name']}" + (f" (saved: `{f['local']}`)" if f.get("local") else "")
+                for f in a["files"]
+            ]
     other = [a for a in d["announcements"] if not a["exam_related"]]
     if other:
         L += ["", "## Other announcements"] + [f"- {a['posted']}: {a['title']}" for a in other]
@@ -402,7 +421,9 @@ def compare_assumptions(u: dict, d: dict) -> list[str]:
             out.append(f"assumed {task!r} = {frac:.0%}; Canvas '{best['name']}' = {best['score']:g}/{best['points']:g} "
                        f"({pct(best)}) → put the real mark in results.xlsx and drop the assumption")
         else:
-            out.append(f"assumed {task!r} = {frac:.0%}; Canvas '{best['name']}' has no visible score yet ({best['state']})")
+            out.append(
+                f"assumed {task!r} = {frac:.0%}; Canvas '{best['name']}' has no visible score yet ({best['state']})"
+            )
     return out
 
 
@@ -496,10 +517,13 @@ def main() -> None:
         unit_path(u, "canvas").write_text(render(u, d), "utf-8")
         n = seed_error_log(u, d)
         graded = [a for a in d["assignments"] if a["score"] is not None]
-        print(f"  ok {u['code']} ({course['course_code']}): {len(graded)} marked, "
-              f"{sum(len(a['comments']) for a in graded)} marker comments ({n} new in error_log), "
-              f"{len(d['announcements'])} announcements ({sum(a['exam_related'] for a in d['announcements'])} exam-related), "
-              f"{len(d['downloaded'])} new file(s)")
+        print(
+            f"  ok {u['code']} ({course['course_code']}): {len(graded)} marked, "
+            f"{sum(len(a['comments']) for a in graded)} marker comments ({n} new in error_log), "
+            f"{len(d['announcements'])} announcements "
+            f"({sum(a['exam_related'] for a in d['announcements'])} exam-related), "
+            f"{len(d['downloaded'])} new file(s)"
+        )
         for f in d["downloaded"]:
             print(f"      + {Path(f).relative_to(STATE)}")
         mf = d.get("module_files")

@@ -67,7 +67,7 @@ Re-attempt, without looking, the recall questions you missed and the error-log i
 
 ## Exam simulation
 No past papers exist, so use the generated mock exams (`practice/mock_exam_<n>.md`, made on request by `gen_practice_exam.py`). Time it strictly and allow only the permitted materials, then mark it honestly.
-"""
+"""  # noqa: E501  (the page's text: one paragraph per line)
 
 ERROR_LOG = """---
 unit: {code}
@@ -81,7 +81,7 @@ The most valuable file in the system. One row per mistake. Re-attempt rows in th
 
 | Date | Source (paper/tut Q) | Topic | What I did | Why it was wrong | Fix / rule | Re-tested ok |
 |---|---|---|---|---|---|---|
-"""
+"""  # noqa: E501  (the page's text)
 
 STUCK_LOG = """---
 unit: {code}
@@ -95,25 +95,44 @@ Write the exact thing you couldn't do *before* looking anything up, then what go
 
 | Date | Problem | Stuck on (exactly) | What unstuck me | Ladder step (1-5) |
 |---|---|---|---|---|
-"""
+"""  # noqa: E501  (the page's text)
 
 
 def hub_entries(u) -> list[tuple[str, str]]:
-    """(note key, line) for the hub's Working files list, in study order: plan, attempt and log, exam room, reference."""
+    """(note key, line) for the hub's Working files list, in study order: plan, attempt and log, exam room,
+    reference."""
     x = u["exam"]
     return [
         ("plan", f"- {unit_link(u, 'plan', 'Exam plan')} (yours and Claude's; never overwritten by scripts)"),
-        ("notes_sheet", f"- {unit_link(u, 'notes_sheet', 'Notes sheet / open-book index')} ({x.get('notes_sheet', '')})"),
-        ("error_log", f"- {unit_link(u, 'error_log', 'Error log')} · {unit_link(u, 'stuck_log', 'Stuck log')} · "
-                      f"{unit_link(u, 'past_papers', 'Practice & mock exams')}"),
-        ("handbook", f"- {unit_link(u, 'handbook', 'Exam handbook')} (for the exam room; "
-                     f"{unit_link(u, 'handbook_pdf', 'print PDF')})"),
-        ("worked_examples", f"- {unit_link(u, 'worked_examples', 'Worked examples by type')} (attempt the problems first; "
-                            f"{unit_link(u, 'worked_examples_pdf', 'print PDF')})"),
-        ("outline", f"- {unit_link(u, 'outline', 'Official unit outline')} (learning outcomes, assessment, weekly schedule)"),
+        (
+            "notes_sheet",
+            f"- {unit_link(u, 'notes_sheet', 'Notes sheet / open-book index')} ({x.get('notes_sheet', '')})",
+        ),
+        (
+            "error_log",
+            f"- {unit_link(u, 'error_log', 'Error log')} · {unit_link(u, 'stuck_log', 'Stuck log')} · "
+            f"{unit_link(u, 'past_papers', 'Practice & mock exams')}",
+        ),
+        (
+            "handbook",
+            f"- {unit_link(u, 'handbook', 'Exam handbook')} (for the exam room; "
+            f"{unit_link(u, 'handbook_pdf', 'print PDF')})",
+        ),
+        (
+            "worked_examples",
+            f"- {unit_link(u, 'worked_examples', 'Worked examples by type')} (attempt the problems first; "
+            f"{unit_link(u, 'worked_examples_pdf', 'print PDF')})",
+        ),
+        (
+            "outline",
+            f"- {unit_link(u, 'outline', 'Official unit outline')} (learning outcomes, assessment, weekly schedule)",
+        ),
         ("canvas", f"- {unit_link(u, 'canvas', 'Canvas record')} (marks, marker comments, announcements)"),
-        ("intel", f"- {unit_link(u, 'intel', 'Exam intel (word on the street)')} (unverified student reports, sorted by "
-                  "trust; drop screenshots in the unit's `exam_info_research/` and run `ingest_intel.py`)"),
+        (
+            "intel",
+            f"- {unit_link(u, 'intel', 'Exam intel (word on the street)')} (unverified student reports, sorted by "
+            "trust; drop screenshots in the unit's `exam_info_research/` and run `ingest_intel.py`)",
+        ),
     ]
 
 
@@ -121,11 +140,20 @@ def unit_hub(u, lectures, practice, handwritten, marks) -> str:
     x = u["exam"]
     m = marks.get("units", {}).get(u["code"], {})
     labels = lecture_labels(lectures)
-    L = ["---", f"unit: {u['code']}", "type: unit hub", f"exam: {x['start_dt']:%Y-%m-%dT%H:%M}", "source: pipeline_academic", "---",
-         f"# {u['code']} {u['name']}", "",
-         f"> [!important] Exam {x['start_dt']:%A %d %b %Y, %H:%M} · {x['venue']} · seat {x.get('seat')}",
-         f"> {x['conditions']}. Materials: {'; '.join(x['materials'])}.",
-         f"> Reading {x['reading_min']} min + writing {x['writing_min']} min. [Map]({x.get('map', '')})", ""]
+    L = [
+        "---",
+        f"unit: {u['code']}",
+        "type: unit hub",
+        f"exam: {x['start_dt']:%Y-%m-%dT%H:%M}",
+        "source: pipeline_academic",
+        "---",
+        f"# {u['code']} {u['name']}",
+        "",
+        f"> [!important] Exam {x['start_dt']:%A %d %b %Y, %H:%M} · {x['venue']} · seat {x.get('seat')}",
+        f"> {x['conditions']}. Materials: {'; '.join(x['materials'])}.",
+        f"> Reading {x['reading_min']} min + writing {x['writing_min']} min. [Map]({x.get('map', '')})",
+        "",
+    ]
     if m:
         L += [f"**Coursework banked:** {m['banked']:.1f} / {100 - m['exam_weight'] * 100:.0f} · "
               f"**Exam weight:** {m['exam_weight'] * 100:.0f}% · exam % needed for unit 80: "
@@ -135,16 +163,29 @@ def unit_hub(u, lectures, practice, handwritten, marks) -> str:
     L += ["## Working files"] + [line for key, line in hub_entries(u)
                                  if key not in optional or unit_path(u, key).exists()] + [""]
     if handwritten:
-        L += ["## Your handwritten notes (rank 1)"] + \
-             [f"- [{p.name}]({file_uri(p)}) → transcription: [[units/{u['id']}/sources/handwritten_{p.stem}|handwritten_{p.stem}]]"
-              for p in handwritten] + [""]
-    L += ["## Lecture tracker",
-          "Confidence 1 (lost) to 5 (could teach it). Update after each block; update the unit's `confidence` in config when the average shifts.", "",
-          "| Lecture | Slides | Recall Qs | Blurted | Recall done | Confidence |", "|---|---|---|---|---|---|"]
+        L += (
+            ["## Your handwritten notes (rank 1)"]
+            + [
+                f"- [{p.name}]({file_uri(p)}) → transcription: "
+                f"[[units/{u['id']}/sources/handwritten_{p.stem}|handwritten_{p.stem}]]"
+                for p in handwritten
+            ]
+            + [""]
+        )
+    L += [
+        "## Lecture tracker",
+        "Confidence 1 (lost) to 5 (could teach it). Update after each block; update the unit's `confidence` in "
+        "config when the average shifts.",
+        "",
+        "| Lecture | Slides | Recall Qs | Blurted | Recall done | Confidence |",
+        "|---|---|---|---|---|---|",
+    ]
     for p in lectures:
         lab = labels[p]
         slides = f"[[units/{u['id']}/slides/{p.name}\\|pdf]]" if layout(u) >= 2 else f"[pdf]({file_uri(p)})"
-        L.append(f"| {lab} | {slides} | [[units/{u['id']}/recall/{u['code']}_{lab}\\|{u['code']}_{lab}]] | [ ] | [ ] | |")
+        L.append(
+            f"| {lab} | {slides} | [[units/{u['id']}/recall/{u['code']}_{lab}\\|{u['code']}_{lab}]] | [ ] | [ ] | |"
+        )
     return "\n".join(L) + "\n"
 
 
@@ -163,10 +204,13 @@ def past_papers(u, practice) -> str:
 
 def notes_sheet(u) -> str:
     kind = u["exam"].get("notes_sheet", "")
-    return (f"---\nunit: {u['code']}\ntype: notes sheet\nsource: handwritten\nrank: 1\n---\n# {u['code']} notes sheet: {kind}\n\n"
-            "Draft here while you study; write the final version by hand 2 days before the exam.\n\n"
-            "## Formulas (with when-to-use + units)\n\n## Methods / procedures (step lists)\n\n"
-            "## My traps (from error_log)\n\n## Constants & conversions\n")
+    return (
+        f"---\nunit: {u['code']}\ntype: notes sheet\nsource: handwritten\nrank: 1\n---\n"
+        f"# {u['code']} notes sheet: {kind}\n\n"
+        "Draft here while you study; write the final version by hand 2 days before the exam.\n\n"
+        "## Formulas (with when-to-use + units)\n\n## Methods / procedures (step lists)\n\n"
+        "## My traps (from error_log)\n\n## Constants & conversions\n"
+    )
 
 
 def main() -> None:

@@ -66,8 +66,11 @@ class HandoffPending(DailyQuotaExhausted):
 
     def __init__(self, folder: Path):
         self.folder, self.retry_s = folder, None
-        RuntimeError.__init__(self, f"hand-off written to {folder}: paste the prompt into the chat, upload the files listed in "
-                         f"its README, save the answer as {folder / 'reply.md'}, then run the command again")
+        RuntimeError.__init__(
+            self,
+            f"hand-off written to {folder}: paste the prompt into the chat, upload the files listed in "
+            f"its README, save the answer as {folder / 'reply.md'}, then run the command again",
+        )
 
 
 class HandoffBackend:

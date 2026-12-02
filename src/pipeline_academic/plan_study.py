@@ -66,16 +66,22 @@ def gcal_busy() -> list[tuple[datetime, datetime]]:
     if data.get("fetched"):
         age_h = (datetime.now(TZ) - datetime.fromisoformat(data["fetched"])).total_seconds() / 3600
         if age_h > 24:
-            print(f"  ! busy times are {age_h / 24:.1f} days old (Google login expired?): events added since then "
-                  "are not avoided. Log in again: python scripts\\gcal_sync.py auth --discover --events", file=sys.stderr)
+            print(
+                f"  ! busy times are {age_h / 24:.1f} days old (Google login expired?): events added since then "
+                "are not avoided. Log in again: python scripts\\gcal_sync.py auth --discover --events",
+                file=sys.stderr,
+            )
     max_h = float(load_yaml(CONFIG / "study_plan.yaml").get("max_busy_hours", 12))
     out = []
     for b in data.get("busy", []):
         s, e = datetime.fromisoformat(b["start"]).astimezone(TZ), datetime.fromisoformat(b["end"]).astimezone(TZ)
-        if (e - s).total_seconds() / 3600 > max_h:           # a marker (or merged free/busy block), not a commitment
-            print(f"  ! ignoring {(e - s).total_seconds() / 3600:.0f} h busy block {s:%a %d %b %H:%M} -> {e:%a %d %b %H:%M} "
-                  f"({b.get('calendar')}). If real events hide inside it, log in with --events (docs/GCAL_SETUP.md)",
-                  file=sys.stderr)
+        if (e - s).total_seconds() / 3600 > max_h:  # a marker (or merged free/busy block), not a commitment
+            print(
+                f"  ! ignoring {(e - s).total_seconds() / 3600:.0f} h busy block "
+                f"{s:%a %d %b %H:%M} -> {e:%a %d %b %H:%M} "
+                f"({b.get('calendar')}). If real events hide inside it, log in with --events (docs/GCAL_SETUP.md)",
+                file=sys.stderr,
+            )
             continue
         out.append((s, e))
     return out
@@ -316,17 +322,23 @@ def label_phases(slots, units, cfg, prog):
                 names = [labels[p] for p in lec[a:b]]
                 s["phase"], s["title"] = "coverage", f"{code} cover: {', '.join(names)}"
                 s["lectures"] = names
-                s["desc"] = ("1) Blurt: closed-book, answer the recall prompts from memory on paper (numbered like the prompts); scan to summary_recall/recall_<L>.pdf so grade_recall.py checks it. "
-                             "2) Open the slides, fix gaps in a different colour. "
-                             "3) Answer the recall questions in units/{id}/recall/. "
-                             "4) 1-2 related tutorial problems using the hint ladder. "
-                             "5) Log misses in practice/error_log.md. "
-                             "6) Tick the lectures in 00_dashboard/progress.md.").replace("{id}", u["id"])
+                s["desc"] = (
+                    "1) Blurt: closed-book, answer the recall prompts from memory on paper (numbered like the "
+                    "prompts); scan to summary_recall/recall_<L>.pdf so grade_recall.py checks it. "
+                    "2) Open the slides, fix gaps in a different colour. "
+                    "3) Answer the recall questions in units/{id}/recall/. "
+                    "4) 1-2 related tutorial problems using the hint ladder. "
+                    "5) Log misses in practice/error_log.md. "
+                    "6) Tick the lectures in 00_dashboard/progress.md."
+                ).replace("{id}", u["id"])
             elif j >= n - n_sim:
                 s["phase"], s["title"] = "simulate", f"{code} exam simulation"
-                s["desc"] = (f"Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under exam conditions ({u['exam']['conditions']}; "
-                             f"only {', '.join(u['exam']['materials'])}). Mark it, log errors, "
-                             f"then update your {sheet}.")
+                s["desc"] = (
+                    "Full mock exam (practice/mock_exam_<n>) or 2 h mixed set under exam conditions "
+                    f"({u['exam']['conditions']}; "
+                    f"only {', '.join(u['exam']['materials'])}). Mark it, log errors, "
+                    f"then update your {sheet}."
+                )
             else:
                 s["phase"], s["title"] = "practice", f"{code} mixed timed problems"
                 s["desc"] = ("Interleaved problems across topics (tutorials, quizzes, mock exams). "
@@ -420,9 +432,17 @@ def main() -> None:
     for s in slots:
         ev.append(vevent(uid("blk", s["start"]), s["start"], s["end"], s["title"], s["desc"]))
     for r in reviews:
-        ev.append(vevent(uid("rev", r["start"]), r["start"], r["end"], REVIEW_TITLE,
-                         "Redo the Re-test items in 00_dashboard/recall_checks + recall questions you missed in the last 3 days + re-attempt error_log items "
-                         "without looking. 45 min max."))
+        ev.append(
+            vevent(
+                uid("rev", r["start"]),
+                r["start"],
+                r["end"],
+                REVIEW_TITLE,
+                "Redo the Re-test items in 00_dashboard/recall_checks + recall questions you missed in the last 3 "
+                "days + re-attempt error_log items "
+                "without looking. 45 min max.",
+            )
+        )
     STUDY_ICS.write_text(calendar(ev), "utf-8", newline="")
 
     md = render(slots, reviews, units, quota, weight, marks, prog, triage, now)
@@ -446,7 +466,11 @@ def unit_plans(units, now) -> list[str]:
         p, summary = unit_plan(u)
         link = f"[[units/{u['id']}/exam_plan|{u['code']} exam plan]]"
         if not p.exists():
-            L += [f"### {u['code']}", "No plan yet: run `scripts\\scaffold_vault.py` for a starter, then fill it in.", ""]
+            L += [
+                f"### {u['code']}",
+                "No plan yet: run `scripts\\scaffold_vault.py` for a starter, then fill it in.",
+                "",
+            ]
             continue
         L += [f"### {u['code']}: {link}", summary or "_(the plan has no Summary section)_", ""]
     return L
@@ -454,13 +478,22 @@ def unit_plans(units, now) -> list[str]:
 
 def render(slots, reviews, units, quota, weight, marks, prog, triage, now):
     count = Counter(s["unit"] for s in slots)
-    L = ["---", "source: generated", "generator: pipeline_academic/scripts/plan_study.py",
-         f"updated: {now:%Y-%m-%d %H:%M}", "---", "", "# Study plan from now to the end of exams", "",
-         f"> [!info] Re-planned from **{now:%a %d %b %H:%M}**. Missed blocks drop off and the remaining work is "
-         "re-spread. Tick progress in [[00_dashboard/progress|Progress check-in]], then run "
-         "`scripts\\refresh.ps1` (also updates Google Calendar).", "",
-         "| Unit | Exam | Exam % needed | Confidence | Lectures covered | Practice / mocks done | Blocks left | Share |",
-         "|---|---|---|---|---|---|---|---|"]
+    L = [
+        "---",
+        "source: generated",
+        "generator: pipeline_academic/scripts/plan_study.py",
+        f"updated: {now:%Y-%m-%d %H:%M}",
+        "---",
+        "",
+        "# Study plan from now to the end of exams",
+        "",
+        f"> [!info] Re-planned from **{now:%a %d %b %H:%M}**. Missed blocks drop off and the remaining work is "
+        "re-spread. Tick progress in [[00_dashboard/progress|Progress check-in]], then run "
+        "`scripts\\refresh.ps1` (also updates Google Calendar).",
+        "",
+        "| Unit | Exam | Exam % needed | Confidence | Lectures covered | Practice / mocks done | Blocks left | Share |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
     tot = sum(weight.values()) or 1.0
     for u in units:
         m = marks["units"][u["code"]]
@@ -487,7 +520,8 @@ def render(slots, reviews, units, quota, weight, marks, prog, triage, now):
         head = f"## {d:%Y-%m-%d} ({WEEKDAYS[d.weekday()]})"
         if d in exams:
             u = exams[d]
-            head += f": **EXAM {u['code']} {u['exam']['start_dt']:%H:%M}**, {u['exam']['venue']}, seat {u['exam'].get('seat')}"
+            head += (f": **EXAM {u['code']} {u['exam']['start_dt']:%H:%M}**, {u['exam']['venue']}, "
+                     f"seat {u['exam'].get('seat')}")
         L.append(head)
         for s in by_day.get(d, []):
             lock = (" (locked)" if s.get("locked") else "") + (" (moved: busy)" if s.get("moved") else "")

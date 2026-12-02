@@ -3,9 +3,10 @@
     python scripts/worked_examples.py --unit ABCD1002            # write + check (6 agy calls), then the PDF
     python scripts/worked_examples.py --unit ABCD1002 --pdf-only # re-print worked_examples.md after your edits
 
-The types come from the unit's worked_examples_types.md (exam_room/ on the standard layout; a table: # | Type | Lectures | Why), which you or Claude
-write and you may edit. Each type gets: how to recognise it (feeds the contents), the method with slide refs, an
-exam-style worked example with every step, a reversed variant, and traps.
+The types come from the unit's worked_examples_types.md (exam_room/ on the standard layout; a table:
+# | Type | Lectures | Why), which you or Claude write and you may edit. Each type gets: how to recognise it (feeds
+the contents), the method with slide refs, an exam-style worked example with every step, a reversed variant, and
+traps.
 
 Context: the lecture slides and the course's own tutorial solutions (PDFs); the formula sheet(s) in
 sources/*formulas*.md; the recall notes' formulas; exam_intel.md; and, so nothing is given away, the practised
@@ -15,7 +16,8 @@ Checking: a second pass re-solves every example and variant and corrects it (wit
 is still AI, so spot-check the numbers before printing (CRC, checksums, subnets and RSA can be verified with code).
 
 Output: worked_examples.md (share: never; front matter records the model, the context and the check) and the PDF next
-to it, with a contents page listing each type and its page. An earlier set moves to _archive/. Raw replies: state/worked_examples/<id>/. Sat units are frozen (--allow-sat), and --unit is required.
+to it, with a contents page listing each type and its page. An earlier set moves to _archive/. Raw replies:
+state/worked_examples/<id>/. Sat units are frozen (--allow-sat), and --unit is required.
 """
 from __future__ import annotations
 
@@ -48,7 +50,9 @@ BATCH = 5
 def types(u) -> list[tuple[int, str, str]]:
     p = unit_path(u, "worked_examples_types")
     if not p.exists():
-        sys.exit(f"{u['code']}: write {p} first (a table: # | Type | Lectures | Why); Claude can draft it from the exam spec")
+        sys.exit(
+            f"{u['code']}: write {p} first (a table: # | Type | Lectures | Why); Claude can draft it from the exam spec"
+        )
     rows = re.findall(r"^\|\s*(\d+)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|", p.read_text("utf-8"), re.M)
     return [(int(n), t, lec) for n, t, lec in rows]
 
@@ -56,7 +60,10 @@ def types(u) -> list[tuple[int, str, str]]:
 def context(u, inp) -> tuple[list[Path], list[str]]:
     sols = list(dict.fromkeys([p for p in inp.practice if re.search(r"(?i)solution", p.name)] + inp.tutorial_solutions))
     pdfs = inp.lectures + sols
-    texts = [f"FORMULA SHEET ({s.stem}):\n\n{s.read_text('utf-8')}" for s in sorted(unit_path(u, "sources").glob("*formulas*.md"))]
+    texts = [
+        f"FORMULA SHEET ({s.stem}):\n\n{s.read_text('utf-8')}"
+        for s in sorted(unit_path(u, "sources").glob("*formulas*.md"))
+    ]
     notes = []
     for p in inp.recall:
         body = _section(p.read_text("utf-8"), "Notes-sheet candidates")
@@ -70,10 +77,14 @@ def context(u, inp) -> tuple[list[Path], list[str]]:
     seen = mock_writer.practised(u)
     if seen:
         texts.append("ALREADY PRACTISED (never reuse):\n\n" + "\n\n".join(f"[{a}] {b.strip()}" for a, b in seen))
-    papers = sorted(p for p in unit_path(u, "practice").glob("mock_exam_*.md") if re.fullmatch(r"mock_exam_\d+", p.stem))
+    papers = sorted(
+        p for p in unit_path(u, "practice").glob("mock_exam_*.md") if re.fullmatch(r"mock_exam_\d+", p.stem)
+    )
     if papers:
-        texts.append("MOCK PAPERS (the student hasn't necessarily sat them: never reuse their questions or numbers):\n\n"
-                     + "\n\n".join(p.read_text("utf-8") for p in papers))
+        texts.append(
+            "MOCK PAPERS (the student hasn't necessarily sat them: never reuse their questions or numbers):\n\n"
+            + "\n\n".join(p.read_text("utf-8") for p in papers)
+        )
     return pdfs, texts
 
 
@@ -106,7 +117,8 @@ def write(u, rows, pdfs, texts, raw_dir: Path, no_verify: bool) -> tuple[str, li
         fixed = with_retries(gemini.generate, [], fill(t_check, **base), ["WORKED EXAMPLES TO CHECK:\n\n" + reply],
                              temperature=0.1)
         (raw_dir / f"{stamp}_check_{k}.md").write_text(fixed, "utf-8")
-        fixed = re.sub(r"(?m)^WORKED EXAMPLES TO CHECK:\s*\n+", "", fixed)     # the checker sometimes echoes its input label
+        # the checker sometimes echoes its input label
+        fixed = re.sub(r"(?m)^WORKED EXAMPLES TO CHECK:\s*\n+", "", fixed)
         if set(headings(reply)) <= set(headings(fixed)):
             n_fix = len(re.findall(r"^> \[!check\] Corrected:", fixed, re.M))
             return fixed, notes + [f"batch {k}: checked, {n_fix} correction(s)"]
@@ -122,10 +134,22 @@ def assemble(u, rows, body: str, notes: list[str], n_pdfs: int, texts: list[str]
     taken: set[str] = set()
     ctx = [gemini.context_name(t, taken) for t in texts]
     contents = ["| WE | Type | Lectures |", "|---|---|---|"] + [f"| {n} | {t} | {lec} |" for n, t, lec in rows]
-    front = ["---", f"unit: {u['code']}", "type: worked examples", "source: ai", "share: never",
-             f"model: {gemini.used_model()}", f"generated: {datetime.now(TZ):%Y-%m-%d}", f"types: {unit_path(u, 'worked_examples_types').name}",
-             f"context: [{', '.join(ctx)}]", f"pdfs: {n_pdfs}", f"check: \"{'; '.join(notes)}\"",
-             "generator: pipeline_academic/scripts/worked_examples.py", "---", ""]
+    front = [
+        "---",
+        f"unit: {u['code']}",
+        "type: worked examples",
+        "source: ai",
+        "share: never",
+        f"model: {gemini.used_model()}",
+        f"generated: {datetime.now(TZ):%Y-%m-%d}",
+        f"types: {unit_path(u, 'worked_examples_types').name}",
+        f"context: [{', '.join(ctx)}]",
+        f"pdfs: {n_pdfs}",
+        f'check: "{"; ".join(notes)}"',
+        "generator: pipeline_academic/scripts/worked_examples.py",
+        "---",
+        "",
+    ]
     head = [f"# {u['code']} worked examples by calculation type", "",
             "> [!warning] AI-written (see `model`) and checked by a second AI pass, so errors are still possible. "
             "Before relying on a number, check it against the cited slide. A wrong worked example is worse than "
@@ -145,7 +169,8 @@ def print_markdown(u, md_path: Path, flowing: bool = False) -> str:
     md = md.replace("(see `model`)", f"({model.group(1)})" if model else "")
     md = re.sub(r"(?ms)^## Contents\n.*?(?=^## )", "", md)                          # pandoc's toc replaces it
     md = re.sub(r"(?m)^> \[!check\] Corrected:.*\n?", "", md)
-    md = re.sub(r"(?m)^(?!\|)(.*\S.*)\n(?=\|)", r"\1\n\n", md)                      # a table needs a blank line above it
+    # a table needs a blank line above it
+    md = re.sub(r"(?m)^(?!\|)(.*\S.*)\n(?=\|)", r"\1\n\n", md)
     md = re.sub(r"(?m)^---\s*$", "", md)                                            # section rules
     if flowing:
         md = re.sub(r"(?m)^## (WE(\d+)\..*?)\s*$", r"## \1 {#we\2}", md)
@@ -158,7 +183,8 @@ def to_pdf(u, md_path: Path) -> Path:
     """A4 print: a contents page (each type and its page), then each type on a new page."""
     return pdf_tools.pandoc_pdf(print_markdown(u, md_path), unit_path(u, "worked_examples_pdf"),
                                 f"{u['code']} worked examples by calculation type",
-                                "markdown+hard_line_breaks+lists_without_preceding_blankline",   # steps and parts keep their lines
+                                # steps and parts keep their lines
+                                "markdown+hard_line_breaks+lists_without_preceding_blankline",
                                 ["--toc", "--toc-depth=2", "-V", "toc-title=Calculation types"])
 
 
@@ -182,9 +208,12 @@ def main() -> None:
             pdfs, texts = context(u, inp)
             raw_dir = STATE / "worked_examples" / u["id"]
             raw_dir.mkdir(parents=True, exist_ok=True)
-            print(f"  {u['code']}: {len(rows)} type(s) in {-(-len(rows) // BATCH)} batch(es); context {len(pdfs)} PDF(s) + "
-                  f"{len(texts)} text block(s) (exam intel: {'yes' if any(t.startswith('EXAM INTEL') for t in texts) else 'NO'})",
-                  flush=True)
+            print(
+                f"  {u['code']}: {len(rows)} type(s) in {-(-len(rows) // BATCH)} batch(es); "
+                f"context {len(pdfs)} PDF(s) + {len(texts)} text block(s) "
+                f"(exam intel: {'yes' if any(t.startswith('EXAM INTEL') for t in texts) else 'NO'})",
+                flush=True,
+            )
             try:
                 body, notes = write(u, rows, pdfs, texts, raw_dir, a.no_verify)
             except gemini.DailyQuotaExhausted as e:

@@ -33,3 +33,5 @@ jobs:
       - run: npm ci
       - name: Type-check and build the Obsidian plugin
         run: npm run build
+      - name: Plugin tests (the runner, Stop ending the whole run, the panel's wording)
+        run: npm test

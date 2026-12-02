@@ -15,6 +15,7 @@ Backends, chosen by GEMINI_BACKEND:
 from __future__ import annotations
 
 import json
+import logging
 import mimetypes
 import os
 import random
@@ -259,7 +260,27 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
 
 def generate(pdfs: list[Path], prompt: str, texts: list[str] | None = None, temperature: float = 0.3,
              search: bool = False, retries: int = 5) -> str:
-    """PDFs + text blocks + prompt in one call; uploads are cleaned up afterwards."""
+    """PDFs + text blocks + prompt in one call; uploads are cleaned up afterwards. Each call is a line in the run
+    log (backend, inputs, time, reply size; never the prompt or the reply)."""
+    from pipeline_academic import runlog
+    log = runlog.get("ai")
+    sizes = (f"{len(pdfs)} PDF(s), {len(texts or [])} text block(s), prompt {len(prompt)} chars"
+             + (", web search" if search else ""))
+    t0 = time.monotonic()
+    try:
+        out = _generate(pdfs, prompt, texts, temperature, search, retries)
+    except Exception as e:
+        # a hand-off waiting for its reply is the normal first step of that backend, not a failure
+        level = logging.INFO if type(e).__name__ == "HandoffPending" else logging.WARNING
+        log.log(level, "%s call stopped after %.0f s (%s): %s: %s", BACKEND, time.monotonic() - t0, sizes,
+                type(e).__name__, str(e)[:200])
+        raise
+    log.info("%s call by %s: %.0f s, %s; reply %d chars", BACKEND, getattr(_tl, "model", BACKEND),
+             time.monotonic() - t0, sizes, len(out))
+    return out
+
+
+def _generate(pdfs, prompt, texts, temperature, search, retries) -> str:
     if BACKEND == "agy":
         return _agy(pdfs, list(texts or []), prompt, search)
     if BACKEND == "command":

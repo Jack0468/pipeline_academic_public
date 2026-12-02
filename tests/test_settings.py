@@ -27,9 +27,9 @@ def test_only_settings_reads_env_files():
     assert readers == ["settings.py"]
 
 
-def test_every_command_shim_loads_env_first():
+def test_every_command_shim_starts_settings_first():
     shims = sorted((Path(__file__).parents[1] / "scripts").glob("*.py"))
-    assert shims and all("settings.load_env()" in p.read_text("utf-8") for p in shims)
+    assert shims and all("settings.start()" in p.read_text("utf-8") for p in shims)
 
 
 def test_university_details_come_from_the_environment(tmp_path):

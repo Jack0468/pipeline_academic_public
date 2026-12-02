@@ -23,6 +23,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from pipeline_academic import runlog
+
 PRESETS = {
     "claude": ["claude", "-p", "--allowedTools", "Read"],
     "codex": ["codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only"],
@@ -85,6 +87,8 @@ def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -
         rules = RULES.format(names=", ".join(names) or "(none)",
                              search="You may search the web." if search else "Do not search the web.")
         (Path(tmp) / "TASK.md").write_text(prompt + "\n" + rules, "utf-8")
+        runlog.get(__name__).debug("%s: running %s in a workspace of %d file(s), timeout %d s", name,
+                                   Path(exe).name, len(names) + 1, timeout)
         try:
             r = subprocess.run([exe, *cmd[1:], INSTRUCTION], cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True,
                                text=True, encoding="utf-8", errors="replace", timeout=timeout)
@@ -93,6 +97,8 @@ def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -
         except FileNotFoundError:
             raise RuntimeError(f"{name}: program {cmd[0]!r} not found (install it, or fix AI_COMMAND)") from None
     out = (r.stdout or "").strip()
+    runlog.get(__name__).debug("%s: exit %d, %d chars on stdout, %d on stderr", name, r.returncode, len(out),
+                               len(r.stderr or ""))
     if r.returncode != 0 or not out:
         msg = ((r.stdout or "") + " " + (r.stderr or ""))[-600:]
         if re.search(r"quota|rate limit|usage limit|429", msg, re.I):

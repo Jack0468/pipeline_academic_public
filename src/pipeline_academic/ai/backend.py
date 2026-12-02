@@ -20,6 +20,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
+from pipeline_academic import runlog
 from pipeline_academic.gemini import DailyQuotaExhausted
 
 
@@ -124,7 +125,10 @@ def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, log: Callable[[str], 
             raise
         except RuntimeError as e:
             if attempt == tries:
+                runlog.get(__name__).error("model call failed %d time(s), giving up: %s", tries, str(e)[:300])
                 raise
+            runlog.get(__name__).warning("model call failed (%s); retry %d/%d in %d s", str(e)[:300], attempt,
+                                         tries - 1, wait_s)
             log(f"    model call failed ({str(e)[:150]}); retry {attempt}/{tries - 1} in {wait_s} s")
             time.sleep(wait_s)
 

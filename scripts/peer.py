@@ -6,5 +6,5 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pipeline_academic import settings  # noqa: E402
 
-settings.load_env()                     # .env, once, before any module reads a location
+settings.start()                        # .env and the run log, once, before any module reads a location
 runpy.run_module("pipeline_academic.peer", run_name="__main__", alter_sys=True)

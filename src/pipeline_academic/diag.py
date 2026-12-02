@@ -11,7 +11,13 @@ from datetime import datetime
 
 
 def record(where: str, exc: BaseException) -> None:
-    """Append `exc` with its traceback to state/logs/errors.log; never raises (diagnostics must not cause failures)."""
+    """Append `exc` with its traceback to state/logs/errors.log, and a one-line note to the run log; never raises
+    (diagnostics must not cause failures)."""
+    try:
+        from pipeline_academic import runlog
+        runlog.get("diag").error("%s: %s: %s (traceback in errors.log)", where, type(exc).__name__, str(exc)[:300])
+    except Exception:  # noqa: BLE001  (the log itself must never fail the run)
+        pass
     try:
         from pipeline_academic.paths import LOG_DIR
         LOG_DIR.mkdir(parents=True, exist_ok=True)

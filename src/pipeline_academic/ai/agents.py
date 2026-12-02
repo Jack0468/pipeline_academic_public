@@ -81,7 +81,7 @@ def found() -> bool:
 
 def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -> tuple[str, str]:
     """-> (answer, agent name). Raises RuntimeError on a failed or empty run (with_retries retries those)."""
-    from pipeline_academic.gemini import DailyQuotaExhausted, context_name
+    from pipeline_academic.gemini import DailyQuotaExhausted, context_name, limit_kind
     name, cmd = command(search)
     exe = shutil.which(cmd[0]) or cmd[0]
     timeout = int(os.environ.get("AI_TIMEOUT_S", "1200"))
@@ -115,7 +115,10 @@ def run(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) -
                                len(r.stderr or ""))
     if r.returncode != 0 or not out:
         msg = ((r.stdout or "") + " " + (r.stderr or ""))[-600:]
-        if re.search(r"quota|rate limit|usage limit|429", msg, re.I):
+        kind = limit_kind(msg)
+        if kind == "daily":
             raise DailyQuotaExhausted(None)
+        if kind == "throttle":            # with_retries tries again after its wait
+            raise RuntimeError(f"{name} is rate-limited for now (exit {r.returncode}): {msg.strip()[:200]}")
         raise RuntimeError(f"{name} failed (exit {r.returncode}): {msg.strip()[:300] or 'no answer'}")
     return out, name

@@ -113,3 +113,21 @@ def test_a_hand_off_is_keyed_on_file_content_and_keeps_same_named_files_apart(tm
     with pytest.raises(backend.HandoffPending) as e2:
         h.generate([a, b], "Check this.")
     assert e2.value.folder != d
+
+
+@pytest.mark.parametrize("message, kind", [
+    ("Error: usage limit reached", "daily"),                                             # the fake agent's QUOTA
+    ("Claude AI usage limit reached|1764700000", "daily"),
+    ("You've hit your usage limit. Upgrade or try again later", "daily"),
+    ("429 RESOURCE_EXHAUSTED: Quota exceeded for metric GenerateRequestsPerDay", "daily"),
+    ("Quota exceeded for quota metric 'Requests per minute'", "throttle"),
+    ("429 Too Many Requests", "throttle"),
+    ("rate limit exceeded, retry after 20s", "throttle"),
+    ("The model is overloaded. Please try again later.", "throttle"),
+    ("RESOURCE_EXHAUSTED", "daily"),                                                     # unexplained: stop safely
+    ("exit 1: file not found", ""),
+    ("processed 429 lines", ""),                                                         # a number, not an HTTP 429
+])
+def test_a_limit_message_is_daily_or_a_short_throttle(message, kind):
+    """Review 2026-12-02: any 429 or 'rate limit' stopped the whole batch as if the day's quota were gone."""
+    assert gemini.limit_kind(message) == kind

@@ -17,7 +17,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from pipeline_academic.common import (
     load_units,
     parse_iso,
     study_plan_settings,
+    unit_in,
     unit_plan,
 )
 
@@ -104,6 +104,7 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     if not p.exists():
         return [], []
     from pipeline_academic.gcal_sync import ics_datetime, parse_ics
+    codes = [u["code"] for u in load_units()]
     def t(e, key):
         return ics_datetime(e, key).astimezone(TZ)
     blocks, reviews = [], []
@@ -116,9 +117,9 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
         if e.get("SUMMARY") == REVIEW_TITLE:
             reviews.append({"start": s, "end": end})
         else:
-            code = re.search(r"\b[A-Z]{4}\d{4}\b", e.get("SUMMARY", ""))
             blocks.append({"start": s, "end": end, "title": e.get("SUMMARY", ""), "desc": e.get("DESCRIPTION", ""),
-                           "unit": code.group(0) if code else None, "phase": "in progress", "moved": False})
+                           "unit": unit_in(e.get("SUMMARY", ""), codes), "phase": "in progress",
+                           "moved": False})
     return blocks, reviews
 
 

@@ -109,6 +109,7 @@ def load_units(only: list[str] | None = None) -> list[dict]:
             print("WARN " + msg, file=sys.stderr)
             continue
         unit_config.with_defaults(u)          # optional fields present with their documented defaults
+        u["code"] = str(u["code"]).upper()    # one spelling everywhere (file names use it in lower case)
         u["id"] = p.stem                      # e.g. 2026_sc2_abcd1003
         u["exam"]["start_dt"] = datetime.fromisoformat(str(u["exam"]["start"])).replace(tzinfo=TZ)
         if only and u["code"].lower() not in wanted:
@@ -222,6 +223,13 @@ def lecture_labels(paths: list[Path]) -> dict[Path, str]:
 #   xtra_resources/      third-party study notes: shared formula sheets, condensed notes (mocks; handbook backbone
 #                        after convert_reference.py)
 DEFAULT_SOURCES = {"intel": ["exam_info_research/**/*"], "reference": ["xtra_resources/**/*.pdf"]}
+
+
+def unit_in(title: str, codes) -> str | None:
+    """The configured unit a calendar title is about: the pipeline starts each title with the code ("BIOL1007 cover:
+    L1", "EXAM BIOL1007 ..."). Matched against the units' own codes, so any university's codes work."""
+    words = title.replace(":", " ").split()
+    return next((w for w in words[:2] if w in set(codes)), None)
 
 
 def find_sources(u: dict, kind: str) -> list[Path]:

@@ -38,7 +38,7 @@ def read(text: str) -> dict:
     """{code: {"covered": set(labels), "listed": set(labels), "practice": int, "mocks": int}}"""
     out, cur = {}, None
     for line in text.splitlines():
-        h = re.match(r"^##\s+([A-Z]{4}\d{4})\b", line)
+        h = re.match(r"^##\s+(\S+)\s+·\s+exam\b", line)              # "## <code> · exam <when>" (section())
         if h:
             cur = out.setdefault(h.group(1), {"covered": set(), "listed": set(), "practice": 0, "mocks": 0})
             continue

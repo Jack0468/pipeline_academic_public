@@ -27,7 +27,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from pipeline_academic.common import STATE, STUDY_ICS, TIMEZONE, TZ, load_units, parse_iso
+from pipeline_academic.common import STATE, STUDY_ICS, TIMEZONE, TZ, load_units, parse_iso, unit_in
 from pipeline_academic.fsutil import atomic_write_text
 from pipeline_academic.paths import SECRETS  # PIPELINE_SECRETS: your Google login
 
@@ -215,10 +215,8 @@ def desired_events() -> dict[str, dict]:
     colours = {u["code"]: UNIT_COLOURS[i % len(UNIT_COLOURS)] for i, u in enumerate(load_units())}
     out = {}
     for e in parse_ics(ICS):
-        code = re.search(r"\b[A-Z]{4}\d{4}\b", e.get("SUMMARY", ""))
-        colour = (
-            EXAM_COLOUR if e.get("SUMMARY", "").startswith("EXAM") else colours.get(code.group(0) if code else "", "8")
-        )
+        code = unit_in(e.get("SUMMARY", ""), colours)
+        colour = EXAM_COLOUR if e.get("SUMMARY", "").startswith("EXAM") else colours.get(code or "", "8")
         eid = hashlib.sha1(e["UID"].encode()).hexdigest()           # base32hex-safe, stable per block
         body = {
             "id": eid, "summary": e.get("SUMMARY", ""), "description": e.get("DESCRIPTION", ""),

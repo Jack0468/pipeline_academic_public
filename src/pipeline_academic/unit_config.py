@@ -7,6 +7,7 @@ right type.
 """
 from __future__ import annotations
 
+import os
 import re
 from datetime import datetime
 
@@ -40,7 +41,9 @@ UNIT = {
         "share": {"type": "object"},
     },
 }
-CODE = re.compile(r"^[A-Z]{4}\d{4}$")
+# A unit code: any university's (BIOL1007, FIT1045, COMP1511, 6.006), letters, digits, '.', '_' or '-', up to 16.
+# Codes name files and links, so no spaces (write CS 101 as CS101). UNIT_CODE_PATTERN sets a stricter one.
+CODE = re.compile(os.environ.get("UNIT_CODE_PATTERN", r"^[A-Za-z0-9][A-Za-z0-9._-]{1,15}$"))
 
 # What an optional field means when it is left out. load_units fills these in, so the scripts can read every
 # field here directly and a config with only the required fields still runs (tests/test_minimal_config.py).
@@ -64,7 +67,8 @@ def problems(u: dict) -> list[str]:
     """What is wrong with one unit config ([] if nothing)."""
     out = errors(u, UNIT, "unit")
     if isinstance(u.get("code"), str) and not CODE.match(u["code"]):
-        out.append(f"unit.code: {u['code']!r} is not a unit code like ABCD1234")
+        out.append(f"unit.code: {u['code']!r} isn't a unit code (letters, digits, '.', '_' or '-', no spaces, "
+                   "like BIOL1007 or FIT1045)")
     ex = u.get("exam") if isinstance(u.get("exam"), dict) else {}
     if "start" in ex:
         try:

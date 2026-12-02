@@ -73,8 +73,12 @@ MARKER = peer.MARKER
 PEER_SOURCE = Path(__file__).with_name("peer.py")
 # peer.py imports these, so they go next to it in the share (standard library only, Python 3.10+)
 PEER_LIBRARY = [Path(__file__).with_name("vault") / name for name in ("__init__.py", "markdown.py", "paper.py")]
-GENERIC_PERSONAL = [r"\b5\d{8}\b", r"[\w.+-]+@gmail\.com", r"(?i)file:///", r"(?i)\b[a-z]:\\users\\",
-                    r"(?i)onedrive - the university"]          # SIDs, Gmail addresses, local links and user folders
+# Personal email addresses, local links, user folders and a work or school OneDrive's folder name. Student IDs come
+# from share.yaml `student_id_patterns` (the default is the University of Sydney's: 5 then 8 digits).
+GENERIC_PERSONAL = [r"(?i)[\w.+-]+@(?:gmail|googlemail|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail)\.",
+                    r"(?i)file:///", r"(?i)\b[a-z]:\\users\\", r"(?i)(?:^|[\s/])(?:users|home)/[\w.-]+/",
+                    r"(?i)onedrive - [\w ]+"]
+STUDENT_ID_DEFAULT = [r"\b5\d{8}\b"]
 
 
 def own_patterns(key: str = "personal_patterns") -> list[str]:
@@ -85,8 +89,8 @@ def own_patterns(key: str = "personal_patterns") -> list[str]:
 
 
 # Extra regexes that must never be shared (classmates' names, other IDs): SHARE_BLOCK_PATTERNS in .env, comma-separated
-PERSONAL = GENERIC_PERSONAL + own_patterns() + [p.strip() for p in os.environ.get("SHARE_BLOCK_PATTERNS", "").split(",")
-                                                if p.strip()]
+PERSONAL = (GENERIC_PERSONAL + (own_patterns("student_id_patterns") or STUDENT_ID_DEFAULT) + own_patterns()
+            + [p.strip() for p in os.environ.get("SHARE_BLOCK_PATTERNS", "").split(",") if p.strip()])
 KEEP_FRONT = {"unit", "lecture", "source", "rank", "model", "generated", "type", "mock", "research", "mock_uid"}
 
 # Mock exams are written from the sharer's record (error log, marker feedback, own submissions, handwritten notes,

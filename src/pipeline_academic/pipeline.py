@@ -78,6 +78,16 @@ def doctor() -> list[dict]:
         found = shutil.which("agy") or shutil.which("agy.exe")
         out.append(check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
                          "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn"))
+        if found:
+            from pipeline_academic import gemini
+            offered = gemini.agy_models()
+            out.append(check("AI: agy is logged in and lists its models", offered is not None,
+                             "Run `agy` once and log in with your Google account.", level="warn"))
+            if offered:
+                out.append(check(f"AI: agy offers the model {gemini.AGY_MODEL}", gemini.AGY_MODEL in offered,
+                                 f"agy renamed its models: set AGY_MODEL in .env to one of `agy models`, for "
+                                 f"example {gemini.agy_fallback(gemini.AGY_MODEL, offered)} (until then the "
+                                 f"pipeline uses that one and warns).", level="warn"))
     else:
         out.append(check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
                          "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still "

@@ -65,6 +65,8 @@ def no_ai_calls(monkeypatch):
         raise AssertionError("a test called the real AI backend; pass a fake model instead")
 
     monkeypatch.setattr(gemini, "generate", refuse)
+    monkeypatch.setattr(gemini, "agy_models", lambda: None)      # never run the real agy, even to list models
+    monkeypatch.setattr(gemini, "_agy_resolved", None)
     yield
 
 

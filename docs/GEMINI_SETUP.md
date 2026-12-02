@@ -11,7 +11,7 @@ second-marker recipe), see the `antigravity_cli` skill in `my_ai_skills`.
 |---|---|---|
 | What | Antigravity CLI (`%LOCALAPPDATA%\agy\bin\agy.exe`), logged in with your Google AI Pro account through the Antigravity app | Gemini API with `GEMINI_API_KEY` |
 | Quota | Subscription: ~1,500 requests/day (Gemini CLI's documented AI Pro figure; check Antigravity's own limits) | Free tier: ~20 requests/day in practice |
-| Model | `AGY_MODEL` (`gemini-3.8-flash-medium`; `agy models` lists them) | `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS` |
+| Model | `AGY_MODEL` (`gemini-4-neon-medium`; `agy models` lists them. agy renames its models when it updates; a name it no longer offers falls back to the nearest one with a warning, and `doctor` says what to set) | `GEMINI_MODEL` + `GEMINI_FALLBACK_MODELS` |
 | Speed | ~2.5 min per 20-page handwriting chunk | ~1 min |
 | How | `gemini._agy`: copies PDFs + context into a temp folder, then `agy -p … --output-format json`; the agent is told not to touch files | `google-genai` SDK |
 

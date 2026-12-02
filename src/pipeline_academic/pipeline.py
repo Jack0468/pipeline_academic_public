@@ -2,9 +2,11 @@
 
     python scripts/pipeline.py doctor     is everything set up? each problem with its fix, in plain words
     python scripts/pipeline.py status     units, days to each exam, knowledge gaps, the next study blocks
-    python scripts/pipeline.py refresh    the zero-AI daily steps: marks, plan, vault pages, pacing, links, gaps
+    python scripts/pipeline.py refresh    the zero-AI daily steps: marks, plan, vault pages, pacing, links, gaps;
+                                          with Google Calendar, Canvas or annotated notes set up, those too
     python scripts/pipeline.py mark       mark new scanned attempts (recall and practice; uses AI)
     python scripts/pipeline.py practice --unit ABCD1234    a new mock exam on your gaps (uses AI)
+    python scripts/pipeline.py nightly    the AI batch: new recall questions, transcriptions, checks (resumable)
 
 Add --json for one machine-readable answer on the last line (the Obsidian plugin reads it); without it the output
 is for people. The step commands run the existing scripts, so their behaviour is unchanged.
@@ -219,20 +221,25 @@ HANDOFF = re.compile(r"hand-off written to (.+?): paste")
 PKG_ROOT = Path(__file__).resolve().parents[1]           # the folder holding the package (src/ in the repo)
 
 
-def run_script(script: str, args: list[str], echo: bool = True) -> tuple[int, list[str]]:
+def run_script(script: str, args: list[str], echo: bool = True, tee: Path | None = None) -> tuple[int, list[str]]:
     """One step as `python -m pipeline_academic <step>` (works from the repo and from an installed package), its
-    output passed through as it comes. -> (exit code, its STOPPED and FAIL lines)."""
+    output passed through as it comes (and appended to `tee`). -> (exit code, its STOPPED and FAIL lines)."""
     env = dict(os.environ, PYTHONIOENCODING="utf-8",
                PYTHONPATH=os.pathsep.join(p for p in (str(PKG_ROOT), os.environ.get("PYTHONPATH", "")) if p))
     out, notes = (sys.stdout if echo else sys.stderr), []
     with subprocess.Popen([sys.executable, "-m", "pipeline_academic", script, *args], cwd=PKG_ROOT.parent,
                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                           errors="replace", env=env) as p:
+        log = open(tee, "a", encoding="utf-8") if tee else None
         for line in p.stdout:
             out.write(line)
             out.flush()
+            if log:
+                log.write(line)
             if NOTE.match(line):
                 notes.append(line.strip())
+        if log:
+            log.close()
     return p.returncode, notes
 
 
@@ -251,20 +258,110 @@ def run_steps(steps: list[tuple[str, list[str]]], runner=None, echo=True) -> lis
 
 
 def summarise(results: list[dict]) -> dict:
-    """The overall outcome of the steps, the lines that explain it, and the hand-off folder if one is waiting."""
+    """The overall outcome of the steps, the lines that explain it, the hand-off folder if one is waiting, and
+    warnings: an optional step (soft: Google Calendar, Canvas, outlines) that didn't finish doesn't fail the run."""
+    # an optional step's own FAIL lines count too: some report a failed unit and still exit 0
+    warnings = [n for r in results if r.get("soft") and (r["code"] != 0 or r["notes"])
+                for n in (r["notes"] or [f"{r['step']} didn't finish (optional: the rest ran)"])]
+    results = [r for r in results if not r.get("soft")]
     worst = outcome.worst([r["code"] for r in results])
     notes = [n for r in results if r["code"] != 0 for n in r["notes"]]
     if worst != outcome.DONE and not notes:
         notes = [f"{r['step']} {r['outcome']} (exit {r['code']}): see the log above"
                  for r in results if r["code"] != 0]
     handoff = next((m.group(1) for n in notes for m in [HANDOFF.search(n)] if m), None)
-    return {"outcome": outcome.name(worst), "message": notes[:5], "handoff": handoff, "code": worst}
+    return {"outcome": outcome.name(worst), "message": notes[:5], "handoff": handoff, "code": worst,
+            "warnings": warnings[:5]}
+
+
+GCAL_RELOGIN = ("Google Calendar busy times weren't refreshed (usually the login expired; it lasts 7 days in "
+                "testing mode): the plan used the last saved ones and your calendar wasn't updated. Log in again: "
+                "python scripts/gcal_sync.py auth --discover --events")
+
+
+def google_linked() -> bool:
+    from pipeline_academic import gcal_sync
+    return gcal_sync.TOKEN.exists()
+
+
+def uses_source(kind: str) -> bool:
+    """Does any unit list sources of this kind (annotated_svg, ...)?"""
+    from pipeline_academic.common import load_units
+    return any((u.get("sources") or {}).get(kind) for u in load_units())
+
+
+def run_refresh(unit_args: list[str], runner=None, echo: bool = True) -> list[dict]:
+    """Everything a refresh does, in order. The optional steps run only when set up, and are soft: Google busy
+    times first (so the plan avoids them), the unit outlines, Canvas, annotated notes, then the core steps, then
+    the push of the new plan to Google Calendar (skipped when the busy times couldn't be read)."""
+    res: list[dict] = []
+
+    def go(script: str, args: list[str], soft: bool = False) -> dict:
+        r = run_steps([(script, args)], runner=runner, echo=echo)[0]
+        r["soft"] = soft
+        res.append(r)
+        return r
+    linked = google_linked()
+    busy_ok = linked and go("gcal_sync", ["busy"], soft=True)["code"] == 0
+    if linked and not busy_ok:
+        res[-1]["notes"] = [GCAL_RELOGIN]
+    go("fetch_unit_outline", ["--if-missing", *unit_args], soft=True)
+    if os.environ.get("CANVAS_TOKEN", "").strip():
+        go("canvas_sync", unit_args, soft=True)
+    if uses_source("annotated_svg"):
+        go("svg_notes_to_pdf", unit_args, soft=True)
+    for s in REFRESH:
+        go(s, unit_args if s in UNIT_STEPS else [])
+    if busy_ok:
+        go("gcal_sync", ["push"], soft=True)
+    return res
+
+
+NIGHTLY_UNIT = ["gen_recall", "lecture_examples", "extract_handwriting", "grade_recall", "grade_practice",
+                "ingest_intel"]                  # mock exams: on request only (practice)
+NIGHTLY_AFTER = ["pace_recall", "link_slides", "link_tutorials"]   # zero AI: times and links for what was made
+
+
+def run_nightly(codes: list[str], runner=None, echo: bool = True) -> list[dict]:
+    """The AI batch, unit by unit in exam order. A quota stop or a waiting hand-off ends the AI part (finished work
+    is kept; the next run resumes); the zero-AI steps after it still run."""
+    res: list[dict] = []
+
+    def go(script: str, args: list[str], soft: bool = False) -> dict:
+        r = run_steps([(script, args)], runner=runner, echo=echo)[0]
+        r["soft"] = soft
+        res.append(r)
+        return r
+    if sys.platform == "win32" and uses_onenote_attempts():
+        go("export_onenote", ["--attempts-only"], soft=True)    # changed attempt pages only (Windows OneNote)
+    stopped = False
+    for code in codes:
+        for s in NIGHTLY_UNIT:
+            if go(s, ["--unit", code])["code"] == outcome.STOPPED:
+                stopped = True
+                break
+        if stopped:
+            break
+    for s in NIGHTLY_AFTER:
+        go(s, [])
+    return res
+
+
+def uses_onenote_attempts() -> bool:
+    from pipeline_academic.common import load_units
+    return any((u.get("onenote") or {}).get("attempt_sections") for u in load_units())
+
+
+def nightly_units(only: list[str] | None) -> list[str]:
+    """The units whose exam is still to come, in exam order (sat units are frozen)."""
+    from pipeline_academic.common import exam_over, load_units
+    return [u["code"] for u in load_units(only) if not exam_over(u)]
 
 
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice"])
+    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly"])
     ap.add_argument("--unit", nargs="*", help="limit to these unit codes")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
     a = ap.parse_args(argv)
@@ -290,17 +387,27 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if a.command == "practice" and not a.unit:
             ap.error("practice needs --unit CODE (one new mock for that unit)")
-        steps = {"refresh": [(s, unit_args if s in UNIT_STEPS else []) for s in REFRESH],
-                 "mark": [(s, unit_args) for s in MARK],
-                 "practice": [("gen_practice_exam", unit_args)]}[a.command]
         from pipeline_academic import paths
         before = note_times(paths.VAULT)
-        result = {"steps": run_steps(steps, echo=not a.json)}
+        if a.command == "refresh":
+            res = run_refresh(unit_args, echo=not a.json)
+        elif a.command == "nightly":
+            paths.LOG_DIR.mkdir(parents=True, exist_ok=True)
+            tee = paths.LOG_DIR / f"nightly_{datetime.now():%Y-%m-%d}.log"
+            res = run_nightly(nightly_units(a.unit), echo=not a.json,
+                              runner=lambda s, args: run_script(s, args, not a.json, tee))
+        else:
+            steps = {"mark": [(s, unit_args) for s in MARK],
+                     "practice": [("gen_practice_exam", unit_args)]}[a.command]
+            res = run_steps(steps, echo=not a.json)
+        result = {"steps": res}
         result["changed"] = changed_notes(before, note_times(paths.VAULT))
         result.update(summarise(result["steps"]))
         ok = result["outcome"] == "done"
         if not a.json and not ok:
             print(f"\n{a.command}: {result['outcome']}." + "".join(f"\n  {m}" for m in result["message"]))
+        if not a.json and result.get("warnings"):
+            print("\nNote:" + "".join(f"\n  {w}" for w in result["warnings"]))
     if a.json:
         print(json.dumps({"command": a.command, "ok": ok, **result}, ensure_ascii=False))
     # 0 done, 1 failed, 2 stopped (quota or a waiting hand-off: run it again later)

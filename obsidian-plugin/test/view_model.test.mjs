@@ -58,3 +58,10 @@ test("plurals and exam days are words a person would write", () => {
   assert.equal(vm.examLine(1), "Exam tomorrow");
   assert.equal(vm.examLine(12), "Exam in 12 days");
 });
+
+test("a refresh that finished with a warning says so (an expired Google login), still as done", () => {
+  const r = vm.summary("refresh", { command: "refresh", ok: true, outcome: "done",
+    warnings: ["Google Calendar busy times weren't refreshed (usually the login expired)"] });
+  assert.equal(r.kind, "done");
+  assert.match(r.text, /^Update my plan: done\. Note: Google Calendar busy times weren't refreshed/);
+});

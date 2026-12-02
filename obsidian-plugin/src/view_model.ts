@@ -35,7 +35,8 @@ export function summary(action: Action, answer: Answer | null, log: string[] = [
   if (!answer) return { kind: "failed", text: `${label}: it stopped before it finished. The log says why.` };
   const outcome = answer.outcome ?? (answer.ok ? "done" : "failed");      // (an older pipeline has no outcome)
   const why = (answer.message ?? []).find((m) => m.trim()) ?? "";
-  if (outcome === "done") return { kind: "done", text: `${label}: done.` };
+  const warning = ((answer.warnings as string[] | undefined) ?? []).find((w) => w.trim());
+  if (outcome === "done") return { kind: "done", text: `${label}: done.` + (warning ? ` Note: ${warning}` : "") };
   if (outcome === "stopped") {
     if (answer.handoff) {
       return { kind: "stopped", handoff: answer.handoff, text: `${label}: waiting for your chat AI. Open the hand-off ` +

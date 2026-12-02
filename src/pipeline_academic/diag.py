@@ -15,7 +15,8 @@ def record(where: str, exc: BaseException) -> None:
     (diagnostics must not cause failures)."""
     try:
         from pipeline_academic import runlog
-        runlog.get("diag").error("%s: %s: %s (traceback in errors.log)", where, type(exc).__name__, str(exc)[:300])
+        # INFO, so it stays in the log file: the caller has already printed the one line the student needs
+        runlog.get("diag").info("%s: %s: %s (traceback in errors.log)", where, type(exc).__name__, str(exc)[:300])
     except Exception:  # noqa: BLE001  (the log itself must never fail the run)
         pass
     try:

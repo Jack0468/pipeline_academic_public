@@ -52,6 +52,14 @@ def test_the_defaults_are_sydney():
     assert fetch_unit_outline.BASE == "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"
 
 
+def test_no_test_can_reach_the_real_google_account():
+    """A trial run once found the repo's own .secrets/ token (2026-12-03): the login location is sandboxed."""
+    from conftest import SANDBOX
+    from pipeline_academic import gcal_sync, paths
+    assert SANDBOX in paths.SECRETS.parents and gcal_sync.SECRETS == paths.SECRETS
+    assert SANDBOX in gcal_sync.TOKEN.parents and SANDBOX in gcal_sync.CLIENT.parents
+
+
 def test_diag_records_the_traceback(sandbox):
     from pipeline_academic import diag
     try:

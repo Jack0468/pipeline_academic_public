@@ -9,6 +9,7 @@ Machine-specific locations come from the environment (.env), so another student 
     PIPELINE_STATE, PIPELINE_OUT       caches and exports (default: state/ and out/ in the repo)
     PIPELINE_CONFIG                    unit configs (default: config/); tests point this at a copy
     PIPELINE_PRIVATE                   private pages about you, never exported (default: <vault>/_pipeline/)
+    PIPELINE_SECRETS                   your Google Calendar login (default: .secrets/ in the repo; gitignored)
     PIPELINE_TIMEZONE, UNIT_OUTLINE_URL, CANVAS_BASE, SHARE_NAME    your university's details (defaults: Sydney)
 """
 from __future__ import annotations
@@ -41,6 +42,8 @@ VAULT = Path(os.environ.get("VAULT_PATH", str(REPO.parent / "academic_vault")))
 
 # Private notes about you (never exported, never in this repo): the vault's _pipeline/ by default.
 PRIVATE_DIR = Path(os.environ.get("PIPELINE_PRIVATE", str(VAULT / "_pipeline")))
+# Login tokens and the Google OAuth client. A test or trial points this elsewhere, so it can never reach your account.
+SECRETS = Path(os.environ.get("PIPELINE_SECRETS", str(REPO / ".secrets")))
 # course_inventory.py; data in STATE/course_inventory.json
 COURSE_INVENTORY = PRIVATE_DIR / "course_inventory.md"
 

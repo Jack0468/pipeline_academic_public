@@ -148,8 +148,10 @@ def parse(html: str) -> dict:
     from bs4 import BeautifulSoup
     s = BeautifulSoup(html, "html.parser")
     assessments, notes = _assessments(s)
-    return {"title": clean(s.find("h1").get_text()) if s.find("h1") else "",
-            "session": clean(s.find("h1").find_next("h3").get_text()) if s.find("h1") else "",
+    h1 = s.find("h1")
+    h3 = h1.find_next("h3") if h1 else None          # (a page that isn't an outline may have neither)
+    return {"title": clean(h1.get_text()) if h1 else "",
+            "session": clean(h3.get_text()) if h3 else "",
             "description": _description(s), "details": _details(s), "staff": _staff(s),
             "assessments": assessments, "assessment_notes": notes, "schedule": _schedule(s),
             "study_commitment": _after_heading(s, "Study commitment", "p"),
@@ -266,7 +268,13 @@ def main() -> None:
             print(f"  FAIL {u['code']}: {url}: {e}")
             continue
         raw.write_text(html, "utf-8")
-        d = parse(html)
+        try:
+            d = parse(html)
+        except Exception as e:  # noqa: BLE001  (a page laid out differently: one unit's problem, not the run's)
+            diag.record(__name__, e)
+            print(f"  FAIL {u['code']}: {url} didn't read as a unit outline ({type(e).__name__}); check the session "
+                  "code, or set UNIT_OUTLINE_URL for your university")
+            continue
         if not d["schedule"] and not d["assessments"]:
             print(f"  FAIL {u['code']}: {url} didn't look like a unit outline (check the session code / outline_url)")
             continue

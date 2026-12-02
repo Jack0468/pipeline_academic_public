@@ -27,8 +27,9 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from pipeline_academic.common import REPO, STATE, STUDY_ICS, TIMEZONE, TZ, load_units, parse_iso
+from pipeline_academic.common import STATE, STUDY_ICS, TIMEZONE, TZ, load_units, parse_iso
 from pipeline_academic.fsutil import atomic_write_text
+from pipeline_academic.paths import SECRETS  # PIPELINE_SECRETS: your Google login
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.app.created",
           "https://www.googleapis.com/auth/calendar.freebusy"]
@@ -40,7 +41,6 @@ LIST_SCOPE = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 # this scope each event is judged on its own: markers are skipped and real events kept, with titles.
 EVENTS_SCOPE = "https://www.googleapis.com/auth/calendar.events.readonly"
 LONG_H = float(os.environ.get("GCAL_LONG_EVENT_HOURS", "12"))     # longer than this = marker, not busy
-SECRETS = REPO / ".secrets"
 CLIENT = SECRETS / "google_oauth_client.json"
 TOKEN = SECRETS / "gcal_token.json"
 CAL_STATE = STATE / "gcal.json"
@@ -94,7 +94,7 @@ def service(interactive: bool = False, discover: bool = False, account: str | No
         from google_auth_oauthlib.flow import InstalledAppFlow
         creds = InstalledAppFlow.from_client_secrets_file(str(CLIENT), want).run_local_server(
             port=0, prompt="select_account consent")     # always show the account picker
-    SECRETS.mkdir(exist_ok=True)
+    SECRETS.mkdir(parents=True, exist_ok=True)
     atomic_write_text(tok, creds.to_json())
     _scopes[:] = list(creds.scopes or [])
     return build("calendar", "v3", credentials=creds, cache_discovery=False)

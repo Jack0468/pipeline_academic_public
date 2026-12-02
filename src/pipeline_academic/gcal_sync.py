@@ -176,7 +176,10 @@ def parse_ics(path: Path) -> list[dict]:
                 in_alarm = False
             elif ":" in ln:
                 k, v = ln.split(":", 1)
+                params = dict(p.split("=", 1) for p in k.split(";")[1:] if "=" in p)
                 k = k.split(";")[0]
+                if "TZID" in params and k in ("DTSTART", "DTEND"):
+                    ev.setdefault("tzid", {})[k] = params["TZID"]
                 if in_alarm:
                     m = re.match(r"-PT(\d+)M", v) if k == "TRIGGER" else None
                     if m:
@@ -186,8 +189,26 @@ def parse_ics(path: Path) -> list[dict]:
     return events
 
 
+def ics_datetime(e: dict, key: str) -> datetime:
+    """An event's DTSTART or DTEND as an aware datetime. The pipeline writes UTC (20991123T020000Z); a calendar
+    app's export or a hand edit can bring a local time with its TZID (or none: this time zone) or an all-day date
+    (midnight here)."""
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    v = str(e[key]).strip()
+    try:
+        tz = ZoneInfo(e["tzid"][key]) if key in e.get("tzid", {}) else TZ
+    except (ZoneInfoNotFoundError, ValueError):     # a Windows zone name ("AUS Eastern Standard Time") and such
+        tz = TZ
+    if v.endswith("Z"):
+        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    if "T" in v:
+        return datetime.strptime(v[:15], "%Y%m%dT%H%M%S").replace(tzinfo=tz)
+    return datetime.strptime(v[:8], "%Y%m%d").replace(tzinfo=tz)
+
+
 def ics_time(v: str) -> str:
-    return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat()
+    """A UTC ICS time as ISO 8601 (the study plan's own events)."""
+    return ics_datetime({"t": v}, "t").isoformat()
 
 
 def desired_events() -> dict[str, dict]:
@@ -202,8 +223,8 @@ def desired_events() -> dict[str, dict]:
         body = {
             "id": eid, "summary": e.get("SUMMARY", ""), "description": e.get("DESCRIPTION", ""),
             "location": e.get("LOCATION", ""), "colorId": colour,
-            "start": {"dateTime": ics_time(e["DTSTART"]), "timeZone": TIMEZONE},
-            "end": {"dateTime": ics_time(e["DTEND"]), "timeZone": TIMEZONE},
+            "start": {"dateTime": ics_datetime(e, "DTSTART").isoformat(), "timeZone": TIMEZONE},
+            "end": {"dateTime": ics_datetime(e, "DTEND").isoformat(), "timeZone": TIMEZONE},
             "reminders": {"useDefault": False,
                           "overrides": [{"method": "popup", "minutes": m} for m in e["alarms"][:5]]},
             "extendedProperties": {"private": {"pipeline_uid": e["UID"]}},

@@ -19,7 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 from pipeline_academic import outcome
@@ -106,13 +106,12 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
         return []
 
     from pipeline_academic.common import TZ
-    from pipeline_academic.gcal_sync import parse_ics
+    from pipeline_academic.gcal_sync import ics_datetime, parse_ics
     out = []
     for e in parse_ics(paths.STUDY_ICS):
-        if "DTSTART" not in e or e.get("SUMMARY", "").startswith("EXAM"):
+        if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
             continue
-        start = datetime.strptime(e["DTSTART"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
-        end = datetime.strptime(e["DTEND"], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+        start, end = ics_datetime(e, "DTSTART").astimezone(TZ), ics_datetime(e, "DTEND").astimezone(TZ)
         if end > now:
             out.append({"title": e.get("SUMMARY", ""), "start": start.isoformat(timespec="minutes"),
                         "end": end.isoformat(timespec="minutes")})

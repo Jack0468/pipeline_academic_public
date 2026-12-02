@@ -100,14 +100,14 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
     p = STUDY_ICS
     if not p.exists():
         return [], []
-    from pipeline_academic.gcal_sync import parse_ics
-    def t(v):
-        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
+    from pipeline_academic.gcal_sync import ics_datetime, parse_ics
+    def t(e, key):
+        return ics_datetime(e, key).astimezone(TZ)
     blocks, reviews = [], []
     for e in parse_ics(p):
         if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
             continue
-        s, end = t(e["DTSTART"]), t(e["DTEND"])
+        s, end = t(e, "DTSTART"), t(e, "DTEND")
         if not s < now < end:
             continue
         if e.get("SUMMARY") == REVIEW_TITLE:

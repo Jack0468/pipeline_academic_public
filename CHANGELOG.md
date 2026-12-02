@@ -1,0 +1,59 @@
+# Changelog
+
+What changed in each release, for the people using it. Dates are when the release was finished.
+
+## 0.3.0 (2026-12-03)
+
+After an engineering review, a learning-science and UX review, an adoption review and live trials with three AI
+backends.
+
+**Added**
+- **Add a unit** in the panel (and `pipeline.py add-unit`): code, exam, what you may bring and the slides folder,
+  with no config file to write.
+- The panel's **Today** card (the block under way or next, with its steps), **Tonight's re-tests**, and **More...**:
+  every tool in the panel (prepare new lectures, lecture examples, handwriting, word on the street, check inputs,
+  the handbook and notes sheet, worked examples, sharing).
+- Calendar reminders: one before the first block of each day, saying how to start, and one before the evening review.
+- A rest day each week (Sunday by default, except just before an exam), and the week's planned hours on the plan.
+- `pipeline.py nightly`, the AI batch on any system; `pipeline.py settings`, every setting in one list.
+- The plugin as a GitHub release, downloaded by `install_plugin.py`: no Node.js needed.
+- Docs: [SETUP.md](docs/SETUP.md) (the whole setup, step by step), [AGENTS.md](docs/AGENTS.md) (how each AI backend
+  is called), [PRIVACY_AND_AI.md](docs/PRIVACY_AND_AI.md), CONTRIBUTING, SECURITY.
+
+**Changed**
+- **Update my plan** now also reads your Google Calendar busy times and pushes the new plan, as the Windows refresh
+  script did; Canvas and outlines too, when set up. An optional step that fails is a warning, not a failed refresh.
+- The default plan is three 90-minute blocks a day plus the evening review (it was four).
+- Any university and any subject: unit codes of any shape; the prompts write for you (`PIPELINE_STUDENT`, or a unit's
+  `student:` line) and stop assuming an electrical engineer at Sydney; the how-to page drops USyd-only details.
+- Results say what happened: done, stopped (the AI's quota, or a hand-off waiting for your chat AI, with a button to
+  open its folder) or failed (with the reason), from each command's exit code.
+- `.env.example` lists every setting with what it does, and defaults to the free hand-off backend.
+- Python is found in the project's own `.venv` or `pipeline_academic` conda environment.
+
+**Fixed**
+- A first refresh crashed on a new student's minimal setup (no results workbook, no study-plan file, optional fields
+  left out).
+- Python 3.10 and 3.11 couldn't run the code, though both were said to be supported.
+- **Stop** left the AI agent running; opening the panel during a run showed an empty setup list.
+- The Claude Code preset lost its prompt; a missing agent was retried for a minute and a half; a per-minute rate
+  limit stopped a whole batch as if the day's quota were gone.
+- Checking attempts on a fresh vault crashed, and dropped the wrong answers when the error log didn't exist yet.
+- A replaced lecture could reuse an old hand-off reply; calendar files with local times crashed the panel; a page
+  that isn't a unit outline crashed the outline step; agy renamed its models and every agy call failed.
+
+**Security**
+- The Google login location now follows `PIPELINE_SECRETS`, so a test or trial can never reach your real account.
+- The share's scan blocks personal email addresses at the common providers, user folders on every system, any
+  organisation's OneDrive folder name, and your university's student-ID shape (`student_id_patterns`).
+
+## 0.2.0 (2026-11-27)
+
+The scripts became one package (`src/pipeline_academic/`) with a single entry point, golden tests pinning every long
+command before it was split, validated AI replies, any agent CLI or a hand-off as the AI backend, the Obsidian panel
+(Study loop) with its installer, and the user guide.
+
+## 0.1.0 (2026-11)
+
+The exam-season scripts: recall material from slides, mock exams with checked solutions, marking scanned attempts,
+the study plan and Google Calendar sync, knowledge gaps, the exam handbook, worked examples and the peer share.

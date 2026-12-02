@@ -49,9 +49,11 @@ TZ = ZoneInfo(TIMEZONE)
 # config.example/study_plan.yaml (tests/test_minimal_config.py keeps the two the same).
 STUDY_PLAN_DEFAULTS = {
     "start_date": "2000-01-01",              # the plan always starts from now (rolling re-plan)
-    "blocks": [["09:00", "10:30"], ["11:00", "12:30"], ["13:30", "15:00"], ["15:30", "17:00"]],
+    "blocks": [["09:00", "10:30"], ["11:00", "12:30"], ["14:00", "15:30"]],
     "review_block": ["19:30", "20:15"],
-    "day_overrides": {"Sun": [0, 1, 2]},
+    "day_overrides": {},
+    "rest_days": ["Sun"],
+    "reminders": {"first_block_min": 10, "review_min": 5},
     "busy": [], "busy_buffer_min": 30, "max_busy_hours": 12,
     "sleep": {"wake": "07:00", "bed": "23:00", "min_sleep_hours": 8, "morning_buffer_min": 60,
               "wind_down_min": 60},

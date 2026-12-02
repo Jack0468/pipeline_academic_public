@@ -2,7 +2,7 @@ BEGIN:VCALENDAR
 VERSION:2.0
 PRODID:-//pipeline_academic//study plan//EN
 CALSCALE:GREGORIAN
-X-WR-CALNAME:Exam study 2026 S2
+X-WR-CALNAME:Exam study (pipeline)
 BEGIN:VEVENT
 UID:70660dbbd7fe4531@pipeline-academic
 DTSTAMP:20991115T231700Z

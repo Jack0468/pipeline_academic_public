@@ -27,7 +27,6 @@ from pathlib import Path
 from pipeline_academic import progress
 from pipeline_academic.common import (
     CALENDAR_DIR,
-    CONFIG,
     EXAMS_ICS,
     STATE,
     STUDY_ICS,
@@ -36,8 +35,8 @@ from pipeline_academic.common import (
     find_sources,
     lecture_labels,
     load_units,
-    load_yaml,
     parse_iso,
+    study_plan_settings,
     unit_plan,
 )
 
@@ -72,7 +71,7 @@ def gcal_busy() -> list[tuple[datetime, datetime]]:
                 "are not avoided. Log in again: python scripts\\gcal_sync.py auth --discover --events",
                 file=sys.stderr,
             )
-    max_h = float(load_yaml(CONFIG / "study_plan.yaml").get("max_busy_hours", 12))
+    max_h = float(study_plan_settings().get("max_busy_hours", 12))
     out = []
     for b in data.get("busy", []):
         s, e = parse_iso(b["start"]).astimezone(TZ), parse_iso(b["end"]).astimezone(TZ)
@@ -411,7 +410,7 @@ def exam_events(units):
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    cfg = load_yaml(CONFIG / "study_plan.yaml")
+    cfg = study_plan_settings()
     mpath = STATE / "marks.json"
     if not mpath.exists():
         sys.exit("state/marks.json missing: run scripts/marks.py first")

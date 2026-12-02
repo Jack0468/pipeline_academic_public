@@ -100,13 +100,59 @@ def exam_needed(u: dict, unit_mark: float) -> float:
     return (unit_mark - u["banked"]) / u["exam_weight"]
 
 
+NO_RESULTS_PAGE = """---
+source: generated
+generator: pipeline_academic/scripts/marks.py
+---
+
+# Marks
+
+No results workbook is set up ({why}), so the study plan gives every unit the same weight. That is a fine way to
+start. To plan by marks (more time where an exam mark matters most), set `results_xlsx` and the sheets in
+`config/targets.yaml` and `results_sheet` in each unit's config (docs/USER_GUIDE.md, section 4).
+"""
+
+
+def without_results(units: list[dict], why: str) -> dict:
+    """marks.json when there is no results workbook: every unit weighted the same, so the plan still works.
+    `no_results` tells the pages not to show coursework figures that don't exist."""
+    n = max(len(units), 1)
+    return {"generated": datetime.now(TZ).isoformat(timespec="seconds"), "target": None, "no_results": why,
+            "units": {u["code"]: {"banked": 0.0, "exam_weight": None, "leverage": 1 / n, "exam_needed": {},
+                                    "exam_needed_target_now": 50.0, "assumed": [], "missing": [],
+                                    "confidence": u.get("confidence", 3), "no_results": True}
+                      for u in units}}
+
+
+def results_problem(cfg: dict, units: list[dict]) -> str:
+    """Why marks can't be read from a results workbook ('' when they can)."""
+    if not cfg.get("results_xlsx"):
+        return "no results_xlsx in config/targets.yaml"
+    if not Path(expand(cfg["results_xlsx"])).exists():
+        return "the results_xlsx file in config/targets.yaml does not exist"
+    lacking = [u["code"] for u in units if not all(u.get(k) for k in ("results_sheet", "eihwam_weight", "cp"))]
+    if lacking:
+        return f"no results_sheet, eihwam_weight or cp in the config of {', '.join(lacking)}"
+    return ""
+
+
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--target", type=float, help="override target EIHWAM")
     args = ap.parse_args()
 
-    cfg = load_yaml(CONFIG / "targets.yaml")
+    tpath = CONFIG / "targets.yaml"
+    cfg = load_yaml(tpath) if tpath.exists() else {}
+    why = results_problem(cfg, load_units())
+    if why:
+        STATE.mkdir(exist_ok=True)
+        (STATE / "marks.json").write_text(json.dumps(without_results(load_units(), why), indent=2), "utf-8")
+        dst = VAULT / "00_dashboard" / "marks.md"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(NO_RESULTS_PAGE.format(why=why), "utf-8")
+        print(f"  marks: {why}. The plan weights your units equally (marks are optional).")
+        return
     target = args.target or float(cfg["target_eihwam"])
     lw = {int(k): v for k, v in cfg["level_weight"].items()}
     with locked_copy(Path(expand(cfg["results_xlsx"]))) as copy:     # the temporary copy goes afterwards

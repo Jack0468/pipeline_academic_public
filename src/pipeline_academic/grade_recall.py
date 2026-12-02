@@ -30,7 +30,6 @@ from pipeline_academic.ai import tasks
 from pipeline_academic.ai.backend import retrying
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
-    CONFIG,
     PROMPTS,
     TZ,
     VAULT,
@@ -41,8 +40,8 @@ from pipeline_academic.common import (
     find_sources,
     lecture_labels,
     load_units,
-    load_yaml,
     md_section,
+    study_plan_settings,
     unit_path,
     work_units,
 )
@@ -240,7 +239,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
     template = (PROMPTS / "grade_recall.md").read_text("utf-8")
-    passmark = float(load_yaml(CONFIG / "study_plan.yaml").get("recall_pass", 0.6))
+    passmark = float(study_plan_settings().get("recall_pass", 0.6))
     manifest = Manifest("recall_checks")
     codes = []
     for u in work_units(args.unit, args.allow_sat):

@@ -45,6 +45,40 @@ from pipeline_academic.vault import markdown
 TZ = ZoneInfo(TIMEZONE)
 
 
+# The study plan's settings when config/study_plan.yaml doesn't exist: the values of
+# config.example/study_plan.yaml (tests/test_minimal_config.py keeps the two the same).
+STUDY_PLAN_DEFAULTS = {
+    "start_date": "2000-01-01",              # the plan always starts from now (rolling re-plan)
+    "blocks": [["09:00", "10:30"], ["11:00", "12:30"], ["13:30", "15:00"], ["15:30", "17:00"]],
+    "review_block": ["19:30", "20:15"],
+    "day_overrides": {"Sun": [0, 1, 2]},
+    "busy": [], "busy_buffer_min": 30, "max_busy_hours": 12,
+    "sleep": {"wake": "07:00", "bed": "23:00", "min_sleep_hours": 8, "morning_buffer_min": 60,
+              "wind_down_min": 60},
+    "reflow": True, "reflow_block_min": 90, "break_min": 30,
+    "exam_buffer_before_min": 90, "exam_buffer_after_min": 60, "lock_hours_before_exam": 30,
+    "phases": {"coverage": 0.45, "practice": 0.35, "simulate": 0.20, "coverage_max": 0.60},
+    "lectures_per_block": 2,
+    "recall_pass": 0.6,
+}
+# The keys the planner cannot run without: filled from the defaults when a study_plan.yaml leaves them out (the
+# other keys keep the planner's own defaults, so an existing file behaves exactly as before).
+STUDY_PLAN_REQUIRED = ("start_date", "blocks", "exam_buffer_before_min", "exam_buffer_after_min",
+                       "lock_hours_before_exam", "phases")
+
+
+def study_plan_settings() -> dict:
+    """config/study_plan.yaml, or the default settings when there is none."""
+    import copy
+    p = CONFIG / "study_plan.yaml"
+    if not p.exists():
+        return copy.deepcopy(STUDY_PLAN_DEFAULTS)
+    cfg = load_yaml(p) or {}
+    for k in STUDY_PLAN_REQUIRED:
+        cfg.setdefault(k, copy.deepcopy(STUDY_PLAN_DEFAULTS[k]))
+    return cfg
+
+
 def load_yaml(path: Path) -> dict:
     with open(path, encoding="utf-8") as f:
         return yaml.safe_load(f) or {}
@@ -72,6 +106,7 @@ def load_units(only: list[str] | None = None) -> list[dict]:
                 raise SystemExit(msg)
             print("WARN " + msg, file=sys.stderr)
             continue
+        unit_config.with_defaults(u)          # optional fields present with their documented defaults
         u["id"] = p.stem                      # e.g. 2026_sc2_abcd1003
         u["exam"]["start_dt"] = datetime.fromisoformat(str(u["exam"]["start"])).replace(tzinfo=TZ)
         if only and u["code"].lower() not in wanted:

@@ -137,6 +137,19 @@ def hub_entries(u) -> list[tuple[str, str]]:
     ]
 
 
+def exam_line(x: dict) -> str:
+    """The hub's exam headline with only what is known (no 'seat None' or empty venue)."""
+    where = [str(v) for v in (x.get("venue"), f"seat {x['seat']}" if x.get("seat") else "") if v]
+    return f"> [!important] Exam {x['start_dt']:%A %d %b %Y, %H:%M}" + "".join(f" · {w}" for w in where)
+
+
+def exam_rules(x: dict) -> str:
+    """'Open book. Materials: calculator.' from whatever the config says ('' if it says neither)."""
+    parts = [f"{x['conditions'].rstrip('.')}." if x.get("conditions") else "",
+             f"Materials: {'; '.join(x['materials'])}." if x.get("materials") else ""]
+    return " ".join(p for p in parts if p)
+
+
 def unit_hub(u, lectures, practice, handwritten, marks) -> str:
     x = u["exam"]
     m = marks.get("units", {}).get(u["code"], {})
@@ -150,12 +163,13 @@ def unit_hub(u, lectures, practice, handwritten, marks) -> str:
         "---",
         f"# {u['code']} {u['name']}",
         "",
-        f"> [!important] Exam {x['start_dt']:%A %d %b %Y, %H:%M} · {x['venue']} · seat {x.get('seat')}",
-        f"> {x['conditions']}. Materials: {'; '.join(x['materials'])}.",
-        f"> Reading {x['reading_min']} min + writing {x['writing_min']} min. [Map]({x.get('map', '')})",
+        exam_line(x),
+        *([f"> {rules}"] if (rules := exam_rules(x)) else []),
+        f"> Reading {x['reading_min']} min + writing {x['writing_min']} min."
+        + (f" [Map]({x['map']})" if x.get("map") else ""),
         "",
     ]
-    if m:
+    if m and not m.get("no_results"):
         L += [f"**Coursework banked:** {m['banked']:.1f} / {100 - m['exam_weight'] * 100:.0f} · "
               f"**Exam weight:** {m['exam_weight'] * 100:.0f}% · exam % needed for unit 80: "
               f"**{m['exam_needed']['80']:.0f}**, for 85: **{m['exam_needed']['85']:.0f}** "

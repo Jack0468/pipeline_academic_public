@@ -792,31 +792,131 @@ def worked_section(u, tmp: Path, title: str, layout: str) -> dict:
     return dict(n=n, items=items, path=md_path)
 
 
+def _checked_source(u, src: Path) -> tuple[str, str]:
+    """(what the index reads, what prints) from handbook.md, the to-do lists dropped and the index phrases dropped
+    from the print (line numbers stay the same). LaTeX in plain text stops xelatex, so it is reported (and the build
+    stops) before it runs; long lines are reported as worth trimming."""
+    full = drop_worklists(src.read_text("utf-8"))
+    raw = drop_worklists(full, PHRASES)
+    broken = math_outside(raw)
+    if broken:
+        print(f"  {u['code']}: FIX FIRST, LaTeX outside $...$ in handbook.md (the PDF build would fail):")
+        for x in broken[:15]:
+            print(f"    {x}")
+        raise SystemExit(1)
+    notes = lint(raw)
+    if notes:
+        print(f"  {u['code']}: conciseness check, {len(notes)} line(s) worth trimming in handbook.md:")
+        for x in notes[:15]:
+            print(f"    {x}")
+    return full, raw
+
+
+def _worked_by_section(raw: str, we: dict | None) -> dict[str, list[tuple[int, int]]]:
+    """Section key -> (worked example, its page in the section) for the examples of that section's lecture."""
+    if not we:
+        return {}
+    return {key: [(k, v["page"]) for k, v in sorted(we["items"].items()) if heading in v["lectures"]]
+            for key, heading in re.findall(r"^## (\d+)\. .*\((L\d+)\)\s*$", raw, re.M)}
+
+
+def _body_pdf(u, tmp: Path, md_text: str, title: str, layout: str, n_we: int) -> str:
+    """The handbook body as g.pdf (pandoc, then three xelatex passes so labels, page refs and column balancing
+    settle); reports shrunk and still-too-wide formulas. -> the LaTeX source (the index reuses its preamble)."""
+    L = LAYOUTS[layout]
+    md, hdr, tex = tmp / "g.md", tmp / "h.tex", tmp / "g.tex"
+    md.write_text(md_text, "utf-8")
+    hdr.write_text(header(title, layout, n_we), "utf-8")
+    cmd = ["pandoc", str(md), "-s", "-o", str(tex), "-H", str(hdr),
+           "-V", f"geometry:a4paper,margin={L['margin']}", "-V", f"fontsize={L['fontsize']}",
+           "-V", "documentclass=extarticle", "-V", "mainfont=Calibri",
+           "-f", "markdown+tex_math_dollars+pipe_tables"]
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode:
+        sys.exit("pandoc failed:\n" + r.stderr[-2500:])
+    tex_s = columnar(tex.read_text("utf-8"))
+    tex.write_text(tex_s, "utf-8")
+    xelatex(tmp, tex.name, 3)
+    log = (tmp / "g.log").read_text("utf-8", errors="replace")
+    fits = [int(x) for x in re.findall(r"^GLFIT (\d+)", log, re.M)]
+    if fits:
+        print(f"  {u['code']}: {len(fits)} wide formula(s) shrunk to the column (smallest {min(fits)}% of normal size)")
+    wide = overfull(tmp / "g.log")
+    if wide:
+        print(f"  WARN {u['code']}: {len(wide)} line(s) still wider than the column (edit these in handbook.md):")
+        for w in wide[:12]:
+            print(f"    {w}")
+    return tex_s
+
+
+def _index_pdf(tmp: Path, tex_s: str, ix: book_index.Index, we: dict | None, n_body: int, start: int) -> int:
+    """The A-Z index as ix.pdf, its pages numbered from `start`; the worked examples' titles and "Recognise it"
+    terms are added as WE entries. -> the number of entries."""
+    index_tex = INDEX_TEX
+    if we:
+        index_tex = index_tex.replace("Plain: other mentions.", "Plain: other mentions. WE~24: worked example on page 24.")
+        for v in we["items"].values():
+            for term in [v["title"], *book_index.split_top(v["title"]), *v["terms"]]:
+                term = book_index.drop_parens(term)
+                if len(book_index.plain(term).split()) <= 6:
+                    ix.add(term, we=[n_body + v["page"]])
+    pre = tex_s[:tex_s.index("\\begin{document}")]
+    (tmp / "ix.tex").write_text(pre + index_tex.replace("__START__", str(start))
+                                .replace("__BODY__", book_index.render(ix)), "utf-8")
+    xelatex(tmp, "ix.tex", 2)
+    return len(ix.e)
+
+
+def _merge(body: Path, parts: list[Path], out: Path) -> int:
+    """The body with the other parts appended, in order. -> the page count."""
+    import pymupdf
+    merged = pymupdf.open(str(body))
+    for part in parts:
+        with pymupdf.open(str(part)) as pd:
+            merged.insert_pdf(pd)
+    n_total = merged.page_count
+    merged.save(str(out))
+    merged.close()
+    return n_total
+
+
+def _back_matter_headers(we: dict | None, n_we: int, placed: list, n_figpages: int) -> list[tuple[str, str]]:
+    """(running header, tab) for each worked-example page (the examples on it, or running on from before) and
+    each figure page (the sections whose slides it holds)."""
+    info = []
+    if we:
+        starts = sorted((v["page"], k, v["title"]) for k, v in we["items"].items())
+        for r in range(1, n_we + 1):
+            on = [s for s in starts if s[0] == r]
+            before = [s for s in starts if s[0] < r][-1:]
+            shown = before + on
+            txt = ("Worked examples: " + (f"WE{shown[0][1]} {plain(shown[0][2])}" if len(shown) == 1
+                                          else f"WE{shown[0][1]} to WE{shown[-1][1]}")) if shown else "Worked examples"
+            info.append((txt, "WE"))
+    for pg in range(n_figpages):
+        ks = sorted({k for k, _, _, q in placed if q == pg}, key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0))
+        nums = [k for k in ks if k.isdigit()]
+        txt = "Slide figures" + (f": \u00a7{nums[0]}" + (f" to \u00a7{nums[-1]}" if nums[-1] != nums[0] else "")
+                                 if nums else "")
+        info.append((txt, "FIG"))
+    return info
+
+
 def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, worked: bool = False) -> Path:
-    """The handbook PDF; with `worked`, the separate combined print with the worked examples as a section."""
+    """The handbook PDF; with `worked`, the separate combined print with the worked examples as a section.
+
+    Page order: the handbook body, the worked examples (with `worked`), the slide figures, the A-Z index. Each
+    part is built on its own, so the body is built knowing how many pages come before the figures and the index."""
     import pymupdf
     src = unit_path(u, "handbook")
     if not src.exists():
         sys.exit(f"{src} not found: run --draft first")
     out = unit_path(u, "handbook_complete_pdf" if worked else "handbook_pdf")
-    L = LAYOUTS[layout]
     pcfg = u.get("print") or {}
     title = f"{u['code']} exam handbook"
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
-        full = drop_worklists(src.read_text("utf-8"))         # what the index reads (index phrases included)
-        raw = drop_worklists(full, PHRASES)                    # what prints; line numbers stay the same
-        broken = math_outside(raw)
-        if broken:                              # LaTeX in plain text stops xelatex: say where, before it runs
-            print(f"  {u['code']}: FIX FIRST, LaTeX outside $...$ in handbook.md (the PDF build would fail):")
-            for x in broken[:15]:
-                print(f"    {x}")
-            raise SystemExit(1)
-        notes = lint(raw)
-        if notes:
-            print(f"  {u['code']}: conciseness check, {len(notes)} line(s) worth trimming in handbook.md:")
-            for x in notes[:15]:
-                print(f"    {x}")
+        full, raw = _checked_source(u, src)
         lines = raw.splitlines()
         placed = appendix(u, raw, tmp / "fig.pdf") if figures else []
         n_figpages = placed[-1][3] + 1 if placed else 0
@@ -825,32 +925,9 @@ def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, work
             sec_rel.setdefault(key, []).append(pg + 1)
         we = worked_section(u, tmp, title, layout) if worked else None
         n_we = we["n"] if we else 0
-        sec_we = {}
-        if we:
-            for key, heading in re.findall(r"^## (\d+)\. .*\((L\d+)\)\s*$", raw, re.M):
-                sec_we[key] = [(k, v["page"]) for k, v in sorted(we["items"].items()) if heading in v["lectures"]]
-        md, hdr, tex = tmp / "g.md", tmp / "h.tex", tmp / "g.tex"
-        md.write_text(to_pandoc(raw, tag=True, sec_figs=sec_rel, n_figpages=n_figpages, sec_we=sec_we, worked=worked), "utf-8")
-        hdr.write_text(header(title, layout, n_we), "utf-8")
-        cmd = ["pandoc", str(md), "-s", "-o", str(tex), "-H", str(hdr),
-               "-V", f"geometry:a4paper,margin={L['margin']}", "-V", f"fontsize={L['fontsize']}",
-               "-V", "documentclass=extarticle", "-V", "mainfont=Calibri",
-               "-f", "markdown+tex_math_dollars+pipe_tables"]
-        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-        if r.returncode:
-            sys.exit("pandoc failed:\n" + r.stderr[-2500:])
-        tex_s = columnar(tex.read_text("utf-8"))
-        tex.write_text(tex_s, "utf-8")
-        xelatex(tmp, tex.name, 3)                            # labels, page refs and column balancing settle
-        log = (tmp / "g.log").read_text("utf-8", errors="replace")
-        fits = [int(x) for x in re.findall(r"^GLFIT (\d+)", log, re.M)]
-        if fits:
-            print(f"  {u['code']}: {len(fits)} wide formula(s) shrunk to the column (smallest {min(fits)}% of normal size)")
-        wide = overfull(tmp / "g.log")
-        if wide:
-            print(f"  WARN {u['code']}: {len(wide)} line(s) still wider than the column (edit these in handbook.md):")
-            for w in wide[:12]:
-                print(f"    {w}")
+        md_text = to_pandoc(raw, tag=True, sec_figs=sec_rel, n_figpages=n_figpages,
+                            sec_we=_worked_by_section(raw, we), worked=worked)
+        tex_s = _body_pdf(u, tmp, md_text, title, layout, n_we)
         line_pages = book_index.label_pages(tmp / "g.aux")
         body = tmp / "g.pdf"
         with pymupdf.open(str(body)) as bd:
@@ -865,41 +942,10 @@ def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, work
         n_ix = 0
         if index:
             ix = book_index.build(full.splitlines(), line_pages, fig_pages, sec_abs, see=pcfg.get("see"), terms=pcfg.get("terms"))
-            index_tex = INDEX_TEX
-            if we:
-                index_tex = index_tex.replace("Plain: other mentions.", "Plain: other mentions. WE~24: worked example on page 24.")
-                for v in we["items"].values():
-                    for term in [v["title"], *book_index.split_top(v["title"]), *v["terms"]]:
-                        term = book_index.drop_parens(term)
-                        if len(book_index.plain(term).split()) <= 6:
-                            ix.add(term, we=[n_body + v["page"]])
-            pre = tex_s[:tex_s.index("\\begin{document}")]
-            (tmp / "ix.tex").write_text(pre + index_tex.replace("__START__", str(n_body + n_we + n_figpages + 1))
-                                        .replace("__BODY__", book_index.render(ix)), "utf-8")
-            xelatex(tmp, "ix.tex", 2)
-            n_ix = len(ix.e)
-        merged = pymupdf.open(str(body))
-        for part in ([tmp / "we.pdf"] if we else []) + ([tmp / "fig.pdf"] if placed else []) + ([tmp / "ix.pdf"] if index else []):
-            with pymupdf.open(str(part)) as pd:
-                merged.insert_pdf(pd)
-        n_total = merged.page_count
-        merged.save(str(tmp / "merged.pdf"))
-        merged.close()
-        if we:
-            starts = sorted((v["page"], k, v["title"]) for k, v in we["items"].items())
-            for r in range(1, n_we + 1):
-                on = [s for s in starts if s[0] == r]
-                before = [s for s in starts if s[0] < r][-1:]
-                shown = before + on
-                txt = ("Worked examples: " + (f"WE{shown[0][1]} {plain(shown[0][2])}" if len(shown) == 1
-                                              else f"WE{shown[0][1]} to WE{shown[-1][1]}")) if shown else "Worked examples"
-                info.append((txt, "WE"))
-        for pg in range(n_figpages):                         # figure pages: which sections they hold
-            ks = sorted({k for k, _, _, q in placed if q == pg}, key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0))
-            nums = [k for k in ks if k.isdigit()]
-            txt = "Slide figures" + (f": \u00a7{nums[0]}" + (f" to \u00a7{nums[-1]}" if nums[-1] != nums[0] else "")
-                                     if nums else "")
-            info.append((txt, "FIG"))
+            n_ix = _index_pdf(tmp, tex_s, ix, we, n_body, n_body + n_we + n_figpages + 1)
+        parts = ([tmp / "we.pdf"] if we else []) + ([tmp / "fig.pdf"] if placed else []) + ([tmp / "ix.pdf"] if index else [])
+        n_total = _merge(body, parts, tmp / "merged.pdf")
+        info += _back_matter_headers(we, n_we, placed, n_figpages)
         info += [("Index", "IDX")] * (n_total - len(info))
         groups = book_index.tab_groups(pcfg.get("tabs"), [s["key"] for s in book_index.sections(lines)])
         if we:

@@ -1,0 +1,1 @@
+  ABCD1003: layout roomy; 1 handbook + 0 worked-example + 1 figure + 1 index page(s) = 3; 3 slide figure(s); 12 index entries; 4 edge tabs

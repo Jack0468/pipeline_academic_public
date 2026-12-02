@@ -57,7 +57,6 @@ def test_the_example_study_plan_is_the_default():
 
     from pipeline_academic import common
     example = common.load_yaml(Path(__file__).parents[1] / "config.example" / "study_plan.yaml")
-    example.pop("timezone", None)                     # not a planner setting (PIPELINE_TIMEZONE is)
     example["start_date"] = common.STUDY_PLAN_DEFAULTS["start_date"]     # the example shows a real date
     assert example == common.STUDY_PLAN_DEFAULTS
 

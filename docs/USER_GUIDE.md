@@ -2,7 +2,7 @@
 
 This is the complete operating manual, from an empty machine to the daily study loop. It works for any degree:
 the examples use engineering units, but nothing depends on the subject. For why the system works the way it does, read
-the README's "Design principle"; for the exam-sprint planner's fine detail, see [EXAM_SPRINT_SETUP.md](EXAM_SPRINT_SETUP.md).
+the README's "Design principle"; for the exam-sprint planner's fine detail, see the author's record, [author/EXAM_SPRINT_SETUP.md](author/EXAM_SPRINT_SETUP.md).
 
 Contents:
 1. [What you get](#1-what-you-get)

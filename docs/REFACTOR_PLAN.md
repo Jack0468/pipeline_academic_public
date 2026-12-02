@@ -340,7 +340,7 @@ only `peer.py`.
 - No new personal data in tracked files: no real marks, seats, account names or IDs in code, docs or tests. Use
   synthetic examples (see "Publishing the app without your data").
 - No emojis anywhere (the pre-commit hook enforces it).
-- Update README, `docs/EXAM_SPRINT_SETUP.md` and the LOGBOOK at the end of each phase, not at the end.
+- Update README, `docs/author/EXAM_SPRINT_SETUP.md` and the LOGBOOK at the end of each phase, not at the end.
 
 ## Risks
 

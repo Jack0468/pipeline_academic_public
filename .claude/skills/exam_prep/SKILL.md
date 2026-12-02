@@ -8,7 +8,7 @@ description: The exam-preparation protocol for any university unit in pipeline_a
 The same steps for every subject. Code never forks per unit: everything unit-specific lives in
 `config/units/<unit id>.yaml` and the unit's folders. Run commands from the repo root with
 the `pipeline_academic` conda env's Python. AI steps use agy (Gemini on the user's AI Pro quota).
-Their costs are listed in docs/EXAM_SPRINT_SETUP.md.
+Their costs are listed in docs/author/EXAM_SPRINT_SETUP.md.
 
 ## Two standing rules (since 2026-11-18)
 

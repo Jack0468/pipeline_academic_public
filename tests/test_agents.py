@@ -71,3 +71,25 @@ def test_handoff_stops_like_a_quota_stop_then_reads_the_reply(sandbox, monkeypat
     (e.value.folder / "reply.md").write_text("```markdown\n## Recall prompts\n1. x\n```", "utf-8")
     assert gemini.generate([], "Write recall questions.", texts=["slides text"]) == "## Recall prompts\n1. x"
     assert gemini.used_model() == "handoff"
+
+
+def test_the_claude_preset_ends_its_options_before_the_instruction(monkeypatch):
+    """--allowedTools takes several values; without "--" the instruction became a tool name (live trial, 2026-12-02)."""
+    monkeypatch.delenv("AI_COMMAND", raising=False)
+    monkeypatch.setenv("AI_AGENT", "claude")
+    for search in (False, True):
+        _, cmd = agents.command(search)
+        assert cmd[-1] == "--" and "--allowedTools" in cmd
+    assert "WebSearch" in agents.command(True)[1] and "WebSearch" not in agents.command(False)[1]
+
+
+def test_a_missing_agent_is_not_retried(monkeypatch):
+    monkeypatch.setenv("AI_COMMAND", "definitely-not-installed-agent -p")
+    calls = []
+
+    def run():
+        calls.append(1)
+        return agents.run([], [], "x")
+    with pytest.raises(agents.AgentMissing):
+        backend.with_retries(run, wait_s=0, log=lambda m: None)
+    assert len(calls) == 1

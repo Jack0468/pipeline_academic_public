@@ -124,6 +124,8 @@ def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, log: Callable[[str], 
         except (gemini.DailyQuotaExhausted, HandoffPending):
             raise
         except RuntimeError as e:
+            if type(e).__name__ == "AgentMissing":     # a setup problem: waiting won't fix it
+                raise
             if attempt == tries:
                 runlog.get(__name__).error("model call failed %d time(s), giving up: %s", tries, str(e)[:300])
                 raise

@@ -116,3 +116,28 @@ def test_grade_practice_on_a_fresh_vault_and_its_outcomes(unit_cfg, sandbox, mon
     assert grade_practice.main() == outcome.DONE
     assert "practice:mock_exam_1_attempt:" in common.unit_path(unit_cfg, "error_log").read_text("utf-8")
     assert (sandbox["vault"] / "00_dashboard" / "practice_checks.md").exists()
+
+
+def test_gen_practice_exam_outcomes(unit_cfg, sandbox, monkeypatch, capsys):
+    """Recall files for lectures whose slides are missing is a critical input problem: FAILED, with the reason. A
+    quota stop mid-mock: STOPPED."""
+    from pipeline_academic import gen_practice_exam, mock_log
+    monkeypatch.setattr(gemini, "used_model", lambda: "fake-model")
+    monkeypatch.setattr(mock_log, "LOGS", sandbox["state"] / "mock_logs")
+    monkeypatch.setattr(sys, "argv", ["gen_practice_exam.py", "--unit", "ABCD1003"])
+    world.freeze(monkeypatch, common, gen_practice_exam, mock_log)
+    rec = common.unit_path(unit_cfg, "recall")
+    rec.mkdir(parents=True, exist_ok=True)
+    for n in (1, 2):
+        (rec / f"ABCD1003_L{n}.md").write_text(RECALL, "utf-8")
+    assert gen_practice_exam.main() == outcome.FAILED
+    assert "fix the input problem above first" in capsys.readouterr().out
+    lec = sandbox["onedrive"] / unit_cfg["onedrive_folder"] / "canvas" / "Lectures"
+    for n in (1, 2):
+        pdf(lec / f"ABCD1003_Lecture_{n}.pdf", 2)
+
+    def quota(*a, **k):
+        raise gemini.DailyQuotaExhausted(None)
+    monkeypatch.setattr(gemini, "generate", quota)
+    assert gen_practice_exam.main() == outcome.STOPPED
+    assert "STOPPED:" in capsys.readouterr().out

@@ -34,7 +34,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from pipeline_academic import diag, gemini, knowledge_gaps, mock_log, mock_writer, unit_inputs
+from pipeline_academic import diag, gemini, knowledge_gaps, mock_log, mock_writer, outcome, unit_inputs
 from pipeline_academic.ai import tasks
 from pipeline_academic.ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
 from pipeline_academic.common import (
@@ -313,7 +313,7 @@ def prepare(u: dict, args) -> Prepared | None:
         print(f"  CRITICAL {m}")
     if crit and not args.ignore_input_check and not args.dry_run:
         print(f"  STOPPED {u['code']}: fix the input problem above first (or --ignore-input-check)")
-        return None
+        raise InputsNotReady(u["code"])
     if not (u["exam"].get("format") or "").strip():
         print(f"  WARN {u['code']}: exam.format is empty in the unit config, so the writers guess the paper's "
               "structure (sections, number of questions) and missing questions can't be detected. Paste the "
@@ -450,9 +450,9 @@ def log_generation(u: dict, n: int, res: dict, unchecked: str, solutions: str, c
         print(f"  WARN generation log not written: {e}", flush=True)
 
 
-def write_mock(u: dict, prep: Prepared, args, verify_t: str) -> bool:
-    """One new mock for the unit. False when the run must stop (quota, a failed writer): finished sections are kept
-    in state/mock_drafts/ and the same command resumes."""
+def write_mock(u: dict, prep: Prepared, args, verify_t: str) -> int:
+    """One new mock for the unit. -> outcome.DONE, or STOPPED (quota) or FAILED (a failed writer), when finished
+    sections are kept in state/mock_drafts/ and the same command resumes."""
     existing = prep.existing
     n = free_number(prep.outdir, mock_no(existing[-1]) if existing else 0)
     avoid = ""
@@ -478,17 +478,20 @@ def write_mock(u: dict, prep: Prepared, args, verify_t: str) -> bool:
                                 log=lambda m: print(m, flush=True), checkpoint=ckpt)
     except gemini.DailyQuotaExhausted as e:
         print(f"STOPPED: {e}. {resume}")
-        return False
+        return outcome.STOPPED
     except ValueError as e:
         print(f"  FAIL mock {n}: {e}; not saved. {resume}")
-        return False
-    except RuntimeError as e:                 # agy failed even after retries
+        diag.record("gen_practice_exam", e)
+        return outcome.FAILED
+    except RuntimeError as e:                 # the AI failed even after retries
         print(f"  FAIL mock {n}: {str(e)[:300]}. {resume}")
-        return False
+        diag.record("gen_practice_exam", e)
+        return outcome.FAILED
     except OSError as e:                      # an input file moved or became unreadable mid-run
         print(f"  FAIL mock {n}: input file problem: {e}. Check `python scripts/unit_inputs.py --unit "
               f"{u['code']}`, then {resume[0].lower() + resume[1:]}")
-        return False
+        diag.record("gen_practice_exam", e)
+        return outcome.FAILED
     questions, solutions = mock_writer.assemble(res)
     unchecked, checked = solutions, "unchecked"      # kept for the generation log: what did the check change?
     if not args.no_verify:
@@ -499,10 +502,15 @@ def write_mock(u: dict, prep: Prepared, args, verify_t: str) -> bool:
     ckpt.unlink(missing_ok=True)
     print(f"  ok {q.name} + {s.name}", flush=True)
     log_generation(u, n, res, unchecked, solutions, checked, issues, seed, args.research, started)
-    return True
+    return outcome.DONE
 
 
-def main() -> None:
+class InputsNotReady(Exception):
+    """unit_inputs reports a critical problem (a lecture missing or duplicated): no mock until it is fixed."""
+
+
+def main() -> int:
+    """-> outcome.DONE, FAILED (an input problem or a failed mock) or STOPPED (quota or hand-off)."""
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--allow-sat", action="store_true", help=ALLOW_SAT_HELP)
@@ -516,14 +524,23 @@ def main() -> None:
                     help="write the mock even if unit_inputs.py reports a critical input problem")
     args = ap.parse_args()
     verify_t = (PROMPTS / "practice_exam_verify.md").read_text("utf-8")
+    codes = []
     for u in work_units(args.unit, args.allow_sat):
-        prep = prepare(u, args)
+        try:
+            prep = prepare(u, args)
+        except InputsNotReady:
+            codes.append(outcome.FAILED)
+            continue
         if prep is None:
             continue
         for _ in range(args.n):
-            if not write_mock(u, prep, args, verify_t):
-                return
+            codes.append(write_mock(u, prep, args, verify_t))
+            if codes[-1] != outcome.DONE:
+                break
+        if codes and codes[-1] == outcome.STOPPED:
+            break
+    return outcome.worst(codes)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

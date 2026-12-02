@@ -44,7 +44,7 @@ def generated(unit_cfg, sandbox, monkeypatch, capsys):
     monkeypatch.setattr(mock_log, "LOGS", sandbox["state"] / "mock_logs")
     world.freeze(monkeypatch, common, gen_practice_exam, mock_log)
     monkeypatch.setattr(sys, "argv", ["gen_practice_exam.py", "--unit", "ABCD1003"])
-    gen_practice_exam.main()
+    model.code = gen_practice_exam.main()
     return model, world.normalise(capsys.readouterr().out)
 
 
@@ -53,6 +53,11 @@ def test_mock_generation_matches_golden(generated, unit_cfg, sandbox):
     snap = dict(world.snapshot(common.unit_path(unit_cfg, "practice")), **{"stdout.txt": printed})
     diffs = world.compare_golden("mock", snap, UPDATE)
     assert not diffs, "\n".join(diffs[:30])
+
+
+def test_a_finished_mock_exits_done(generated):
+    from pipeline_academic import outcome
+    assert generated[0].code == outcome.DONE
 
 
 def test_the_paper_holds_no_key_and_the_solutions_do(generated, unit_cfg):

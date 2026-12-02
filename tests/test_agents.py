@@ -93,3 +93,23 @@ def test_a_missing_agent_is_not_retried(monkeypatch):
     with pytest.raises(agents.AgentMissing):
         backend.with_retries(run, wait_s=0, log=lambda m: None)
     assert len(calls) == 1
+
+
+def test_a_hand_off_is_keyed_on_file_content_and_keeps_same_named_files_apart(tmp_path):
+    """Engineering review 2026-12-02: a replaced lecture of the same name reused the old reply; two inputs with the
+    same name overwrote each other in files/."""
+    h = backend.HandoffBackend(tmp_path / "handoff")
+    a, b = tmp_path / "u1" / "slides.pdf", tmp_path / "u2" / "slides.pdf"
+    for p, text in ((a, "first"), (b, "second")):
+        p.parent.mkdir()
+        p.write_text(text, "utf-8")
+    with pytest.raises(backend.HandoffPending) as e:
+        h.generate([a, b], "Check this.")
+    d = e.value.folder
+    assert sorted(x.name for x in (d / "files").iterdir()) == ["slides.pdf", "slides_2.pdf"]
+    (d / "reply.md").write_text("the answer", "utf-8")
+    assert h.generate([a, b], "Check this.") == "the answer"
+    a.write_text("a new version of the lecture", "utf-8")            # same name, new content
+    with pytest.raises(backend.HandoffPending) as e2:
+        h.generate([a, b], "Check this.")
+    assert e2.value.folder != d

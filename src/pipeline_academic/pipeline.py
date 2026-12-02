@@ -21,7 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from pipeline_academic import outcome
@@ -29,6 +29,43 @@ from pipeline_academic import outcome
 REFRESH = ["marks", "plan_study", "scaffold_vault", "pace_recall", "link_slides", "link_tutorials", "knowledge_gaps"]
 MARK = ["grade_recall", "grade_practice"]
 UNIT_STEPS = {"pace_recall", "link_slides", "link_tutorials", "knowledge_gaps", "grade_recall", "grade_practice"}
+
+
+# The toolbox: everything else the panel can run, one tool at a time, always for one unit (an allowlist: the panel
+# can't run anything not listed here). `ai`: uses your AI backend. `confirm`: asks first (it writes outside the vault).
+TOOLS = {
+    "recall": dict(script="gen_recall", args=[], ai=True, label="Prepare new lectures",
+                   when="After new slides arrive: recall prompts and exam-style problems for each lecture, with "
+                        "slide pages."),
+    "examples": dict(script="lecture_examples", args=[], ai=True, label="Lecture examples as problems",
+                     when="The worked examples in each lecture, as problems to attempt before you look."),
+    "handwriting": dict(script="extract_handwriting", args=[], ai=True, label="Transcribe handwritten notes",
+                        when="Your scanned or OneNote notes as text the other tools can read."),
+    "intel": dict(script="ingest_intel", args=[], ai=True, label="Word on the street",
+                  when="Screenshots and messages about the exam, sorted by how much to trust them."),
+    "inputs": dict(script="unit_inputs", args=["--brief"], ai=False, label="Check what the pipeline reads",
+                   when="Which slides, tutorials and notes are found for the unit, and anything missing or doubled."),
+    "handbook": dict(script="build_handbook", args=["--draft"], ai=True, label="Draft the exam handbook",
+                     when="Open-book exams: one handbook of methods, formulas and traps, indexed for the exam room."),
+    "handbook_pdf": dict(script="build_handbook", args=["--pdf"], ai=False, label="Print the exam handbook",
+                         when="The handbook as a PDF with slide figures and an A-Z index (needs pandoc and LaTeX)."),
+    "worked": dict(script="worked_examples", args=[], ai=True, label="Worked examples by type",
+                   when="One fully worked example per calculation type, checked by a second pass, for the binder."),
+    "notes_sheet": dict(script="build_cheatsheet", args=["--draft"], ai=True, label="Draft the notes sheet",
+                        when="Restricted exams: condense the handbook to the sheets you are allowed to bring."),
+    "notes_sheet_pdf": dict(script="build_cheatsheet", args=["--pdf"], ai=False, label="Print the notes sheet",
+                            when="The notes sheet laid out to its page budget as a PDF."),
+    "share_preview": dict(script="share_vault", args=["--dry-run"], ai=False, label="Preview sharing with classmates",
+                          when="What would be shared with your classmates, and what is held back (nothing is copied)."),
+    "share": dict(script="share_vault", args=[], ai=False, confirm=True, label="Share with classmates",
+                  when="Copy the shareable study material to the shared folder (never your marks or personal notes)."),
+}
+
+
+def tool_list() -> list[dict]:
+    """The toolbox for the panel: id, label, when to use it, and whether it uses AI or asks first."""
+    return [{"id": k, "label": t["label"], "when": t["when"], "ai": t["ai"], "confirm": t.get("confirm", False)}
+            for k, t in TOOLS.items()]
 
 
 # --- doctor --------------------------------------------------------------------------------------------------
@@ -153,6 +190,60 @@ def doctor() -> list[dict]:
 
 # --- status --------------------------------------------------------------------------------------------------
 
+def block_steps(desc: str) -> list[str]:
+    """A block's description as its steps: '1) Blurt ... 2) Open the slides ...' -> ['Blurt ...', ...]."""
+    parts = [p.strip(" .") for p in re.split(r"(?:^|\s)\d\)\s+", desc) if p.strip(" .")]
+    return parts if len(parts) > 1 else ([desc.strip()] if desc.strip() else [])
+
+
+def week_hours(now: datetime) -> float:
+    """Hours of study blocks and reviews planned in the next 7 days."""
+    from pipeline_academic import paths
+    if not paths.STUDY_ICS.exists():
+        return 0.0
+    from pipeline_academic.gcal_sync import ics_datetime, parse_ics
+    total = 0.0
+    for e in parse_ics(paths.STUDY_ICS):
+        if "DTSTART" in e and "DTEND" in e and not e.get("SUMMARY", "").startswith("EXAM"):
+            s, x = ics_datetime(e, "DTSTART"), ics_datetime(e, "DTEND")
+            if now <= s < now + timedelta(days=7):
+                total += (x - s).total_seconds() / 3600
+    return round(total, 1)
+
+
+def retests(u: dict, now: datetime, days: int = 3) -> list[dict]:
+    """Tonight's re-tests for a unit: the 'Re-test tonight' items of its recall checks from the last `days` days."""
+    from pipeline_academic import common, paths
+    from pipeline_academic.vault.markdown import front_matter
+    out = []
+    for p in sorted(common.unit_path(u, "recall_checks").glob("*.md")):
+        md = p.read_text("utf-8")
+        fm = front_matter(md)
+        try:
+            age = (now.date() - datetime.fromisoformat(str(fm.get("attempt_date", ""))).date()).days
+        except ValueError:
+            continue
+        items = []
+        for x in common.md_section(md, "Re-test tonight").splitlines():
+            x = x.strip().lstrip("-* ").strip()
+            if not x or x.lower() == "none":
+                continue
+            parts = [q for q in re.split(r"\s*(?:,|\band\b)\s*", x) if q]     # "2, 3" is two re-tests
+            items += parts if all(len(q) <= 12 for q in parts) else [x]
+        if 0 <= age <= days and items:
+            out.append({"lecture": fm.get("lecture", ""), "items": items[:6],
+                        "note": p.relative_to(paths.VAULT).as_posix()})
+    return out
+
+
+def recall_notes(u: dict) -> dict[str, str]:
+    """Each lecture's recall note, by label (for the panel's lecture chips)."""
+    from pipeline_academic import common, paths
+    d = common.unit_path(u, "recall")
+    return {p.stem.split("_", 1)[1]: p.relative_to(paths.VAULT).as_posix()
+            for p in sorted(d.glob(f"{u['code']}_L*.md"))} if d.is_dir() else {}
+
+
 def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
     """The next study blocks from out/calendar/study_plan.ics (plan_study.py)."""
     from pipeline_academic import paths
@@ -168,7 +259,7 @@ def upcoming_blocks(now: datetime, limit: int = 5) -> list[dict]:
         start, end = ics_datetime(e, "DTSTART").astimezone(TZ), ics_datetime(e, "DTEND").astimezone(TZ)
         if end > now:
             out.append({"title": e.get("SUMMARY", ""), "start": start.isoformat(timespec="minutes"),
-                        "end": end.isoformat(timespec="minutes")})
+                        "end": end.isoformat(timespec="minutes"), "steps": block_steps(e.get("DESCRIPTION", ""))})
     return sorted(out, key=lambda b: b["start"])[:limit]
 
 
@@ -191,8 +282,11 @@ def status(now: datetime | None = None) -> dict:
                            for s in ("gap", "shaky", "untested", "solid")}
             note = common.unit_path(u, "knowledge_gaps")
             row["gaps_note"] = note.relative_to(paths.VAULT).as_posix() if note.exists() else ""
+            row["recall_notes"] = recall_notes(u)
+            row["retests"] = retests(u, now)
         units.append(row)
-    return {"now": now.isoformat(timespec="minutes"), "units": units, "next_blocks": upcoming_blocks(now)}
+    return {"now": now.isoformat(timespec="minutes"), "units": units, "next_blocks": upcoming_blocks(now),
+            "week_hours": week_hours(now), "tools": tool_list()}
 
 
 # --- steps ---------------------------------------------------------------------------------------------------
@@ -361,7 +455,8 @@ def nightly_units(only: list[str] | None) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly"])
+    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly", "tool"])
+    ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")
     ap.add_argument("--unit", nargs="*", help="limit to these unit codes")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
     a = ap.parse_args(argv)
@@ -387,6 +482,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if a.command == "practice" and not a.unit:
             ap.error("practice needs --unit CODE (one new mock for that unit)")
+        if a.command == "tool" and (a.name not in TOOLS or not a.unit):
+            ap.error(f"tool needs one of {', '.join(TOOLS)} and --unit CODE")
         from pipeline_academic import paths
         before = note_times(paths.VAULT)
         if a.command == "refresh":
@@ -398,7 +495,9 @@ def main(argv: list[str] | None = None) -> int:
                               runner=lambda s, args: run_script(s, args, not a.json, tee))
         else:
             steps = {"mark": [(s, unit_args) for s in MARK],
-                     "practice": [("gen_practice_exam", unit_args)]}[a.command]
+                     "practice": [("gen_practice_exam", unit_args)],
+                     "tool": [(TOOLS[a.name]["script"], TOOLS[a.name]["args"] + unit_args)] if a.name in TOOLS
+                     else []}[a.command]
             res = run_steps(steps, echo=not a.json)
         result = {"steps": res}
         result["changed"] = changed_notes(before, note_times(paths.VAULT))

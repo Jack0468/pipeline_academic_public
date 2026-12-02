@@ -1,9 +1,11 @@
 // Study loop: one panel and three actions for pipeline_academic (docs/FRONTEND_OPTIONS.md, "Design of the plugin").
 // All the work happens in the Python pipeline; this file only runs it and shows the result. The wording lives in
 // view_model.ts (tested without Obsidian).
-import { App, ItemView, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf } from "obsidian";
+import { App, ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf } from "obsidian";
 import { Answer, Found, Run, findPython, pipelineScript, run } from "./runner";
-import { ACTIONS, Action, Unit, examLine, plural, progressLine, summary } from "./view_model";
+import {
+  ACTIONS, Action, Block, Result, Tool, Unit, examLine, plural, progressLine, retestLine, summary, summaryFor, today,
+} from "./view_model";
 
 const VIEW = "study-loop-panel";
 
@@ -13,7 +15,6 @@ interface Settings {
 }
 const DEFAULTS: Settings = { pythonPath: "", pipelineFolder: "" };
 
-interface Block { title: string; start: string; end: string }
 interface Check { check: string; status: "ok" | "warn" | "fail"; fix: string }
 
 export default class StudyLoop extends Plugin {
@@ -102,29 +103,51 @@ export default class StudyLoop extends Plugin {
     if (this.current) return new Notice("Something is already running: wait for it, or press Stop in the study panel.");
     let args: string[] = [action];
     if (action === "practice") {
-      const units = ((await this.call(["status"])).answer?.units as Unit[] | undefined)?.filter((u) => !u.sat) ?? [];
-      if (!units.length) return new Notice("No unit with an exam still to come.");
-      const unit = await pickUnit(this.app, units);
+      const unit = await this.chooseUnit("Which unit? A new practice paper on its gaps");
       if (!unit) return;
       args = ["practice", "--unit", unit.code];
     }
+    await this.runAndShow(ACTIONS[action].busy, args, (a, l) => summary(action, a, l), action === "practice");
+  }
+
+  /** A toolbox tool, for one unit; a tool that writes outside the vault (sharing) asks first. */
+  async runTool(tool: Tool) {
+    if (this.current) return new Notice("Something is already running: wait for it, or press Stop in the study panel.");
+    const unit = await this.chooseUnit(`${tool.label}: for which unit?`);
+    if (!unit) return;
+    if (tool.confirm && !(await confirmModal(this.app, `${tool.label} for ${unit.code}?`, tool.when))) return;
+    await this.runAndShow(`${tool.label} (${unit.code})`, ["tool", tool.id, "--unit", unit.code],
+      (a, l) => summaryFor(tool.label, a, l), false);
+  }
+
+  async chooseUnit(prompt: string): Promise<Unit | null> {
+    const units = ((await this.call(["status"])).answer?.units as Unit[] | undefined)?.filter((u) => !u.sat) ?? [];
+    if (!units.length) {
+      new Notice("No unit with an exam still to come.");
+      return null;
+    }
+    return units.length === 1 ? units[0] : pickUnit(this.app, units, prompt);
+  }
+
+  /** Runs one command with its log in the panel, then says what happened and links what it wrote. */
+  async runAndShow(busy: string, args: string[], describe: (a: Answer | null, log: string[]) => Result, openPaper: boolean) {
     await this.openPanel();
     const panel = this.panel();
-    panel?.startLog(ACTIONS[action].busy);
+    panel?.startLog(busy);
     const { answer, log } = await this.call(args, (l) => panel?.logLine(l), true);
     if (log[0] === "busy") return;
-    const result = summary(action, answer, log);
+    const result = describe(answer, log);
     const changed = (answer?.changed as string[] | undefined) ?? [];
     panel?.endLog(result, changed);
     new Notice(result.text, 10000);
     // Attempt first: a new practice paper opens by itself; its solutions only open from inside it.
     const paper = changed.find((p) => /mock_exam_\d+\.md$/.test(p));
-    if (action === "practice" && paper) await this.app.workspace.openLinkText(paper, "", false);
+    if (openPaper && paper) await this.app.workspace.openLinkText(paper, "", false);
     await panel?.refreshPanel();
   }
 }
 
-function pickUnit(app: App, units: Unit[]): Promise<Unit | null> {
+function pickUnit(app: App, units: Unit[], prompt: string): Promise<Unit | null> {
   return new Promise((resolve) => {
     let chosen: Unit | null = null;
     const m = new (class extends SuggestModal<Unit> {
@@ -142,7 +165,54 @@ function pickUnit(app: App, units: Unit[]): Promise<Unit | null> {
         setTimeout(() => resolve(chosen), 0);      // onChooseSuggestion runs before onClose
       }
     })(app);
-    m.setPlaceholder("Which unit? A new practice paper on its gaps");
+    m.setPlaceholder(prompt);
+    m.open();
+  });
+}
+
+/** The toolbox: each tool with what it is for, and whether it uses your AI. */
+function pickTool(app: App, tools: Tool[]): Promise<Tool | null> {
+  return new Promise((resolve) => {
+    let chosen: Tool | null = null;
+    const m = new (class extends SuggestModal<Tool> {
+      getSuggestions(q: string) {
+        return tools.filter((t) => `${t.label} ${t.when}`.toLowerCase().includes(q.toLowerCase()));
+      }
+      renderSuggestion(t: Tool, el: HTMLElement) {
+        el.createEl("div", { text: t.label });
+        el.createEl("small", { text: t.when + (t.ai ? " Uses your AI." : " No AI.") });
+      }
+      onChooseSuggestion(t: Tool) {
+        chosen = t;
+      }
+      onClose() {
+        setTimeout(() => resolve(chosen), 0);
+      }
+    })(app);
+    m.setPlaceholder("More tools: type to find one");
+    m.open();
+  });
+}
+
+/** Yes or no, with the reason shown. */
+function confirmModal(app: App, title: string, body: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    let yes = false;
+    const m = new (class extends Modal {
+      onOpen() {
+        this.titleEl.setText(title);
+        this.contentEl.createEl("p", { text: body });
+        const row = this.contentEl.createDiv({ cls: "study-loop-actions" });
+        row.createEl("button", { text: "Go ahead", cls: "mod-cta" }).addEventListener("click", () => {
+          yes = true;
+          this.close();
+        });
+        row.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
+      }
+      onClose() {
+        resolve(yes);
+      }
+    })(app);
     m.open();
   });
 }
@@ -161,6 +231,7 @@ class StudyPanel extends ItemView {
   logBox: HTMLElement | null = null;
   logEl: HTMLElement | null = null;
   buttons: HTMLButtonElement[] = [];
+  tools: Tool[] = [];
 
   constructor(leaf: WorkspaceLeaf, plugin: StudyLoop) {
     super(leaf);
@@ -180,6 +251,13 @@ class StudyPanel extends ItemView {
       b.addEventListener("click", () => this.plugin.act(a));
       return b;
     });
+    const more = bar.createEl("button", { text: "More..." });
+    more.setAttr("aria-label", "More tools: prepare lectures, handbook, notes sheet, sharing and more");
+    more.addEventListener("click", async () => {
+      const tool = await pickTool(this.app, this.tools);
+      if (tool) await this.plugin.runTool(tool);
+    });
+    this.buttons.push(more);
     this.body = root.createDiv();
     this.setBusy(!!this.plugin.current);
     await this.refreshPanel();
@@ -199,17 +277,64 @@ class StudyPanel extends ItemView {
     if (!answer || !answer.ok) return this.showError(log);
     const units = (answer.units as Unit[]) ?? [];
     if (!units.length) return this.showSetup();
+    this.tools = (answer.tools as Tool[] | undefined) ?? [];
     this.body.empty();
+    const blocks = (answer.next_blocks as Block[]) ?? [];
+    this.todayCard(blocks);
+    this.retestCard(units.filter((x) => !x.sat));
     this.body.createEl("h3", { text: "Your units", cls: "study-loop-heading" });
     for (const u of units.filter((x) => !x.sat)) this.unitCard(u);
-    const blocks = (answer.next_blocks as Block[]) ?? [];
-    this.body.createEl("h3", { text: "Next study blocks", cls: "study-loop-heading" });
+    const hours = Number(answer.week_hours ?? 0);
+    this.body.createEl("h3", { text: hours ? `Next study blocks · ${hours} h this week` : "Next study blocks",
+      cls: "study-loop-heading" });
     const next = this.body.createDiv({ cls: "study-loop-card" });
     if (!blocks.length) next.createEl("p", { text: "No plan yet: press Update my plan.", cls: "study-loop-muted" });
     const list = next.createEl("ul");
     for (const b of blocks) list.createEl("li", { text: `${when(b.start)} to ${time(b.end)}: ${b.title}` });
     const sat = units.filter((x) => x.sat);
     if (sat.length) this.body.createEl("p", { text: `Exams sat: ${sat.map((x) => x.code).join(", ")}`, cls: "study-loop-muted" });
+  }
+
+  /** First: what to do now (or next), step by step. */
+  todayCard(blocks: Block[]) {
+    const t = today(blocks, new Date());
+    this.body.createEl("h3", { text: "Today", cls: "study-loop-heading" });
+    const card = this.body.createDiv({ cls: "study-loop-card study-loop-today" });
+    if (!t) {
+      card.createEl("p", { text: "No study block planned yet: press Update my plan.", cls: "study-loop-muted" });
+      return;
+    }
+    card.createEl("strong", { text: `${t.heading}: ${t.title}` });
+    card.createEl("p", { text: `${when(t.start)} to ${time(t.end)}`, cls: "study-loop-muted" });
+    if (t.steps.length) {
+      const ol = card.createEl("ol", { cls: "study-loop-steps" });
+      for (const s of t.steps) ol.createEl("li", { text: s });
+    }
+    const plan = card.createEl("a", { text: "Open the study plan", href: "#" });
+    plan.addEventListener("click", (e) => {
+      e.preventDefault();
+      this.app.workspace.openLinkText("00_dashboard/study_plan.md", "", false);
+    });
+  }
+
+  /** Tonight's evening review: what to redo, from the recall checks of the last 3 days. */
+  retestCard(units: Unit[]) {
+    const rows = units.flatMap((u) => (u.retests ?? []).map((r) => ({ u, r })));
+    this.body.createEl("h3", { text: "Tonight's re-tests", cls: "study-loop-heading" });
+    const card = this.body.createDiv({ cls: "study-loop-card" });
+    if (!rows.length) {
+      card.createEl("p", { text: "Nothing to re-test tonight. Checked attempts add their misses here.",
+        cls: "study-loop-muted" });
+      return;
+    }
+    const list = card.createEl("ul");
+    for (const { u, r } of rows) {
+      const a = list.createEl("li").createEl("a", { text: `${u.code} ${retestLine(r)}`, href: "#" });
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        this.app.workspace.openLinkText(r.note, "", false);
+      });
+    }
   }
 
   unitCard(u: Unit) {
@@ -222,10 +347,11 @@ class StudyPanel extends ItemView {
     for (const status of ["gap", "shaky"] as const) {           // untested lectures are a count in the line above
       for (const label of u.gaps[status]) {
         const chip = chips.createEl("button", { text: `${label} · ${status}`, cls: `study-loop-chip is-${status}` });
-        chip.setAttr("aria-label", `${label}: ${status}; open the knowledge gaps note`);
+        const note = u.recall_notes?.[label] ?? u.gaps_note;
+        chip.setAttr("aria-label", `${label}: ${status}; open ${u.recall_notes?.[label] ? "its recall note" : "the gaps note"}`);
         chip.addEventListener("click", () => {
-          if (u.gaps_note) this.app.workspace.openLinkText(u.gaps_note, "", false);
-          else new Notice("No gaps note yet: press Update my plan.");
+          if (note) this.app.workspace.openLinkText(note, "", false);
+          else new Notice("No note for it yet: press Update my plan.");
         });
       }
     }
@@ -284,7 +410,7 @@ class StudyPanel extends ItemView {
   }
   /** Ends the log: the Stop button goes, the result is said in a sentence, and every note the action wrote is
    * listed as a link (a hand-off also gets a button for its folder). */
-  endLog(result: { kind: string; text: string; handoff?: string | null }, changed: string[] = []) {
+  endLog(result: Result, changed: string[] = []) {
     const box = this.logBox;
     if (!box) return;
     box.querySelector("button")?.remove();

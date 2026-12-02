@@ -203,30 +203,28 @@ class Index:
     lower_words: set[str] = set()
 
 
-def build(lines: list[str], line_pages: dict[int, int], fig_pages: dict[tuple[str, int], int],
-          sec_figs: dict[str, list[int]], see: dict | None = None, terms: list | None = None) -> Index:
-    secs = sections(lines)
-    num = {s["key"]: s for s in secs if s["key"].isdigit()}
-    home = {k: page_of(line_pages, s["line"]) for k, s in num.items()}
-    skip_lines = set()                                     # Lookup table and the to-do list point elsewhere
+def _skipped(secs: list[dict], lines: list[str]) -> set[int]:
+    """Lines of the Lookup table, the index phrases and the to-do list: they point elsewhere, so they are not indexed
+    as content."""
+    skip = set()
     for a, s in enumerate(secs):
         if re.match(r"(lookup|index phrases|to add)", s["title"], re.I):
             end = secs[a + 1]["line"] if a + 1 < len(secs) else len(lines)
-            skip_lines |= set(range(s["line"], end))
+            skip |= set(range(s["line"], end))
+    return skip
 
-    def figs_on(i):
-        return [fig_pages[(lab, p)] for lab, spec in LREF.findall(lines[i]) for p in _pages(spec)
-                if (lab, p) in fig_pages][:2]
 
-    # proper names and acronyms, counted outside maths, refs and table headers. A word that also occurs
-    # in lowercase is an ordinary word (capitalised at a line start, or shouted): not a name or acronym.
+def _names_and_acronyms(lines: list[str], skip: set[int]) -> tuple[dict, dict]:
+    """(acronyms, proper names) -> the lines they occur on, counted outside maths, refs and table headers. A word
+    that also occurs in lowercase is an ordinary word (capitalised at a line start, or shouted): not a name. A name
+    usually followed by the same word is indexed with it ("Smith chart"). Sets Index.lower_words."""
     texts = [LREF.sub(" ", no_math(ln)).replace("**", " ") for ln in lines]
     Index.lower_words = {w for t in texts for w in re.findall(r"\b[a-z][a-z]+\b", t)}
     caps, names = defaultdict(set), defaultdict(set)
     follow = defaultdict(lambda: defaultdict(int))         # name -> next word counts ("Smith" -> "chart")
     subscripts = {w for ln in lines for w in re.findall(r"_\{?\\(?:mathrm|text)\{([A-Za-z]{2,})\}", ln)}
     for i, t in enumerate(texts):
-        if i in skip_lines or HEAD.match(lines[i]) or is_sep(lines[i]):
+        if i in skip or HEAD.match(lines[i]) or is_sep(lines[i]):
             continue
         for w in re.findall(r"\b(?:[A-Z]{2,7}s?|[A-Z][a-z][A-Z])\b", t):
             if w not in STOP_CAPS and w.lower().rstrip("s") not in Index.lower_words and w.lower() not in Index.lower_words:
@@ -239,79 +237,117 @@ def build(lines: list[str], line_pages: dict[int, int], fig_pages: dict[tuple[st
                 follow[m.group(1)][(m.group(0)[len(m.group(1)):] + " " + word) if word else ""] += 1
     # acronyms that only appear as maths subscripts (theta_HP, L_FS) are labels, not terms
     caps = {w: occ for w, occ in caps.items() if (len(w) > 2 or len(occ) >= 3) and w not in subscripts}
-    # a name usually followed by the same word is indexed with it: "Smith chart", "Kraus formula"
     named = {}
     for w, occ in names.items():
         word, n = max(follow[w].items(), key=lambda kv: kv[1]) if follow[w] else ("", 0)
         named[f"{w}{word}" if word and n >= max(1, sum(follow[w].values()) / 2) else w] = occ
-    ix = Index()
+    return caps, named
 
+
+def _figs_on(line: str, fig_pages: dict[tuple[str, int], int]) -> list[int]:
+    """The figure pages of the first two slide references on a line."""
+    return [fig_pages[(lab, p)] for lab, spec in LREF.findall(line) for p in _pages(spec) if (lab, p) in fig_pages][:2]
+
+
+def _section_body(lines: list[str], s: dict):
+    """(line number, line) of a section's body, up to the next heading."""
+    for i in range(s["line"] + 1, len(lines)):
+        if HEAD.match(lines[i]):
+            return
+        yield i, lines[i]
+
+
+def _add_titles(ix: Index, num: dict, home: dict, sec_figs: dict) -> None:
+    """Each numbered section's title, and its parts, at the section's page (bold) and first figure (italic)."""
     for k, s in num.items():
         f = sec_figs.get(k, [])[:1]
         parts = split_top(s["title"])
         if len(parts) > 1 and len(s["title"]) <= 64:
             ix.add(drop_parens(s["title"]), bold=[home[k]], ital=f)     # the whole title too
         for ph in parts:
-            ph = drop_parens(ph)
-            ix.add(ph, bold=[home[k]], ital=f)
+            ix.add(drop_parens(ph), bold=[home[k]], ital=f)
+
+
+def _add_use_when(ix: Index, lines, secs, skip, line_pages) -> None:
+    """Short 'Use when:' trigger phrases in numbered sections (long ones clutter the index)."""
     for i, ln in enumerate(lines):
-        if i in skip_lines:
+        if i in skip:
             continue
         s = section_of(secs, i)
         if s and s["key"].isdigit() and ln.startswith("**Use when:**"):
             for ph in split_top(ln[len("**Use when:**"):]):
                 ph = drop_parens(ph)
-                if len(plain(ph).split()) <= 5:            # long trigger phrases clutter the index
+                if len(plain(ph).split()) <= 5:
                     ix.add(ph, bold=[page_of(line_pages, i)])
-    # Lookup phrases → the target section's page
+
+
+def _add_lookup(ix: Index, lines, secs, home) -> None:
+    """Lookup and index phrases (exam phrasings, not printed) -> the target section's page."""
     for s in secs:
-        if re.match(r"(lookup|index phrases)", s["title"], re.I):      # exam phrasings (not printed)
-            for i in range(s["line"] + 1, len(lines)):
-                if HEAD.match(lines[i]):
-                    break
-                header = i + 1 < len(lines) and is_sep(lines[i + 1])     # a row at the end of the file counts too
-                if lines[i].startswith("|") and not is_sep(lines[i]) and not header:
-                    c = cells(lines[i])
-                    m = re.match(r"(\d+)\.", c[1]) if len(c) > 1 else None
-                    if m and m.group(1) in home:
-                        for ph in split_top(c[0]):
-                            ix.add(drop_parens(ph), bold=[home[m.group(1)]])
-    # concepts and constants tables: first cell is the term; maths in parentheses → symbol entry
-    for s in secs:
-        if not re.match(r"(concepts|constants)", s["title"], re.I):
+        if not re.match(r"(lookup|index phrases)", s["title"], re.I):
             continue
-        for i in range(s["line"] + 1, len(lines)):
-            if HEAD.match(lines[i]):
-                break
-            ln = lines[i]
-            if not ln.startswith("|") or is_sep(ln) or (i + 1 < len(lines) and is_sep(lines[i + 1])):
-                continue
-            term = cells(ln)[0]
-            p = page_of(line_pages, i)
-            ix.add(drop_parens(term), bold=[p], ital=figs_on(i))
-            for sym in re.findall(r"\((\$[^$]+\$)\)", term):
-                ix.add(sym, bold=[p])
-    for s in secs:                                         # "Concepts in depth": each concept's name line
+        for i, ln in _section_body(lines, s):
+            header = i + 1 < len(lines) and is_sep(lines[i + 1])     # a row at the end of the file counts too
+            if ln.startswith("|") and not is_sep(ln) and not header:
+                c = cells(ln)
+                m = re.match(r"(\d+)\.", c[1]) if len(c) > 1 else None
+                if m and m.group(1) in home:
+                    for ph in split_top(c[0]):
+                        ix.add(drop_parens(ph), bold=[home[m.group(1)]])
+
+
+def _add_tables(ix: Index, lines, secs, line_pages, fig_pages) -> None:
+    """Concepts and constants tables: the first cell is the term; maths in parentheses is also a symbol entry. And
+    each concept's name line in 'Concepts in depth'."""
+    for s in secs:
+        if re.match(r"(concepts|constants)", s["title"], re.I):
+            for i, ln in _section_body(lines, s):
+                if not ln.startswith("|") or is_sep(ln) or (i + 1 < len(lines) and is_sep(lines[i + 1])):
+                    continue
+                term = cells(ln)[0]
+                p = page_of(line_pages, i)
+                ix.add(drop_parens(term), bold=[p], ital=_figs_on(ln, fig_pages))
+                for sym in re.findall(r"\((\$[^$]+\$)\)", term):
+                    ix.add(sym, bold=[p])
+    for s in secs:
         if s["title"].lower().startswith("concepts in depth"):
-            for i in range(s["line"] + 1, len(lines)):
-                if HEAD.match(lines[i]):
-                    break
-                m = re.fullmatch(r"\*\*([^*:]+)\*\*\s*", lines[i])
+            for i, ln in _section_body(lines, s):
+                m = re.fullmatch(r"\*\*([^*:]+)\*\*\s*", ln)
                 if m:
                     ix.add(drop_parens(m.group(1)), bold=[page_of(line_pages, i)])
+
+
+def _add_terms(ix: Index, lines, skip, line_pages, terms) -> None:
+    """Extra terms from the unit config (print.terms): every line that mentions them."""
+    plains = [plain(ln).lower() for ln in lines]
+    for term in terms or []:
+        hit = [i for i, pl in enumerate(plains) if i not in skip and str(term).lower() in pl]
+        pages = sorted({page_of(line_pages, i) for i in hit} - {None})
+        if pages:
+            ix.add(str(term), pages=pages[:6])
+
+
+def build(lines: list[str], line_pages: dict[int, int], fig_pages: dict[tuple[str, int], int],
+          sec_figs: dict[str, list[int]], see: dict | None = None, terms: list | None = None) -> Index:
+    """The A-Z index of a handbook: section titles, trigger phrases, Lookup phrases, concepts and constants, names
+    and acronyms, see-references and extra terms, each with its pages."""
+    secs = sections(lines)
+    num = {s["key"]: s for s in secs if s["key"].isdigit()}
+    home = {k: page_of(line_pages, s["line"]) for k, s in num.items()}
+    skip = _skipped(secs, lines)
+    caps, named = _names_and_acronyms(lines, skip)
+    ix = Index()
+    _add_titles(ix, num, home, sec_figs)
+    _add_use_when(ix, lines, secs, skip, line_pages)
+    _add_lookup(ix, lines, secs, home)
+    _add_tables(ix, lines, secs, line_pages, fig_pages)
     for w, occ in list(caps.items()) + list(named.items()):
         pages = sorted({page_of(line_pages, i) for i in occ} - {None})
         bold = [home[k] for k, s in num.items() if re.search(rf"\b{re.escape(w)}\b", s["title"])]
         ix.add(w, pages=pages[:8], bold=bold)
     for phrase, target in (see or {}).items():
         ix.add(str(phrase), see=str(target))
-    # extra terms from the unit config (print.terms): every line that mentions them
-    plains = [plain(ln).lower() for ln in lines]
-    for term in terms or []:
-        hit = [i for i, pl in enumerate(plains) if i not in skip_lines and str(term).lower() in pl]
-        pages = sorted({page_of(line_pages, i) for i in hit} - {None})
-        if pages:
-            ix.add(str(term), pages=pages[:6])
+    _add_terms(ix, lines, skip, line_pages, terms)
     return ix
 
 

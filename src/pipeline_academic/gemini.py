@@ -34,9 +34,52 @@ mimetypes.add_type("image/webp", ".webp")       # missing from some Windows regi
 DEFAULT_MODEL = "gemini-3.8-flash"
 INLINE_LIMIT = 18 * 1024 * 1024        # total inline bytes per request; bigger PDFs go via the Files API
 BACKEND = os.environ.get("GEMINI_BACKEND", "api").lower()
-AGY_MODEL = os.environ.get("AGY_MODEL", "gemini-3.8-flash-medium")
+# agy renames its models when it updates itself (gemini-3.8-flash-medium became the gemini-4 family in 1.5.18), so the
+# configured name is checked against `agy models` once per run (agy_model) instead of failing every call.
+AGY_DEFAULT = "gemini-4-neon-medium"
+AGY_MODEL = os.environ.get("AGY_MODEL", AGY_DEFAULT)
 AGY_TIMEOUT_S = int(os.environ.get("AGY_TIMEOUT_S", "1200"))
 _client = None
+_agy_resolved: str | None = None
+
+
+def agy_models() -> list[str] | None:
+    """The model ids agy offers now (`agy models`), or None if agy can't be asked (not installed, not logged in)."""
+    try:
+        r = subprocess.run([agy_exe(), "models"], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    ids = [ln.split("\t")[0].strip() for ln in r.stdout.splitlines() if ln.strip() and "\t" in ln]
+    return ids if r.returncode == 0 and ids else None
+
+
+def agy_fallback(configured: str, offered: list[str]) -> str:
+    """The offered model nearest to a configured one that agy no longer lists: same effort level (the suffix, e.g.
+    -medium) in the default family first, then any Gemini model at that effort, then the first Gemini, then the
+    first model."""
+    effort = configured.rsplit("-", 1)[-1] if "-" in configured else "medium"
+    family = AGY_DEFAULT.rsplit("-", 1)[0]
+    for want in (f"{family}-{effort}", AGY_DEFAULT):
+        if want in offered:
+            return want
+    gem = [m for m in offered if m.startswith("gemini-") and "orchestrator" not in m]
+    return next((m for m in gem if m.endswith(f"-{effort}")), gem[0] if gem else offered[0])
+
+
+def agy_model() -> str:
+    """AGY_MODEL if agy still offers it; otherwise the nearest model it does offer, with a warning once per run."""
+    global _agy_resolved
+    if _agy_resolved is None:
+        offered = agy_models()
+        _agy_resolved = AGY_MODEL
+        if offered and AGY_MODEL not in offered:
+            _agy_resolved = agy_fallback(AGY_MODEL, offered)
+            print(f"  WARN agy no longer offers the model {AGY_MODEL!r}; using {_agy_resolved!r}. Set AGY_MODEL in "
+                  f".env to one that `agy models` lists.", flush=True)
+            from pipeline_academic import runlog
+            runlog.get("ai").warning("AGY_MODEL %s not offered by agy; using %s", AGY_MODEL, _agy_resolved)
+    return _agy_resolved
 
 
 class DailyQuotaExhausted(RuntimeError):
@@ -53,7 +96,7 @@ class DailyQuotaExhausted(RuntimeError):
 
 def model_name() -> str:
     if BACKEND == "agy":
-        return f"agy:{AGY_MODEL}"
+        return f"agy:{agy_model()}"
     if BACKEND in ("command", "handoff"):
         return BACKEND
     return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
@@ -104,7 +147,7 @@ def models() -> list[str]:
     """Primary model, then GEMINI_FALLBACK_MODELS (comma-separated). A fallback is used when the
     model is overloaded (503) or out of daily quota (the free-tier cap is per model)."""
     if BACKEND == "agy":
-        return [f"agy:{AGY_MODEL}"]
+        return [f"agy:{agy_model()}"]
     extra = os.environ.get("GEMINI_FALLBACK_MODELS", "gemini-3.7-flash,gemini-3.6-flash,gemini-3.5-flash")
     return [model_name()] + [m.strip() for m in extra.split(",") if m.strip() and m.strip() != model_name()]
 
@@ -235,7 +278,7 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
                 (Path(tmp) / "TASK.md").write_text(task, "utf-8")
                 task = (f"Your task is in the file TASK.md in {tmp}. Read it and follow it exactly. Call no tool "
                         "other than reading files. Your final answer must be only the Markdown output it asks for.")
-            cmd = [agy_exe(), "-p", task, "--model", AGY_MODEL, "--add-dir", tmp, "--output-format", "json",
+            cmd = [agy_exe(), "-p", task, "--model", agy_model(), "--add-dir", tmp, "--output-format", "json",
                    "--print-timeout", f"{AGY_TIMEOUT_S}s"]
             try:
                 r = subprocess.run(cmd, cwd=tmp, stdin=subprocess.DEVNULL, capture_output=True, text=True,
@@ -248,7 +291,7 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
             except ValueError:
                 data = {}
             if data.get("status") == "SUCCESS" and data.get("response", "").strip():
-                _tl.model = f"agy:{AGY_MODEL}"
+                _tl.model = f"agy:{agy_model()}"
                 return strip_fences(salvage_artifacts(data["response"]))
             if data.get("status") != "SUCCESS":
                 break                   # a real error: don't retry, report it

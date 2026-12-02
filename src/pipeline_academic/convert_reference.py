@@ -65,7 +65,7 @@ def main() -> None:
         out_doc.save(part)
         print(
             f"  {u['code']}: converting {len(want)} page(s) of {src.name} with "
-            f"{gemini.AGY_MODEL if gemini.BACKEND == 'agy' else 'API'}…",
+            f"{gemini.agy_model() if gemini.BACKEND == 'agy' else 'API'}…",
             flush=True,
         )
         md = gemini.generate([part], fill((PROMPTS / "reference_convert.md").read_text("utf-8"),

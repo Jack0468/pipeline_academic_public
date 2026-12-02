@@ -29,7 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
-from datetime import UTC
+from datetime import timezone
 
 from pipeline_academic.common import ALLOW_SAT_HELP, REPO, STATE, work_units
 
@@ -84,10 +84,10 @@ def attempt_jobs(units: list[dict], force: bool) -> list[dict]:
                 continue
             dst = base / name
             changed = datetime.fromisoformat(p["modified"].replace("Z", "+00:00"))
-            if dst.exists() and not force and datetime.fromtimestamp(dst.stat().st_mtime, UTC) > changed:
+            if dst.exists() and not force and datetime.fromtimestamp(dst.stat().st_mtime, timezone.utc) > changed:
                 continue
             settle = float((u.get("onenote") or {}).get("attempt_settle_minutes", 60))
-            age = (datetime.now(UTC) - changed).total_seconds() / 60
+            age = (datetime.now(timezone.utc) - changed).total_seconds() / 60
             if age < settle and not force:         # still being written: marking a half page records false misses
                 print(f"  … {u['code']} {a['section']}/{p['name']}: changed {age:.0f} min ago; exported once it has "
                       f"been left for {settle:.0f} min (--force to export now)")

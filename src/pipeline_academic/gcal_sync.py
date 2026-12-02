@@ -24,10 +24,10 @@ import json
 import os
 import re
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from pipeline_academic.common import REPO, STATE, STUDY_ICS, TIMEZONE, TZ, load_units
+from pipeline_academic.common import REPO, STATE, STUDY_ICS, TIMEZONE, TZ, load_units, parse_iso
 from pipeline_academic.fsutil import atomic_write_text
 
 SCOPES = ["https://www.googleapis.com/auth/calendar.app.created",
@@ -187,7 +187,7 @@ def parse_ics(path: Path) -> list[dict]:
 
 
 def ics_time(v: str) -> str:
-    return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).isoformat()
+    return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).isoformat()
 
 
 def desired_events() -> dict[str, dict]:
@@ -289,7 +289,7 @@ def list_events(svc, cid: str, start: datetime, end: datetime):
                 skipped.append((title, ev["start"].get("date"), "all-day"))
                 continue
             s, e = ev["start"]["dateTime"], ev["end"]["dateTime"]
-            hours = (datetime.fromisoformat(e) - datetime.fromisoformat(s)).total_seconds() / 3600
+            hours = (parse_iso(e) - parse_iso(s)).total_seconds() / 3600
             if ev.get("transparency") == "transparent":
                 skipped.append((title, s, "shown as free"))
             elif hours > LONG_H:
@@ -370,8 +370,8 @@ def _print_busy(busy: list[dict], report: list, skipped_all: list, errors: list,
     for a, c, n in report:
         print(f"    {a:<10} {c:<45} {n:>3}")
     for i, b in enumerate(busy):
-        s = datetime.fromisoformat(b["start"]).astimezone(TZ)
-        e = datetime.fromisoformat(b["end"]).astimezone(TZ)
+        s = parse_iso(b["start"]).astimezone(TZ)
+        e = parse_iso(b["end"]).astimezone(TZ)
         hours = (e - s).total_seconds() / 3600
         if i < 40 or hours > LONG_H:
             to = f"{e:%H:%M}" if e.date() == s.date() else f"{e:%a %d %b %H:%M}"

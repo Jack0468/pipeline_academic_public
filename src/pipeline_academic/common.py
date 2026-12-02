@@ -84,6 +84,13 @@ def unit_dir(u: dict) -> Path:
     return ONEDRIVE_COURSEWORK / u["onedrive_folder"]
 
 
+def parse_iso(s: str) -> datetime:
+    """An ISO 8601 time, including the "Z" (UTC) suffix that Google's APIs use: datetime.fromisoformat only reads
+    it from Python 3.11, and the project supports 3.10."""
+    s = str(s)
+    return datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s)
+
+
 def exam_over(u: dict, now: datetime | None = None) -> bool:
     """True once the unit's exam has finished (start + reading + writing)."""
     ex = u["exam"]

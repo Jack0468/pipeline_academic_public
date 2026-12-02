@@ -262,7 +262,8 @@ def _agy(pdfs: list[Path], texts: list[str], prompt: str, search: bool = False) 
     with tempfile.TemporaryDirectory(prefix="agy_") as tmp:
         names = []
         for i, p in enumerate(pdfs):
-            dst = Path(tmp) / f"{i:02d}_{re.sub(r'[^\w.-]+', '_', p.name)}"
+            safe = re.sub(r"[^\w.-]+", "_", p.name)           # (no backslash inside an f-string: Python 3.10)
+            dst = Path(tmp) / f"{i:02d}_{safe}"
             shutil.copyfile(p, dst)
             names.append(dst.name)
         taken = {"TASK.md"} | set(names)

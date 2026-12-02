@@ -20,7 +20,7 @@ import re
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from functools import partial
 from pathlib import Path
 
@@ -37,6 +37,7 @@ from pipeline_academic.common import (
     lecture_labels,
     load_units,
     load_yaml,
+    parse_iso,
     unit_plan,
 )
 
@@ -64,7 +65,7 @@ def gcal_busy() -> list[tuple[datetime, datetime]]:
         return []
     data = json.loads(p.read_text("utf-8"))
     if data.get("fetched"):
-        age_h = (datetime.now(TZ) - datetime.fromisoformat(data["fetched"])).total_seconds() / 3600
+        age_h = (datetime.now(TZ) - parse_iso(data["fetched"])).total_seconds() / 3600
         if age_h > 24:
             print(
                 f"  ! busy times are {age_h / 24:.1f} days old (Google login expired?): events added since then "
@@ -74,7 +75,7 @@ def gcal_busy() -> list[tuple[datetime, datetime]]:
     max_h = float(load_yaml(CONFIG / "study_plan.yaml").get("max_busy_hours", 12))
     out = []
     for b in data.get("busy", []):
-        s, e = datetime.fromisoformat(b["start"]).astimezone(TZ), datetime.fromisoformat(b["end"]).astimezone(TZ)
+        s, e = parse_iso(b["start"]).astimezone(TZ), parse_iso(b["end"]).astimezone(TZ)
         if (e - s).total_seconds() / 3600 > max_h:  # a marker (or merged free/busy block), not a commitment
             print(
                 f"  ! ignoring {(e - s).total_seconds() / 3600:.0f} h busy block "
@@ -102,7 +103,7 @@ def ongoing(now: datetime) -> tuple[list[dict], list[dict]]:
         return [], []
     from pipeline_academic.gcal_sync import parse_ics
     def t(v):
-        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC).astimezone(TZ)
+        return datetime.strptime(v, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).astimezone(TZ)
     blocks, reviews = [], []
     for e in parse_ics(p):
         if "DTSTART" not in e or "DTEND" not in e or e.get("SUMMARY", "").startswith("EXAM"):
@@ -366,7 +367,7 @@ def ics_fold(line: str) -> str:
 
 
 def utc(dt: datetime) -> str:
-    return dt.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
+    return dt.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
 
 
 def vevent(uid, start, end, summary, desc="", location="", alarms=()):

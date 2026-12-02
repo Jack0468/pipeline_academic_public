@@ -29,8 +29,9 @@ results.xlsx         ─┘       one script per job
 ```
 
 Python does the deterministic work. AI is used only for judgement, through `gemini.py` and the versioned `prompts/`.
-`scripts/ai/` checks the replies that other steps depend on (a summary that breaks its schema in `ai/schemas/` is asked
-for again, then reported, never filed), and `scripts/vault/` is the one home of each vault format: front matter and
+`src/pipeline_academic/ai/` checks the replies that other steps depend on (a summary that breaks its schema in
+`ai/schemas/` is asked for again, then reported, never filed), and `src/pipeline_academic/vault/` is the one home of
+each vault format: front matter and
 sections, the append-once lines, `progress.md`, mock papers and recall problems.
 
 ## Repository layout
@@ -40,17 +41,19 @@ sections, the append-once lines, `progress.md`, mock papers and recall problems.
 | `src/pipeline_academic/` | The pipeline: one package (`vault/` formats, `ai/` checked AI tasks, one module per job); `python -m pipeline_academic --help` lists the commands | yes |
 | `scripts/` | The commands as before (`python scripts/<command>.py`: each a shim that loads `.env` and runs the module), and the PowerShell runners | yes |
 | `prompts/` | AI task instructions | yes |
-| `config/` | Units, targets, study plan settings | yes |
+| `config.example/` | Example settings: a unit, the study plan, targets, the share's patterns | yes |
+| `config/` | Your units, targets and study plan settings (or `PIPELINE_CONFIG`, for example in your vault) | no |
 | `docs/` | Guides, standards, designs ([index](README.md)) | yes |
 | `.claude/skills/` | Project protocol for agents | yes |
 | `state/` | Machine state: `manifests/`, `logs/`, `vault_backups/`, `vault_migrations/`, per-tool caches | no |
 | `out/` | Exports for other programs: `calendar/` | no |
 | `scratch/` | Claude's tests, probes and temporary output: `tests/`, `probes/`, `logs/`, `sandbox/` | no |
-| `.secrets/`, `.env` | Credentials | no |
+| `.secrets/` (or `PIPELINE_SECRETS`), `.env` | Credentials: your Google login, AI keys | no |
+| `obsidian-plugin/` | The Study loop panel (TypeScript): `src/main.ts`, `src/runner.ts`, `src/view_model.ts`, its tests | yes |
 
 ## Where generated files go
 
-A script gets every location from `scripts/paths.py`. `unit_path(u, key)` returns a unit's note or folder in that
+A script gets every location from `src/pipeline_academic/paths.py`. `unit_path(u, key)` returns a unit's note or folder in that
 unit's layout, so old and new layouts both work.
 
 | Script | Writes | To |
@@ -122,20 +125,22 @@ Measured on the code and the vault before this change.
 | Overlapping status documents | README section 0, BLUEPRINT and EXAM_SPRINT_SETUP each describe the current system | README becomes a short front page; the research moves to its own document |
 | Scratch tests are the only tests | `scratch/tests/` is gitignored | REFACTOR_PLAN R0 |
 
-## What stands between this and a peer using it
+## What stood between this and another student using it
 
-1. **Install.** The Python path is hard-coded in `refresh.ps1` and `nightly_ai.ps1`, and there is no packaged command.
-2. **University specifics in code.** The time zone, outline URL and Canvas address (R5).
-3. **Personal patterns.** Moved out of the code into the private `config/share.yaml` (2026-11-20); the code keeps
-   only generic ones (SIDs, Gmail addresses, user folders).
-4. **Setup.** A new student needs one guide from an empty folder to a first recall file. Today it is spread across
-   `EXAM_SPRINT_SETUP.md`, `GCAL_SETUP.md` and `GEMINI_SETUP.md`.
-5. **AI access.** The default backend assumes an AI Pro subscription. A peer needs a documented alternative (R3).
-6. **Tests.** Other people's changes need a test suite and CI (R0, R5).
+The list from 2026-11-18, and where each item went (by 2026-12-03, version 0.3.0):
 
-The sequence is in [REFACTOR_PLAN.md](REFACTOR_PLAN.md). It starts after the last exam on 2026-11-26, so nothing
-changes under the remaining exam preparation. The one exception is the peer pilot (S0): classmates use only
-`peer.py`, which needs nothing but Python, so it can come first.
+1. **Install.** One package (`pip install -e .`), `python -m pipeline_academic` and `scripts/pipeline.py` as the
+   entry point; `PIPELINE_PYTHON` for the PowerShell runners; the plugin finds the project's own Python.
+2. **University specifics in code.** Settings now: the time zone, the outline URL, Canvas, the unit-code pattern and
+   the student-ID pattern (`python scripts/pipeline.py settings`).
+3. **Personal patterns.** In the private `config/share.yaml`; the code keeps only generic ones.
+4. **Setup.** One guide from an empty folder to a first checked attempt: [SETUP.md](SETUP.md), and Add a unit in the
+   panel instead of a hand-written config.
+5. **AI access.** Four backends, including a free hand-off to any chat AI ([AGENTS.md](AGENTS.md)).
+6. **Tests.** Nearly 400, with CI on every push (Windows on Python 3.10 and 3.12, macOS and Linux, the plugin).
+
+Still open: the golden tests' cross-platform pass, and the items in [IDEAS_RESEARCH.md](IDEAS_RESEARCH.md)'s
+roadmap (adaptive spacing, a calibration loop, an inbox for scans).
 
 ## Sources for these choices
 

@@ -1,8 +1,10 @@
 # User guide: setting up and running pipeline_academic
 
-This is the complete operating manual, from an empty machine to the daily study loop. It works for any degree:
-the examples use engineering units, but nothing depends on the subject. For why the system works the way it does, read
-the README's "Design principle"; for the exam-sprint planner's fine detail, see [EXAM_SPRINT_SETUP.md](EXAM_SPRINT_SETUP.md).
+This is the complete operating manual. **To set the system up, follow [SETUP.md](SETUP.md)** (about 40 minutes,
+step by step); this guide explains each part in depth, the daily loop, and what to do when something goes wrong. It
+works for any degree: the examples use made-up units, and nothing depends on the subject. For why the system works the
+way it does, read the README's "How it's built to help"; for the exam-sprint planner's fine detail, see the author's
+record, [author/EXAM_SPRINT_SETUP.md](author/EXAM_SPRINT_SETUP.md).
 
 Contents:
 1. [What you get](#1-what-you-get)
@@ -41,7 +43,13 @@ vault, where you read, tick and edit it. The system never overwrites your own no
 
 You need: Python 3.10 or newer (3.12 recommended), Obsidian (desktop), and git (optional but recommended).
 
-**With conda** (recommended):
+**With uv** (it fetches Python for you; [SETUP.md](SETUP.md) step 2 has the one-line install):
+```
+uv venv --python 3.12
+uv pip install -e ".[ai,google,canvas]"
+```
+
+**With conda:**
 ```
 git clone <this repository> pipeline_academic
 cd pipeline_academic
@@ -56,6 +64,7 @@ python -m venv .venv
 python -m pip install -e ".[ai,google,canvas,dev]"
 ```
 
+The Obsidian panel finds a `.venv` in this folder, or a conda environment called `pipeline_academic`, by itself.
 `pip install -e .` also gives you the `pipeline-academic` command. Without installing, every command works as
 `python scripts/<command>.py` or `python -m pipeline_academic <command>` (from `src/`).
 
@@ -82,28 +91,40 @@ Inside the vault, each unit has `units/<year>_<session>_<code>/` with `recall/`,
 
 ## 4. Configure your units
 
-1. Copy `config.example/` to `config/` (or to `<vault>/_pipeline/config/` and set `PIPELINE_CONFIG` to it).
+**The quickest way:** **Add a unit** in the panel, or `python scripts/pipeline.py add-unit --code BIOL1007 --name
+"..." --exam 2027-06-14T09:00 --writing 120 --notes closed --slides <its slides folder>`. It asks only what you know
+(the code and name, the exam's time and length, what you may bring, the slides folder, optionally what you study),
+writes the unit's config and checks it. Then edit the file for anything more.
+
+By hand, or to add more:
+
+1. Unit configs go in `config/` (or in `<vault>/_pipeline/config/` with `PIPELINE_CONFIG` set to it).
 2. One file per unit in `config/units/<year>_<session>_<code>.yaml`. `config.example/units/` shows every field. The
    ones that matter most:
-   - `code`, `name`, `session` (e.g. `2027_sc1`), `onedrive_folder`;
+   - `code` (any university's: letters, digits, `.`, `_` or `-`), `name`, `session` (e.g. `2027_s1`),
+     `onedrive_folder`, and `student` (who the AI writes for, e.g. "a second-year nursing student");
    - `exam`: `start` (e.g. `2027-06-14T09:00`), `reading_min`, `writing_min`, `total_marks`, `conditions`,
      `materials`, `notes_sheet` (e.g. `1 x A4 double-sided`), and `format` (paste it from the exam information
      page: the mock writers use it to match the real paper);
    - `sources`: where your files are (section 6);
    - `confidence` (1 to 5): lower gets more study time;
    - `notation`: your own shorthand symbols (section 6).
-3. `config/targets.yaml`: your target grade and the results spreadsheet; `config/study_plan.yaml`: study hours,
-   blocks, sleep, buffers.
-4. Copy `.env.example` to `.env` and set at least `VAULT_PATH` and `ONEDRIVE_COURSEWORK`. At another university, also
-   set `PIPELINE_TIMEZONE`, `UNIT_OUTLINE_URL`, `CANVAS_BASE` and `SHARE_NAME` (the defaults are Sydney's).
+3. Optional: `config/study_plan.yaml` (study hours, blocks, rest days, reminders, sleep, buffers; without it the
+   example's settings apply) and `config/targets.yaml` (a target grade and a results spreadsheet; without it every
+   unit gets the same weight in the plan).
+4. Copy `.env.example` to `.env` and set at least `VAULT_PATH` and `ONEDRIVE_COURSEWORK`. Every setting is listed with
+   what it does and its default, in `.env.example` and by `python scripts/pipeline.py settings`; `doctor` flags a
+   name in `.env` that isn't a setting (usually a typo). At another university, also set `PIPELINE_TIMEZONE`,
+   `UNIT_OUTLINE_URL` and `CANVAS_BASE` (the defaults are Sydney's).
 
 A config with a mistake is named with the problem in plain words (for example "exam.writing_min: expected integer")
 and that unit is left out until it is fixed; the other units keep working.
 
 ## 5. Choose your AI
 
-Set `GEMINI_BACKEND` in `.env`. All backends see the same prompts and inputs, and their replies are checked the same
-way.
+Set `GEMINI_BACKEND` in `.env` (the example file starts you on `handoff`, which is free). All backends see the same
+prompts and inputs, and their replies are checked the same way. How each one is called, what it can see, and how
+they were tested: [AGENTS.md](AGENTS.md). What leaves your machine with each: [PRIVACY_AND_AI.md](PRIVACY_AND_AI.md).
 
 | Backend | Setting | Good for | Cost and limits |
 |---|---|---|---|
@@ -118,7 +139,7 @@ takes its answer from standard output. The agent only ever sees copies of your f
 
 | `AI_AGENT` | Runs | Notes |
 |---|---|---|
-| `claude` | `claude -p --allowedTools Read` | reads PDFs itself |
+| `claude` | `claude -p --allowedTools Read --` | reads PDFs itself (Claude Code) |
 | `codex` | `codex exec --skip-git-repo-check --sandbox read-only` | check how your version reads PDFs |
 | `gemini` | `gemini -p` | the Gemini CLI |
 
@@ -127,7 +148,7 @@ instruction is added as the last argument), for example `AI_COMMAND="C:\Tools\ag
 sets the time limit per call (default 1200). Try one small task first (section 13).
 
 **Using a chat-only AI (hand-off).** A command that needs the AI stops with "hand-off written to
-state/handoff/<id>/". In that folder: `README.md` (what to do), `prompt.md` (paste it as your message), the files to
+state/handoff/<id>/", and the panel says it is waiting for your chat AI, with a button that opens the folder. In it: `README.md` (what to do), `prompt.md` (paste it as your message), the files to
 upload, and the text blocks. Save the AI's complete answer as `reply.md` in the same folder and run the same command
 again: it reads the reply, checks it like any other, and carries on to the next task.
 
@@ -164,18 +185,30 @@ slides wherever they disagree.
 
 ## 7. First run
 
+In the panel: **Add a unit** for each unit, **Update my plan**, then **More..., Prepare new lectures**. In a terminal,
+the same:
+
 ```
 python scripts/pipeline.py doctor        everything set up? fix what it lists
-python scripts/scaffold_vault.py         unit pages, logs, progress page, dashboard (never overwrites)
-python scripts/fetch_unit_outline.py     the official unit outlines (if your university publishes them)
+python scripts/pipeline.py add-unit ...  each unit (section 4)
+python scripts/pipeline.py refresh       vault pages, marks, plan and calendar, pacing, links, knowledge gaps (no AI)
 python scripts/gen_recall.py             recall prompts and exam-style problems per lecture (AI, once per lecture)
-python scripts/pipeline.py refresh       marks, plan, vault pages, pacing, slide links, knowledge gaps (no AI)
 python scripts/install_plugin.py         the Obsidian panel (section 8)
 ```
 
-`gen_recall.py` makes one AI call per lecture and caches by file content, so re-running costs nothing until a lecture
-changes. On Windows, `scripts\refresh.ps1` runs the whole daily refresh (Canvas, calendar, plan, vault) and
-`scripts\nightly_ai.ps1` the AI batch (new recall files, transcriptions, checks).
+`refresh` also reads your Google Calendar busy times first and pushes the new plan at the end when Google Calendar is
+linked, syncs Canvas when `CANVAS_TOKEN` is set, and fetches the official unit outlines once. Those steps are
+optional: one that fails is a warning, not a failed refresh. `gen_recall.py` makes one AI call per lecture and caches
+by file content, so re-running costs nothing until a lecture changes.
+
+**Your calendar.** The plan is `out/calendar/study_plan.ics`: import it into Google Calendar, Outlook or Apple Calendar
+(into a calendar of its own, so you can replace it after the plan changes), or link Google Calendar
+([GCAL_SETUP.md](GCAL_SETUP.md)) and every refresh pushes it. Each day's first block has a reminder 10 minutes before
+(it says how to start), the evening review one 5 minutes before, and the other blocks none; change these under
+`reminders:` in `study_plan.yaml` (null turns one off).
+
+**The AI batch** for new slides and new scans: `python scripts/pipeline.py nightly` (on Windows, `scripts\nightly_ai.ps1`
+runs it for Task Scheduler). It stops cleanly at the AI's quota or a waiting hand-off, and the next run resumes.
 
 ## 8. The Obsidian panel (Study loop)
 
@@ -183,34 +216,45 @@ changes. On Windows, `scripts\refresh.ps1` runs the whole daily refresh (Canvas,
 `python scripts/install_plugin.py`. It copies the plugin into your vault and fills in its settings (this folder and
 the Python that ran it). In Obsidian: Settings, Community plugins, turn on **Study loop**. Desktop only.
 
-**Use:** click the graduation cap in the left ribbon. The panel shows:
-- three buttons:
-  - **Update my plan** runs the daily refresh, with no AI and in about a minute;
-  - **Check my attempts** marks the scans you added since last time;
+**Use:** click the graduation cap in the left ribbon. The panel shows, top to bottom:
+- the buttons:
+  - **Update my plan** runs the daily refresh (section 7), with no AI and in about a minute;
+  - **Check my attempts** checks the scans you added since last time;
   - **Practise my gaps** asks which unit, then writes a practice paper aimed at that unit's gap, shaky and untested
-    lectures and opens it. The solutions are linked from inside the paper, so sit it first.
-- one card per unit: the days to the exam, and chips for each gap, shaky and untested lecture (click one to open the
-  knowledge-gaps note);
-- your next study blocks.
+    lectures and opens it. The solutions are linked from inside the paper, so sit it first;
+  - **More...** the toolbox: prepare new lectures, lecture examples as problems, transcribe handwritten notes, word on
+    the street, check what the pipeline reads, the handbook and the notes sheet (draft and print), worked examples by
+    type, and sharing with classmates (a preview, or for real after you confirm). Each says when to use it and
+    whether it uses your AI;
+- **Today**: the block under way, or the next one, with its steps;
+- **Tonight's re-tests**: what to redo in the evening review, from the recall checks of the last 3 days, each a link
+  to its check;
+- **Your units**: the exam countdown, a progress line ("4 of 5 lectures checked, 2 solid, 1 gap to fix") and a chip
+  for each gap and shaky lecture (click one to open its recall note), and **Add a unit**;
+- **Next study blocks**, with the hours planned this week.
 
-While an action runs, a log shows its progress, with a **Stop** button. When it ends, every note it wrote or changed
-is listed as a link. If the AI quota runs out, the panel says so in words: finished work is kept, and the same action
-resumes later.
+While an action runs, a log shows its progress, with a **Stop** button that ends the whole run (the AI agent too), and
+the buttons are off so a second press can't start a second run. When it ends, the panel says what happened in one
+sentence: done (with a note if an optional step, such as the calendar, didn't finish), stopped for now (the AI's quota:
+finished work is kept, press it again after the reset; or a hand-off waiting for your chat AI, with **Open the
+hand-off folder**), or didn't finish, with the reason. Every note it wrote or changed is listed as a link.
 
-**Get started list:** if anything isn't set up, the panel shows the `doctor` checks with their fixes and a **Check
-again** button instead of the cards. All actions are also in the command palette (no default hotkeys). The plugin
+**Get started list:** if anything isn't set up, the panel shows the `doctor` checks with their fixes, **Check again**
+and **Open plugin settings** instead of the cards. If the status can't be read, it says so and offers **Try again**. All actions are also in the command palette (no default hotkeys). The plugin
 makes no network calls itself and stores no secrets: its only settings are two folder paths.
 
 ## 9. The daily loop
 
-1. **Look at today's blocks** (the panel, `00_dashboard/study_plan.md`, or your calendar). Each block says what to do:
-   coverage (a lecture or two), practice (mixed timed problems), or simulation (a full paper).
+1. **Look at today's block** (the panel's Today card, `00_dashboard/study_plan.md`, or your calendar, whose reminder
+   before the day's first block says how to start). Each block says what to do: coverage (a lecture or two), practice
+   (mixed timed problems), or simulation (a full paper).
 2. **Attempt first, on paper.** For coverage: answer the recall prompts with the book closed, numbered like the
    prompts, and scan to `summary_recall/recall_L<n>.pdf`. Then open the slides and fix the gaps in a different colour.
 3. **Log every lost mark** in `practice/error_log.md`.
 4. **Update:** "Check my attempts" (or `pipeline.py mark`), then "Update my plan" (or `pipeline.py refresh`). A good
    recall check ticks the lecture in `00_dashboard/progress.md`; you can also tick by hand.
-5. **Evening review:** redo the "Re-test tonight" items from the day's checks.
+5. **Evening review:** redo the items on the panel's Tonight's re-tests card. Sunday is a rest day by default
+   (except just before an exam): no blocks, no review.
 
 Missed a day? Nothing to clean up: the plan re-spreads the remaining work from now.
 
@@ -255,7 +299,9 @@ results. Results are pseudonymous, and nothing but the count is published below 
 Use this to try another AI agent or someone else's notes without touching your real setup.
 
 1. **A separate world.** Clone the repository to a new folder. Make a new empty vault folder and open it in Obsidian
-   once. Make a coursework folder with one unit folder in it.
+   once. Make a coursework folder with one unit folder in it. A new clone has its own empty `.secrets/`, so it can't
+   reach your real Google Calendar; if you reuse your main clone instead, point `PIPELINE_SECRETS` at an empty folder
+   (and every other location setting at the trial's folders) first.
 2. **A separate config.** Copy `config.example/` to the clone's `config/`, keep one unit, set its `onedrive_folder`.
    In the clone's `.env`: `VAULT_PATH`, `ONEDRIVE_COURSEWORK`, and the AI backend you are testing.
 3. **Sources.** Put two or three lecture PDFs in the unit folder and point `sources.lectures` at them. For someone's
@@ -281,7 +327,11 @@ Use this to try another AI agent or someone else's notes without touching your r
 | A reply "was unusable twice" | The text is saved but not filed; it is tried again on the next run |
 | unit_inputs reports CRITICAL | A lecture is missing or duplicated: fix the `sources` globs before making mocks |
 | The panel shows "Get started" | Follow the fixes listed; press Check again |
-| The panel can't find Python | Set its full path in the plugin settings (a conda environment's `python.exe`) |
+| The panel can't find Python | It looks in this folder's `.venv` and in a conda environment called `pipeline_academic`; otherwise set the full path in the plugin settings |
+| "Update my plan: done. Note: Google Calendar busy times weren't refreshed" | Your Google login expired (it lasts 7 days in testing mode): `python scripts/gcal_sync.py auth --discover --events`. The plan was made with the last saved busy times |
+| "waiting for your chat AI" | Press Open the hand-off folder, upload its files, paste `prompt.md`, save the answer as `reply.md` there, and press the same button again |
+| doctor: "every name in .env is a setting" isn't ready | A name in `.env` isn't a setting: usually a typo. `python scripts/pipeline.py settings` lists the real ones |
+| A command ends with exit code 2 | Stopped on purpose (the AI's quota, or a waiting hand-off): run it again later. 1 means something failed; the FAIL line says what |
 | Something failed in a nightly run | `state/logs/errors.log` has the full traceback of every failure a run survived |
 | "is open in another program" | Close the PDF or file in that program and run again |
 
@@ -293,6 +343,10 @@ Use this to try another AI agent or someone else's notes without touching your r
 | Command | What it does | AI |
 |---|---|---|
 | `pipeline.py doctor / status / refresh / mark / practice` | setup checks; state; daily refresh; mark scans; a new mock | mark, practice |
+| `pipeline.py nightly` | the AI batch: new recall files, examples, transcriptions, checks, exam intel (resumable) | yes |
+| `pipeline.py add-unit` | a new unit from a few answers | no |
+| `pipeline.py tool <name> --unit X` | one toolbox tool (the panel's More...; `status --json` lists them) | some |
+| `pipeline.py settings` | every setting, and which are set (`--env-example` writes `.env.example`) | no |
 | `scaffold_vault.py` | vault structure and unit pages (never overwrites) | no |
 | `unit_inputs.py` | what the system found for each input, and problems | no |
 | `canvas_sync.py` | Canvas marks, feedback, announcements, the module files mirror | no |

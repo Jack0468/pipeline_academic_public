@@ -45,7 +45,8 @@ def test_slides_outside_the_coursework_folder_stay_where_they_are(sandbox, tmp_p
 
 
 def test_without_a_slides_folder_the_unit_gets_one(sandbox):
-    assert add() == 0
+    assert add("--student", "a first-year biology student") == 0
+    assert common.student(common.load_units(["BIOL1007"])[0]) == "a first-year biology student"
     assert (sandbox["onedrive"] / "biol1007" / "lectures").is_dir()
 
 

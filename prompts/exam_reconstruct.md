@@ -1,4 +1,4 @@
-You are reconstructing the {year} final exam for {unit_code} ({unit_name}) at the University of Sydney from a
+You are reconstructing the {year} final exam for {unit_code} ({unit_name}) from a
 student's notes written straight after sitting it. The goal is a faithful practice copy of the real paper, with
 worked solutions, for the student's own revision.
 

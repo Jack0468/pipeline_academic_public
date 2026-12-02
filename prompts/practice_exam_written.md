@@ -1,4 +1,4 @@
-## Written (extended-answer) engineering problems
+## Written (extended-answer) problems
 (Felder & Brent on engineering tests; mark-scheme practice of method marks with follow-through.)
 
 - Test application and analysis, not recall: each problem asks the student to model a situation, choose

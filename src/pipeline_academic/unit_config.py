@@ -20,6 +20,7 @@ UNIT = {
     "required": ["code", "name", "onedrive_folder", "exam"],
     "properties": {
         "code": STR, "name": STR, "session": STR, "results_sheet": STR, "onedrive_folder": STR,
+        "student": STR,      # who the AI writes for, e.g. "a second-year nursing student" (common.student)
         "cp": INT, "eihwam_weight": INT, "confidence": {"type": "integer", "minimum": 1},
         "vault_layout": {"enum": [1, 2]},
         "assumptions": {"type": "object"},

@@ -29,7 +29,7 @@ Do this:
     a recall: verdict **not attempted** (`missing`), with the fix "from notes: <what to learn>", even if the
     content is right. Say so in its line.
 - Be precise about misconceptions: quote the wrong statement, say why it's wrong, and give the
-  correct statement with its slide page. Be strict about physics: a correct conclusion reached by
+  correct statement with its slide page. Be strict about the subject: a correct conclusion reached by
   a wrong reason is partial or wrong. Don't nitpick handwriting or wording.
 - Note anything extra the student wrote that wasn't asked, if it's wrong.
 

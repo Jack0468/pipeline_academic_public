@@ -446,6 +446,20 @@ def no_emoji(text: str) -> str:
     return EMOJI.sub("", text).replace(" · min", " min")
 
 
+def student(u: dict) -> str:
+    """Who the prompts write for: the unit's `student:` line, else PIPELINE_STUDENT, else 'a university student'
+    (for example 'a second-year nursing student at Monash University')."""
+    import os
+    return str(u.get("student") or os.environ.get("PIPELINE_STUDENT") or "a university student").strip()
+
+
+def exam_length(u: dict) -> str:
+    """'a 2 h exam', 'a 1 h 30 min exam', 'a 45 min exam' (writing time)."""
+    w = int(u["exam"].get("writing_min", 120))
+    h, m = divmod(w, 60)
+    return "a " + (f"{h} h" + (f" {m} min" if m else "") if h else f"{m} min") + " exam"
+
+
 def fill(template: str, **values) -> str:
     """Replace {name} placeholders without touching LaTeX braces like G_{dB}."""
     for k, v in values.items():

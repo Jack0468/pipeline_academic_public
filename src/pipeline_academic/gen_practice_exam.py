@@ -45,6 +45,7 @@ from pipeline_academic.common import (
     fill,
     intel_block,
     md_section,
+    student,
     unit_path,
     work_units,
 )
@@ -333,7 +334,7 @@ def prepare(u: dict, args) -> Prepared | None:
 def mock_base(u: dict, n: int, seed: int, research: str, avoid: str) -> dict:
     """The fields every writer prompt fills in."""
     ex = u["exam"]
-    return dict(n=n, unit_code=u["code"], unit_name=u["name"], seed=seed,
+    return dict(n=n, unit_code=u["code"], unit_name=u["name"], seed=seed, student=student(u),
                 reading_min=ex.get("reading_min", 10), writing_min=ex.get("writing_min", 120),
                 conditions=ex.get("conditions", ""), materials="; ".join(ex.get("materials") or []),
                 format=(ex.get("format") or "").strip() or "(none)",

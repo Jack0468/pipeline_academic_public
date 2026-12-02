@@ -203,7 +203,8 @@ class AddUnitModal extends Modal {
   }
   onOpen() {
     this.titleEl.setText("Add a unit");
-    const v = { code: "", name: "", exam: "", writing: "120", reading: "10", notes: "closed", sheets: "1", slides: "", marks: "" };
+    const v = { code: "", name: "", exam: "", writing: "120", reading: "10", notes: "closed", sheets: "1", slides: "",
+      marks: "", student: "" };
     const el = this.contentEl;
     const text = (name: string, desc: string, key: keyof typeof v, placeholder = "", type = "text") =>
       new Setting(el).setName(name).setDesc(desc).addText((c) => {
@@ -227,6 +228,8 @@ class AddUnitModal extends Modal {
     text("Slides folder", "The folder with this unit's lecture slides (PDFs; subfolders count). Leave empty to get a " +
       "folder to put them in.", "slides", "C:\\Users\\you\\OneDrive\\uni\\BIOL1007\\Lectures");
     text("Total marks (optional)", "Sets the exam pace; leave empty if you don't know.", "marks", "100", "number");
+    text("What you study (optional)", "So the questions are pitched at you, for example 'a second-year nursing " +
+      "student'.", "student", "a first-year biology student");
     const row = el.createDiv({ cls: "study-loop-actions" });
     const go = row.createEl("button", { text: "Add the unit", cls: "mod-cta" });
     row.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
@@ -237,6 +240,7 @@ class AddUnitModal extends Modal {
       if (v.notes === "sheet") args.push("--sheets", v.sheets || "1");
       if (v.slides) args.push("--slides", v.slides);
       if (v.marks) args.push("--marks", v.marks);
+      if (v.student) args.push("--student", v.student);
       go.disabled = true;
       const { answer, log } = await this.plugin.call(args, () => {}, true);
       go.disabled = false;

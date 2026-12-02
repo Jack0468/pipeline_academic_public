@@ -63,7 +63,8 @@ def unit_yaml(a, folder: str, lectures: str) -> str:
         exam["notes_sheet"] = sheet.format(n=a.sheets)
     if a.format:
         exam["format"] = a.format
-    doc = {"code": a.code, "name": a.name, "session": session_of(datetime.fromisoformat(a.exam)),
+    doc = {"code": a.code, "name": a.name, **({"student": a.student} if a.student else {}),
+           "session": session_of(datetime.fromisoformat(a.exam)),
            "onedrive_folder": folder, "vault_layout": 2, "confidence": 3, "exam": exam,
            "sources": {"lectures": [lectures]}}
     head = ("# Written by `pipeline.py add-unit` (the panel's Add a unit). Edit freely: config.example/units/ shows\n"
@@ -84,6 +85,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--marks", type=float, help="the paper's total marks, if you know them (sets the exam pace)")
     ap.add_argument("--format", help='the paper\'s format, e.g. "20 multiple choice, 4 short answer"')
     ap.add_argument("--slides", type=Path, help="the folder with the unit's lecture slides")
+    ap.add_argument("--student", help='who the AI writes for, e.g. "a second-year nursing student"')
     ap.add_argument("--force", action="store_true", help="replace an existing config for this unit")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
     a = ap.parse_args(argv)

@@ -35,66 +35,118 @@ def check(name: str, ok: bool, fix: str = "", level: str = "fail") -> dict:
     return {"check": name, "status": "ok" if ok else level, "fix": "" if ok else fix}
 
 
-def doctor() -> list[dict]:
-    """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
+BACKENDS = ("api", "agy", "command", "handoff")
+
+
+def _package_checks() -> list[dict]:
     out = [check("Python 3.10 or newer", sys.version_info >= (3, 10), "Install Python 3.12 (python.org), then "
                  "run the command again with it.")]
-    for mod, what in (
-        ("yaml", "pyyaml"),
-        ("openpyxl", "openpyxl"),
-        ("pymupdf", "pymupdf"),
-        ("dotenv", "python-dotenv"),
-    ):
+    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pymupdf", "pymupdf"),
+                      ("dotenv", "python-dotenv")):
         out.append(check(f"package {what}", importlib.util.find_spec(mod) is not None,
                          f"Install it: python -m pip install {what}"))
-    if any(c["status"] != "ok" for c in out):
-        return out                                    # the rest needs the packages
-    from pipeline_academic import paths
+    return out
+
+
+def _unit_config_problems(units: list[Path]) -> list[str]:
+    """The unit config files with problems, each with the first one (a file that isn't YAML at all included)."""
+    import yaml
+
+    from pipeline_academic import common, unit_config
+    bad = []
+    for p in units:
+        try:
+            probs = unit_config.problems(common.load_yaml(p) or {})
+        except yaml.YAMLError as e:
+            mark = getattr(e, "problem_mark", None)
+            probs = [f"not valid YAML{f' (line {mark.line + 1})' if mark else ''}"]
+        if probs:
+            bad.append(f"{p.name}: {probs[0]}")
+    return bad
+
+
+def _config_checks(paths) -> list[dict]:
     units = sorted((paths.CONFIG / "units").glob("*.yaml"))
-    out.append(check("your config folder", paths.CONFIG.is_dir(),
-                     f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
-                     f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"))
-    out.append(check("at least one unit", bool(units),
-                     "Add one file per unit to config/units/ (config.example/units/ shows every field)."))
+    out = [check("your config folder", paths.CONFIG.is_dir(),
+                 f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
+                 f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"),
+           check("at least one unit", bool(units),
+                 "Add one file per unit to config/units/ (config.example/units/ shows every field).")]
     if units:
-        from pipeline_academic import common, unit_config
-        bad = [p.name for p in units if unit_config.problems(common.load_yaml(p))]
-        out.append(check("unit configs are valid", not bad, "Fix " + ", ".join(bad) + ": run `python scripts/"
-                         "pipeline.py status` to see each problem."))
-    out.append(check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
-                     f"Looked in: {paths.VAULT}"))
-    out.append(check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
-                     "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn"))
-    backend = os.environ.get("GEMINI_BACKEND", "api").lower()
+        bad = _unit_config_problems(units)
+        out.append(check("unit configs are valid", not bad, "Fix " + "; ".join(bad[:3])
+                         + (f" (and {len(bad) - 3} more)" if len(bad) > 3 else "")))
+    out.append(check("your study plan settings", (paths.CONFIG / "study_plan.yaml").exists(),
+                     "Optional: without config/study_plan.yaml the planner uses the example's study hours. Copy "
+                     "config.example/study_plan.yaml there to choose your own.", level="warn"))
+    if units and not any(c["status"] == "fail" for c in out):
+        from pipeline_academic import common, marks
+        why = marks.results_problem(common.load_yaml(paths.CONFIG / "targets.yaml")
+                                    if (paths.CONFIG / "targets.yaml").exists() else {}, common.load_units())
+        out.append(check("marks from a results workbook", not why, f"Optional: {why}. Without it the plan gives "
+                         "every unit the same weight.", level="warn"))
+    return out
+
+
+def _folder_checks(paths) -> list[dict]:
+    return [check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
+                  f"Looked in: {paths.VAULT}"),
+            check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
+                  "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn")]
+
+
+def _agy_checks() -> list[dict]:
+    found = shutil.which("agy") or shutil.which("agy.exe")
+    out = [check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
+                 "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn")]
+    if found:
+        from pipeline_academic import gemini
+        offered = gemini.agy_models()
+        out.append(check("AI: agy is logged in and lists its models", offered is not None,
+                         "Run `agy` once and log in with your Google account.", level="warn"))
+        if offered:
+            out.append(check(f"AI: agy offers the model {gemini.AGY_MODEL}", gemini.AGY_MODEL in offered,
+                             f"agy renamed its models: set AGY_MODEL in .env to one of `agy models`, for "
+                             f"example {gemini.agy_fallback(gemini.AGY_MODEL, offered)} (until then the "
+                             f"pipeline uses that one and warns).", level="warn"))
+    return out
+
+
+def _ai_checks(backend: str) -> list[dict]:
+    if backend not in BACKENDS:
+        return [check(f"AI: GEMINI_BACKEND={backend}", False, f"GEMINI_BACKEND must be one of {', '.join(BACKENDS)}: "
+                      "fix it in .env (docs/USER_GUIDE.md, section 5).")]
     if backend == "command":
         from pipeline_academic.ai import agents
         try:
             name, cmd = agents.command()
         except RuntimeError as e:
             name, cmd = "agent", [str(e)]
-        out.append(check(f"AI: agent command ({name})", agents.found(), f"Install {cmd[0]} and log in, or set "
-                         "AI_AGENT (claude, codex, gemini) or AI_COMMAND in .env (docs/USER_GUIDE.md).", level="warn"))
-    elif backend == "handoff":
-        out.append(check("AI: hand-off (you paste each task into a chat)", True))
-    elif backend == "agy":
-        found = shutil.which("agy") or shutil.which("agy.exe")
-        out.append(check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
-                         "GEMINI_SETUP.md), or set GEMINI_BACKEND=api with a key.", level="warn"))
-        if found:
-            from pipeline_academic import gemini
-            offered = gemini.agy_models()
-            out.append(check("AI: agy is logged in and lists its models", offered is not None,
-                             "Run `agy` once and log in with your Google account.", level="warn"))
-            if offered:
-                out.append(check(f"AI: agy offers the model {gemini.AGY_MODEL}", gemini.AGY_MODEL in offered,
-                                 f"agy renamed its models: set AGY_MODEL in .env to one of `agy models`, for "
-                                 f"example {gemini.agy_fallback(gemini.AGY_MODEL, offered)} (until then the "
-                                 f"pipeline uses that one and warns).", level="warn"))
-    else:
-        out.append(check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
-                         "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still "
-                         "work; marking and new practice don't.", level="warn"))
-    return out
+        return [check(f"AI: agent command ({name})", agents.found(), f"Install {cmd[0]} and log in, or set "
+                      "AI_AGENT (claude, codex, gemini) or AI_COMMAND in .env (docs/USER_GUIDE.md).", level="warn")]
+    if backend == "handoff":
+        return [check("AI: hand-off (you paste each task into a chat)", True)]
+    if backend == "agy":
+        return _agy_checks()
+    try:
+        has_sdk = importlib.util.find_spec("google.genai") is not None
+    except ModuleNotFoundError:
+        has_sdk = False
+    return [check("package google-genai (for the Gemini API)", has_sdk,
+                  "Install it: python -m pip install google-genai", level="warn"),
+            check("AI: Gemini API key", bool(os.environ.get("GEMINI_API_KEY")),
+                  "Put GEMINI_API_KEY in .env (docs/GEMINI_SETUP.md). Without AI, refresh and status still work; "
+                  "marking and new practice don't.", level="warn")]
+
+
+def doctor() -> list[dict]:
+    """Setup checks, cheapest first. Never prints a secret or a path's contents, only whether things exist."""
+    out = _package_checks()
+    if any(c["status"] != "ok" for c in out):
+        return out                                    # the rest needs the packages
+    from pipeline_academic import paths
+    out += _config_checks(paths) + _folder_checks(paths)
+    return out + _ai_checks(os.environ.get("GEMINI_BACKEND", "api").lower())
 
 
 # --- status --------------------------------------------------------------------------------------------------

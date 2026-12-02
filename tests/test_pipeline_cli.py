@@ -96,3 +96,25 @@ def test_a_step_runs_as_a_module_and_its_notes_are_caught(capsys):
     code, notes = pipeline.run_script("unit_inputs", ["--help"], echo=False)
     assert code == 0 and notes == []
     assert "usage" in capsys.readouterr().err.lower()
+
+
+def test_doctor_reports_broken_yaml_instead_of_crashing(sandbox):
+    (sandbox["config"] / "units" / "2099_x_bad.yaml").write_text("code: [unclosed\nname: x\n", "utf-8")
+    rows = {c["check"]: c for c in pipeline.doctor()}
+    row = rows["unit configs are valid"]
+    assert row["status"] == "fail" and "2099_x_bad.yaml: not valid YAML (line" in row["fix"]
+
+
+def test_doctor_names_an_unknown_backend(sandbox, monkeypatch):
+    monkeypatch.setenv("GEMINI_BACKEND", "chatgpt")
+    rows = {c["check"]: c for c in pipeline.doctor()}
+    row = rows["AI: GEMINI_BACKEND=chatgpt"]
+    assert row["status"] == "fail" and "api, agy, command, handoff" in row["fix"]
+
+
+def test_doctor_explains_the_optional_settings(unit_cfg, monkeypatch):
+    monkeypatch.setenv("GEMINI_BACKEND", "handoff")
+    rows = {c["check"]: c for c in pipeline.doctor()}
+    assert rows["your study plan settings"]["status"] == "warn"
+    assert rows["marks from a results workbook"]["status"] == "warn"
+    assert "same weight" in rows["marks from a results workbook"]["fix"]

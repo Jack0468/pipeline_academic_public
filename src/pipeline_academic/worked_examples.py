@@ -29,6 +29,7 @@ from datetime import datetime
 from pathlib import Path
 
 from pipeline_academic import gemini, mock_writer, pdf_tools, unit_inputs
+from pipeline_academic.ai.backend import with_retries
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -36,11 +37,11 @@ from pipeline_academic.common import (
     TZ,
     fill,
     intel_block,
+    md_section,
     no_emoji,
     unit_path,
     work_units,
 )
-from pipeline_academic.gen_practice_exam import _section, with_retries
 from pipeline_academic.pace_recall import pace
 from pipeline_academic.pdf_tools import math_problems
 
@@ -66,7 +67,7 @@ def context(u, inp) -> tuple[list[Path], list[str]]:
     ]
     notes = []
     for p in inp.recall:
-        body = _section(p.read_text("utf-8"), "Notes-sheet candidates")
+        body = md_section(p.read_text("utf-8"), "Notes-sheet candidates")
         if body:
             notes.append(f"### {p.stem}\n" + re.sub(r"\[\[[^|\]]*\|([^\]]*)\]\]", r"\1", body))
     if notes:

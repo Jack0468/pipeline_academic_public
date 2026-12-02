@@ -36,7 +36,7 @@ from pathlib import Path
 
 from pipeline_academic import diag, gemini, knowledge_gaps, mock_log, mock_writer, outcome, unit_inputs
 from pipeline_academic.ai import tasks
-from pipeline_academic.ai.backend import retrying, with_retries  # noqa: F401  (with_retries: also imported from here by others)
+from pipeline_academic.ai.backend import retrying, with_retries
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -66,7 +66,6 @@ OWN_NOTE = ("STUDENT'S OWN SUBMITTED WORK (typed answer sheets, assignment submi
             "test exactly that skill again, in a new context. Files: {names}")
 
 
-_section = md_section
 
 
 def weak_points(u, limit: int = 14000) -> str:
@@ -100,7 +99,7 @@ def weak_points(u, limit: int = 14000) -> str:
     for p in sorted(unit_path(u, "practice_checks").glob("*.md")) + sorted(unit_path(u, "recall_checks").glob("*.md")):
         md = p.read_text("utf-8")
         for h in ("Habits to fix", "Misconceptions to fix"):
-            habits += [f"{x.strip()} ({p.stem})" for x in _section(md, h).splitlines() if x.strip().startswith("-")]
+            habits += [f"{x.strip()} ({p.stem})" for x in md_section(md, h).splitlines() if x.strip().startswith("-")]
     if habits:
         out += ["", "Habits and misconceptions from marked attempts:"] + habits
     text = "\n".join(out)

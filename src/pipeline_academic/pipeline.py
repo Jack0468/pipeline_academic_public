@@ -130,10 +130,15 @@ def _config_checks(paths) -> list[dict]:
 
 
 def _folder_checks(paths) -> list[dict]:
+    from pipeline_academic import settings
+    unknown = settings.unknown_in_env()
     return [check("your vault", paths.VAULT.is_dir(), f"Set VAULT_PATH in .env to your Obsidian vault folder. "
                   f"Looked in: {paths.VAULT}"),
             check("your coursework folder", paths.ONEDRIVE_COURSEWORK.is_dir(),
-                  "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn")]
+                  "Set ONEDRIVE_COURSEWORK in .env to the folder with one subfolder per unit.", level="warn"),
+            check("every name in .env is a setting", not unknown,
+                  f"Not settings (a typo?): {', '.join(unknown[:5])}. `python scripts/pipeline.py settings` lists "
+                  "them; another tool's keys can stay.", level="warn")]
 
 
 def _agy_checks() -> list[dict]:
@@ -460,6 +465,9 @@ def main(argv: list[str] | None = None) -> int:
     if args[:1] == ["add-unit"]:                     # its own questions (add_unit.py)
         from pipeline_academic import add_unit
         return add_unit.main(args[1:])
+    if args[:1] == ["settings"]:                     # every setting (settings.REGISTRY)
+        from pipeline_academic import settings
+        return settings.main(args[1:])
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly", "tool"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")

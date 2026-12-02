@@ -68,3 +68,38 @@ def test_diag_records_the_traceback(sandbox):
         diag.record("canvas_sync", e)
     log = (sandbox["state"] / "logs" / "errors.log").read_text("utf-8")
     assert "canvas_sync" in log and "ValueError: odd course" in log and "Traceback" in log
+
+
+def test_env_example_is_generated_from_the_registry():
+    """One list of settings (review 2026-12-02: .env.example missed 15 of them). Regenerate after a change:
+    python scripts/pipeline.py settings --env-example > .env.example"""
+    example = (Path(__file__).parents[1] / ".env.example").read_text("utf-8")
+    assert example == settings.env_example()
+
+
+def test_every_variable_the_code_reads_is_a_declared_setting():
+    import re
+    read = set()
+    for p in PKG.rglob("*.py"):
+        read |= set(re.findall(r"os\.environ(?:\.get\(|\[)\s*\"([A-Z_][A-Z0-9_]*)\"", p.read_text("utf-8")))
+    assert read - settings.names() - settings.SYSTEM == set()
+
+
+def test_a_name_in_env_that_isnt_a_setting_is_flagged(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("GEMINI_BACKEN=agy\nVAULT_PATH=x\nexport OTHER_TOOL_KEY=y\n# AI_AGENT=claude\nOneDrive=z\n", "utf-8")
+    assert settings.unknown_in_env(env) == ["GEMINI_BACKEN", "OTHER_TOOL_KEY"]
+
+
+def test_a_second_env_file_is_read_when_named(tmp_path, monkeypatch):
+    main, extra = tmp_path / ".env", tmp_path / "keys.env"
+    main.write_text(f"PIPELINE_EXTRA_ENV={extra}\n", "utf-8")
+    extra.write_text("PA_TEST_KEY=from_extra\n", "utf-8")
+    monkeypatch.setattr(settings, "ENV_FILES", [main])
+    monkeypatch.setattr(settings, "_loaded", False)
+    monkeypatch.delenv("PIPELINE_EXTRA_ENV", raising=False)
+    monkeypatch.delenv("PA_TEST_KEY", raising=False)
+    assert settings.load_env() == [main, extra]
+    import os
+    assert os.environ["PA_TEST_KEY"] == "from_extra"
+    monkeypatch.delenv("PA_TEST_KEY")

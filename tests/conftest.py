@@ -33,6 +33,7 @@ for _var in ("SHARE_PATH", "SHARE_INBOX", "OneDriveCommercial", "OneDrive", "One
     os.environ.pop(_var, None)
 os.environ["PEER_HOME"] = str(SANDBOX / "peer_home")
 os.environ["AI_RETRY_WAIT_S"] = "0"     # retried fake failures don't sleep
+os.environ["PIPELINE_EXTRA_ENV"] = ""   # never the author's shared key file
 
 from pipeline_academic import paths  # noqa: E402  (after the environment is set, on purpose)
 

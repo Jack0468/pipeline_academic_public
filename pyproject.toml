@@ -20,7 +20,8 @@ dependencies = ["pyyaml", "python-dotenv", "openpyxl", "pypdf", "pymupdf", "tzda
 ai = ["google-genai"]
 google = ["google-api-python-client", "google-auth-oauthlib"]
 canvas = ["beautifulsoup4"]
-dev = ["pytest", "ruff"]
+# the suite also tests the outline parser (bs4); the Google and Gemini parts are tested with fakes
+dev = ["pytest", "ruff", "beautifulsoup4"]
 
 [project.scripts]
 pipeline-academic = "pipeline_academic.__main__:main"

@@ -18,4 +18,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+*.egg-info/
+.venv/
+build/
+dist/
 *.log

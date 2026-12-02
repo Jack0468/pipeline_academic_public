@@ -1,0 +1,46 @@
+# Your data, the AI, and your university's rules
+
+## What stays on your machine
+
+The code is public; nothing of yours is in it. Your notes, recall files, checks, marks, settings and logins live in
+your vault and in files beside the code that are never committed (`.env`, `config/`, `state/`, `.secrets/`). Every
+commit to this project is scanned for personal data. The Obsidian panel makes no network calls itself.
+
+## What leaves your machine, and to whom
+
+Only when a task uses the AI, and only that task's inputs:
+
+| Backend | What is sent | To |
+|---|---|---|
+| `handoff` | nothing by the pipeline: you upload the task's files to the chat you chose | that chat's provider |
+| `command` | the task's files are copied into a folder the agent reads | the agent's provider (Anthropic, OpenAI, Google) |
+| `agy` | the task's files and prompt | Google (your AI Pro account) |
+| `api` | the task's files and prompt | Google (the Gemini API) |
+
+A task's inputs are what it needs: for preparing a lecture, that lecture's slides; for checking an attempt, your
+scanned attempt, the lecture's slides and its recall file; for a practice paper, the unit's slides, tutorials and
+your own record of what you got wrong. Nothing else is sent, and never your marks, your `.env` or your login.
+
+**Whether the provider may learn from what you send depends on your plan, not on this tool.** As a rule of thumb, free
+consumer tiers may use your content to improve their models and paid or education plans usually don't. Check the
+current terms of the plan you use (for example, the Gemini API's free and paid tiers differ). A university's own AI
+(such as an education plan your university provides) usually has the strictest terms: prefer it when you have it.
+
+**Sharing with classmates** (optional, [SHARING.md](SHARING.md)) copies only study material you choose to a folder
+you share with the people you invite. Your marks, your own notes and your error log never go there, and the export
+refuses to write a file that still contains your student ID, your email or your name.
+
+## Using AI with your studies, honestly
+
+- **For study, not for assessed work.** The pipeline makes practice material and checks practice attempts. Don't use
+  it on anything you'll hand in, and never paste an assignment or a real exam question into it.
+- **Check your unit's rules.** Universities set AI rules per assessment (some allow AI, some forbid it, some ask you to
+  declare it); your unit outline and assessment instructions say which. Study material for yourself is usually fine;
+  if in doubt, ask your coordinator.
+- **Lecture slides** belong to whoever made them. Using them for your own study is what they are for; check your
+  university's rules before uploading them to an AI service, and never share them beyond the people the course
+  already shares them with.
+- **The AI can be wrong.** Every check links the slide page it relied on: if a verdict looks wrong, the slide is the
+  authority. Practice papers' solutions are checked by a second AI pass, which still isn't the same as a person.
+- **Attempt first.** The design keeps the AI to checking and to hints, because doing the work yourself is what
+  builds the understanding the exam tests ([IDEAS_RESEARCH.md](IDEAS_RESEARCH.md)).

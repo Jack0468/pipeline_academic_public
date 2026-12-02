@@ -1,0 +1,69 @@
+// What the panel says, kept apart from Obsidian so it can be tested (test/view_model.test.mjs). main.ts draws it.
+import type { Answer } from "./runner";
+
+export const ACTIONS = {
+  refresh: { label: "Update my plan", busy: "Updating your plan", ai: false },
+  mark: { label: "Check my attempts", busy: "Checking your attempts", ai: true },
+  practice: { label: "Practise my gaps", busy: "Writing a practice paper on your gaps", ai: true },
+} as const;
+export type Action = keyof typeof ACTIONS;
+
+export type Status = "gap" | "shaky" | "untested" | "solid";
+export interface Unit {
+  code: string;
+  name: string;
+  days_to_exam: number;
+  sat: boolean;
+  gaps?: Record<Status, string[]>;
+  gaps_note?: string;
+}
+
+export interface Result {
+  kind: "done" | "stopped" | "failed";
+  text: string;
+  handoff?: string | null;
+}
+
+/** "1 day", "3 days". */
+export function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** The result of an action in one sentence: what happened and what to do next. */
+export function summary(action: Action, answer: Answer | null, log: string[] = []): Result {
+  const label = ACTIONS[action].label;
+  if (!answer) return { kind: "failed", text: `${label}: it stopped before it finished. The log says why.` };
+  const outcome = answer.outcome ?? (answer.ok ? "done" : "failed");      // (an older pipeline has no outcome)
+  const why = (answer.message ?? []).find((m) => m.trim()) ?? "";
+  if (outcome === "done") return { kind: "done", text: `${label}: done.` };
+  if (outcome === "stopped") {
+    if (answer.handoff) {
+      return { kind: "stopped", handoff: answer.handoff, text: `${label}: waiting for your chat AI. Open the hand-off ` +
+        `folder, paste the task into the chat, save the answer as reply.md there, then press ${label} again.` };
+    }
+    return { kind: "stopped", text: "AI quota used up for now: everything finished is kept. Press " +
+      `${label} again after it resets.` };
+  }
+  const steps = ((answer.steps as { step: string; ok: boolean }[] | undefined) ?? []).filter((s) => !s.ok);
+  const where = why || (steps.length ? `a problem in ${steps.map((s) => s.step).join(", ")}` : log.slice(-1)[0] ?? "");
+  return { kind: "failed", text: `${label}: ${where.replace(/^\s*(FAIL|STOPPED)\s*:?\s*/, "") || "a step failed"}. ` +
+    "The log has the details." };
+}
+
+/** The line under a unit's name: progress first, then what is left, never a wall of deficits. */
+export function progressLine(gaps: Record<Status, string[]> | undefined): string {
+  if (!gaps) return "No lecture check yet: press Update my plan.";
+  const n = (s: Status) => gaps[s]?.length ?? 0;
+  const total = n("gap") + n("shaky") + n("untested") + n("solid");
+  const checked = total - n("untested");
+  if (!total) return "No lectures found yet: Check setup shows where the slides are looked for.";
+  if (!checked) return `${plural(total, "lecture")}, none checked yet: answer one lecture's recall prompts on ` +
+    "paper and scan it to start.";
+  return `${checked} of ${plural(total, "lecture")} checked · ${n("solid")} solid` +
+    (n("gap") ? ` · ${plural(n("gap"), "gap")} to fix` : "") + (n("shaky") ? ` · ${n("shaky")} shaky` : "");
+}
+
+/** "Exam today", "Exam tomorrow", "Exam in 12 days". */
+export function examLine(days: number): string {
+  return days <= 0 ? "Exam today" : days === 1 ? "Exam tomorrow" : `Exam in ${days} days`;
+}

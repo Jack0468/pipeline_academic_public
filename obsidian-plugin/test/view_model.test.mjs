@@ -1,0 +1,60 @@
+// Tests of what the panel says (no Obsidian needed): `npm test`.
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import test from "node:test";
+
+const require = createRequire(import.meta.url);
+const vm = require("./out/view_model.cjs");
+
+test("a finished action says done", () => {
+  assert.deepEqual(vm.summary("refresh", { command: "refresh", ok: true, outcome: "done" }),
+    { kind: "done", text: "Update my plan: done." });
+});
+
+test("a waiting hand-off says what to do and where, not 'failed'", () => {
+  const r = vm.summary("mark", { command: "mark", ok: false, outcome: "stopped", handoff: "C:/h/abc",
+    message: ["STOPPED: hand-off written to C:/h/abc: paste the prompt"] });
+  assert.equal(r.kind, "stopped");
+  assert.equal(r.handoff, "C:/h/abc");
+  assert.match(r.text, /waiting for your chat AI.*reply\.md.*Check my attempts again/);
+});
+
+test("a quota stop is a stop, read from the outcome, not from the word quota in the log", () => {
+  const r = vm.summary("practice", { command: "practice", ok: false, outcome: "stopped", message: ["STOPPED: daily AI quota"] });
+  assert.equal(r.kind, "stopped");
+  assert.match(r.text, /quota used up/);
+  const ok = vm.summary("mark", { command: "mark", ok: true, outcome: "done" }, ["a note about quota"]);
+  assert.equal(ok.kind, "done");                                   // the old regex called this a quota stop
+});
+
+test("a failure says why, from the engine's own line", () => {
+  const r = vm.summary("mark", { command: "mark", ok: false, outcome: "failed",
+    message: ["FAIL ABCD1003 recall_L1.pdf: agent crashed"] });
+  assert.equal(r.kind, "failed");
+  assert.equal(r.text, "Check my attempts: ABCD1003 recall_L1.pdf: agent crashed. The log has the details.");
+  assert.equal(vm.summary("mark", null).kind, "failed");
+});
+
+test("an older pipeline without an outcome still works", () => {
+  assert.equal(vm.summary("refresh", { command: "refresh", ok: true }).kind, "done");
+  const r = vm.summary("refresh", { command: "refresh", ok: false, steps: [{ step: "marks", ok: false }] });
+  assert.match(r.text, /a problem in marks/);
+});
+
+test("the unit line shows progress first and never says 'nothing tested' when lectures are solid", () => {
+  const g = (gap, shaky, untested, solid) => ({ gap, shaky, untested, solid });
+  assert.equal(vm.progressLine(g([], [], [], ["L1", "L2"])), "2 of 2 lectures checked · 2 solid");
+  assert.equal(vm.progressLine(g(["L3"], ["L4"], ["L5"], ["L1", "L2"])),
+    "4 of 5 lectures checked · 2 solid · 1 gap to fix · 1 shaky");
+  assert.match(vm.progressLine(g([], [], ["L1", "L2", "L3"], [])), /^3 lectures, none checked yet/);
+  assert.match(vm.progressLine(g([], [], [], [])), /No lectures found yet/);
+  assert.match(vm.progressLine(undefined), /press Update my plan/);
+});
+
+test("plurals and exam days are words a person would write", () => {
+  assert.equal(vm.plural(1, "day"), "1 day");
+  assert.equal(vm.plural(3, "day"), "3 days");
+  assert.equal(vm.examLine(0), "Exam today");
+  assert.equal(vm.examLine(1), "Exam tomorrow");
+  assert.equal(vm.examLine(12), "Exam in 12 days");
+});

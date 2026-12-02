@@ -1,7 +1,9 @@
 // Study loop: one panel and three actions for pipeline_academic (docs/FRONTEND_OPTIONS.md, "Design of the plugin").
-// All the work happens in the Python pipeline; this file only runs it and shows the result.
+// All the work happens in the Python pipeline; this file only runs it and shows the result. The wording lives in
+// view_model.ts (tested without Obsidian).
 import { App, ItemView, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf } from "obsidian";
-import { Answer, Run, findPython, pipelineScript, run } from "./runner";
+import { Answer, Found, Run, findPython, pipelineScript, run } from "./runner";
+import { ACTIONS, Action, Unit, examLine, plural, progressLine, summary } from "./view_model";
 
 const VIEW = "study-loop-panel";
 
@@ -11,27 +13,13 @@ interface Settings {
 }
 const DEFAULTS: Settings = { pythonPath: "", pipelineFolder: "" };
 
-interface Unit {
-  code: string;
-  name: string;
-  days_to_exam: number;
-  sat: boolean;
-  gaps?: Record<"gap" | "shaky" | "untested" | "solid", string[]>;
-  gaps_note?: string;
-}
 interface Block { title: string; start: string; end: string }
 interface Check { check: string; status: "ok" | "warn" | "fail"; fix: string }
 
-const ACTIONS = {
-  refresh: { label: "Update my plan", busy: "Updating your plan", ai: false },
-  mark: { label: "Check my attempts", busy: "Checking your attempts", ai: true },
-  practice: { label: "Practise my gaps", busy: "Writing a practice paper on your gaps", ai: true },
-} as const;
-type Action = keyof typeof ACTIONS;
-
 export default class StudyLoop extends Plugin {
   settings: Settings = { ...DEFAULTS };
-  current: Run | null = null;
+  current: Run | null = null;             // the running action (one at a time); status and doctor may run beside it
+  private python: { key: string; found: Found | null } | null = null;
 
   async onload() {
     this.settings = { ...DEFAULTS, ...(await this.loadData()) };
@@ -50,6 +38,7 @@ export default class StudyLoop extends Plugin {
   }
 
   async saveSettings() {
+    this.python = null;                   // a new folder or Python path: look again
     await this.saveData(this.settings);
   }
 
@@ -69,35 +58,48 @@ export default class StudyLoop extends Plugin {
     return v instanceof StudyPanel ? v : null;
   }
 
-  /** Python and the pipeline script, or a message that says what to set. */
-  locate(): { python: string[]; script: string } | string {
-    const script = pipelineScript(this.settings.pipelineFolder);
-    if (!script) return "Set the pipeline folder in this plugin's settings (the folder with scripts/pipeline.py).";
-    const python = findPython(this.settings.pythonPath);
-    if (!python) return "Python 3.10 or newer wasn't found. Install it, or set its path in this plugin's settings.";
-    return { python, script };
+  openSettings() {
+    const setting = (this.app as unknown as { setting?: { open(): void; openTabById(id: string): void } }).setting;
+    if (!setting) return new Notice("Open Settings, then Study loop, to set it up.");
+    setting.open();
+    setting.openTabById(this.manifest.id);
   }
 
-  /** Runs a pipeline command; the log streams to the panel. */
-  async call(args: string[], onLine: (l: string) => void = () => {}): Promise<{ answer: Answer | null; log: string[] }> {
+  /** Python (looked for once, then remembered) and the pipeline script, or a message that says what to set. */
+  locate(): { python: string[]; script: string } | string {
+    const script = pipelineScript(this.settings.pipelineFolder);
+    if (!script) return "Set the pipeline folder in this plugin's settings: the folder with scripts/pipeline.py.";
+    const key = `${this.settings.pythonPath}|${this.settings.pipelineFolder}`;
+    if (this.python?.key !== key) this.python = { key, found: findPython(this.settings.pythonPath, this.settings.pipelineFolder) };
+    const found = this.python.found;
+    if (!found) return "Python 3.10 or newer wasn't found. Install it, or set its path in this plugin's settings.";
+    return { python: found.cmd, script };
+  }
+
+  /** Runs a pipeline command; the log streams to `onLine`. An action runs alone (`exclusive`); a look at the status
+   * or the setup never waits for it, so opening the panel during a run still shows your units. */
+  async call(args: string[], onLine: (l: string) => void = () => {}, exclusive = false):
+      Promise<{ answer: Answer | null; log: string[] }> {
     const where = this.locate();
-    if (typeof where === "string") {
-      new Notice(where, 10000);
-      return { answer: null, log: [where] };
-    }
-    if (this.current) {
+    if (typeof where === "string") return { answer: null, log: [where] };
+    if (exclusive && this.current) {
       new Notice("Something is already running: wait for it, or press Stop in the study panel.");
-      return { answer: null, log: [] };
+      return { answer: null, log: ["busy"] };
     }
-    this.current = run(where.python, where.script, args, onLine);
+    const r = run(where.python, where.script, args, onLine);
+    if (!exclusive) return r.done;
+    this.current = r;
+    this.panel()?.setBusy(true);
     try {
-      return await this.current.done;
+      return await r.done;
     } finally {
       this.current = null;
+      this.panel()?.setBusy(false);
     }
   }
 
   async act(action: Action) {
+    if (this.current) return new Notice("Something is already running: wait for it, or press Stop in the study panel.");
     let args: string[] = [action];
     if (action === "practice") {
       const units = ((await this.call(["status"])).answer?.units as Unit[] | undefined)?.filter((u) => !u.sat) ?? [];
@@ -109,26 +111,17 @@ export default class StudyLoop extends Plugin {
     await this.openPanel();
     const panel = this.panel();
     panel?.startLog(ACTIONS[action].busy);
-    const notice = new Notice(`${ACTIONS[action].busy}...`, 0);
-    const { answer, log } = await this.call(args, (l) => panel?.logLine(l));
-    notice.hide();
+    const { answer, log } = await this.call(args, (l) => panel?.logLine(l), true);
+    if (log[0] === "busy") return;
+    const result = summary(action, answer, log);
     const changed = (answer?.changed as string[] | undefined) ?? [];
-    panel?.endLog(changed);
-    new Notice(summary(action, answer, log), 10000);
+    panel?.endLog(result, changed);
+    new Notice(result.text, 10000);
     // Attempt first: a new practice paper opens by itself; its solutions only open from inside it.
     const paper = changed.find((p) => /mock_exam_\d+\.md$/.test(p));
     if (action === "practice" && paper) await this.app.workspace.openLinkText(paper, "", false);
     await panel?.refreshPanel();
   }
-}
-
-function summary(action: Action, answer: Answer | null, log: string[]): string {
-  const text = log.join("\n");
-  if (/quota/i.test(text) && ACTIONS[action].ai) return "AI quota used up for today: what is done is kept. Try again after it resets.";
-  if (!answer) return `${ACTIONS[action].label}: it stopped before it finished. The log in the study panel says why.`;
-  if (answer.ok) return `${ACTIONS[action].label}: done.`;
-  const failed = ((answer.steps as { step: string; ok: boolean }[] | undefined) ?? []).filter((s) => !s.ok).map((s) => s.step);
-  return `${ACTIONS[action].label}: finished with problems in ${failed.join(", ") || "one step"}. See the log.`;
 }
 
 function pickUnit(app: App, units: Unit[]): Promise<Unit | null> {
@@ -140,7 +133,7 @@ function pickUnit(app: App, units: Unit[]): Promise<Unit | null> {
       }
       renderSuggestion(u: Unit, el: HTMLElement) {
         el.createEl("div", { text: `${u.code} ${u.name}` });
-        el.createEl("small", { text: `exam in ${u.days_to_exam} day(s); ${u.gaps?.gap.length ?? 0} gap(s)` });
+        el.createEl("small", { text: `${examLine(u.days_to_exam)}; ${plural(u.gaps?.gap.length ?? 0, "gap")}` });
       }
       onChooseSuggestion(u: Unit) {
         chosen = u;
@@ -154,10 +147,20 @@ function pickUnit(app: App, units: Unit[]): Promise<Unit | null> {
   });
 }
 
+/** Opens a folder in the system's file manager (the hand-off folder). */
+function openFolder(folder: string) {
+  const electron = (window as unknown as { require?: (m: string) => { shell?: { openPath(p: string): Promise<string> } } })
+    .require?.("electron");
+  if (electron?.shell) void electron.shell.openPath(folder);
+  else new Notice(`The hand-off folder: ${folder}`, 0);
+}
+
 class StudyPanel extends ItemView {
   plugin: StudyLoop;
   body!: HTMLElement;
+  logBox: HTMLElement | null = null;
   logEl: HTMLElement | null = null;
+  buttons: HTMLButtonElement[] = [];
 
   constructor(leaf: WorkspaceLeaf, plugin: StudyLoop) {
     super(leaf);
@@ -172,30 +175,39 @@ class StudyPanel extends ItemView {
     root.empty();
     root.addClass("study-loop");
     const bar = root.createDiv({ cls: "study-loop-actions" });
-    for (const a of Object.keys(ACTIONS) as Action[]) {
+    this.buttons = (Object.keys(ACTIONS) as Action[]).map((a) => {
       const b = bar.createEl("button", { text: ACTIONS[a].label, cls: a === "refresh" ? "mod-cta" : "" });
       b.addEventListener("click", () => this.plugin.act(a));
-    }
+      return b;
+    });
     this.body = root.createDiv();
+    this.setBusy(!!this.plugin.current);
     await this.refreshPanel();
   }
 
   async onClose() {}
 
+  /** While an action runs the action buttons are off, so a second press can't start a second run. */
+  setBusy(busy: boolean) {
+    for (const b of this.buttons) b.disabled = busy;
+  }
+
   async refreshPanel() {
     if (!this.body) return;
-    const { answer } = await this.plugin.call(["status"]);
-    if (!answer || !answer.ok) return this.showSetup();
-    this.body.empty();
+    const { answer, log } = await this.plugin.call(["status"]);
+    if (typeof this.plugin.locate() === "string") return this.showSetup();
+    if (!answer || !answer.ok) return this.showError(log);
     const units = (answer.units as Unit[]) ?? [];
     if (!units.length) return this.showSetup();
+    this.body.empty();
+    this.body.createEl("h3", { text: "Your units", cls: "study-loop-heading" });
     for (const u of units.filter((x) => !x.sat)) this.unitCard(u);
     const blocks = (answer.next_blocks as Block[]) ?? [];
+    this.body.createEl("h3", { text: "Next study blocks", cls: "study-loop-heading" });
     const next = this.body.createDiv({ cls: "study-loop-card" });
-    next.createEl("h4", { text: "Next study blocks" });
     if (!blocks.length) next.createEl("p", { text: "No plan yet: press Update my plan.", cls: "study-loop-muted" });
     const list = next.createEl("ul");
-    for (const b of blocks) list.createEl("li", { text: `${when(b.start)}: ${b.title}` });
+    for (const b of blocks) list.createEl("li", { text: `${when(b.start)} to ${time(b.end)}: ${b.title}` });
     const sat = units.filter((x) => x.sat);
     if (sat.length) this.body.createEl("p", { text: `Exams sat: ${sat.map((x) => x.code).join(", ")}`, cls: "study-loop-muted" });
   }
@@ -203,10 +215,11 @@ class StudyPanel extends ItemView {
   unitCard(u: Unit) {
     const card = this.body.createDiv({ cls: "study-loop-card" });
     card.createEl("h4", { text: `${u.code} ${u.name}` });
-    card.createEl("p", { text: u.days_to_exam === 0 ? "Exam today" : `Exam in ${u.days_to_exam} day(s)` });
+    card.createEl("p", { text: examLine(u.days_to_exam) });
+    card.createEl("p", { text: progressLine(u.gaps), cls: "study-loop-muted" });
     if (!u.gaps) return;
     const chips = card.createDiv({ cls: "study-loop-chips" });
-    for (const status of ["gap", "shaky", "untested"] as const) {
+    for (const status of ["gap", "shaky"] as const) {           // untested lectures are a count in the line above
       for (const label of u.gaps[status]) {
         const chip = chips.createEl("button", { text: `${label} · ${status}`, cls: `study-loop-chip is-${status}` });
         chip.setAttr("aria-label", `${label}: ${status}; open the knowledge gaps note`);
@@ -216,40 +229,52 @@ class StudyPanel extends ItemView {
         });
       }
     }
-    const solid = u.gaps.solid.length;
-    card.createEl("p", { text: chips.childElementCount ? `${solid} solid` : `Nothing tested yet. ${solid} solid.`,
-      cls: "study-loop-muted" });
+  }
+
+  /** The status couldn't be read: say so, show the last lines, and offer a retry. Not the setup list. */
+  showError(log: string[]) {
+    this.body.empty();
+    const card = this.body.createDiv({ cls: "study-loop-card", attr: { role: "alert" } });
+    card.createEl("h4", { text: "Couldn't read your study status" });
+    const tail = log.filter((l) => l.trim()).slice(-3);
+    if (tail.length) card.createEl("pre", { text: tail.join("\n"), cls: "study-loop-log" });
+    const row = card.createDiv({ cls: "study-loop-actions" });
+    row.createEl("button", { text: "Try again", cls: "mod-cta" }).addEventListener("click", () => this.refreshPanel());
+    row.createEl("button", { text: "Check setup" }).addEventListener("click", () => this.showSetup());
   }
 
   async showSetup() {
     this.body.empty();
-    this.body.createEl("h4", { text: "Get started" });
+    this.body.createEl("h3", { text: "Get started", cls: "study-loop-heading" });
     const where = this.plugin.locate();
     if (typeof where === "string") {
       this.body.createEl("p", { text: where });
-      return;
+    } else {
+      const { answer } = await this.plugin.call(["doctor"]);
+      const checks = (answer?.checks as Check[] | undefined) ?? [];
+      if (!checks.length) this.body.createEl("p", { text: "The setup check didn't answer. Try again.", cls: "study-loop-muted" });
+      const list = this.body.createEl("ul", { cls: "study-loop-checks" });
+      for (const c of checks) {
+        const li = list.createEl("li", { cls: `is-${c.status}` });
+        li.createEl("strong", { text: `${c.status === "ok" ? "Ready" : c.status === "warn" ? "Optional" : "To do"}: ` });
+        li.appendText(c.check);
+        if (c.fix) li.createEl("div", { text: c.fix, cls: "study-loop-muted" });
+      }
     }
-    const { answer } = await this.plugin.call(["doctor"]);
-    const checks = (answer?.checks as Check[] | undefined) ?? [];
-    const list = this.body.createEl("ul", { cls: "study-loop-checks" });
-    for (const c of checks) {
-      const li = list.createEl("li", { cls: `is-${c.status}` });
-      li.createEl("strong", { text: `${c.status === "ok" ? "Ready" : c.status === "warn" ? "Optional" : "To do"}: ` });
-      li.appendText(c.check);
-      if (c.fix) li.createEl("div", { text: c.fix, cls: "study-loop-muted" });
-    }
-    const again = this.body.createEl("button", { text: "Check again", cls: "mod-cta" });
-    again.addEventListener("click", () => this.refreshPanel());
+    const row = this.body.createDiv({ cls: "study-loop-actions" });
+    row.createEl("button", { text: "Check again", cls: "mod-cta" }).addEventListener("click", () => this.refreshPanel());
+    row.createEl("button", { text: "Open plugin settings" }).addEventListener("click", () => this.plugin.openSettings());
   }
 
   startLog(title: string) {
-    this.logEl?.remove();
-    const box = this.contentEl.createDiv({ cls: "study-loop-card" });
+    this.logBox?.remove();                             // the whole previous card, not just its log
+    const box = this.contentEl.createDiv({ cls: "study-loop-card", attr: { "aria-live": "polite" } });
     const head = box.createDiv({ cls: "study-loop-loghead" });
-    head.createEl("strong", { text: title });
+    head.createEl("strong", { text: `${title}...` });
     const stop = head.createEl("button", { text: "Stop" });
     stop.addEventListener("click", () => this.plugin.current?.stop());
     this.logEl = box.createEl("pre", { cls: "study-loop-log" });
+    this.logBox = box;
     this.contentEl.insertBefore(box, this.body);
   }
   logLine(line: string) {
@@ -257,12 +282,21 @@ class StudyPanel extends ItemView {
     this.logEl.appendText(line + "\n");
     this.logEl.scrollTop = this.logEl.scrollHeight;
   }
-  /** Ends the log: the Stop button goes, and every note the action wrote is listed as a link. */
-  endLog(changed: string[] = []) {
-    const box = this.logEl?.parentElement;
-    box?.querySelector("button")?.remove();
+  /** Ends the log: the Stop button goes, the result is said in a sentence, and every note the action wrote is
+   * listed as a link (a hand-off also gets a button for its folder). */
+  endLog(result: { kind: string; text: string; handoff?: string | null }, changed: string[] = []) {
+    const box = this.logBox;
     if (!box) return;
-    box.createEl("p", { text: changed.length ? "Notes written or changed:" : "No notes changed.", cls: "study-loop-muted" });
+    box.querySelector("button")?.remove();
+    const head = box.querySelector("strong");
+    if (head) head.setText(result.kind === "done" ? "Done" : result.kind === "stopped" ? "Stopped for now" : "Didn't finish");
+    box.createEl("p", { text: result.text, cls: `study-loop-result is-${result.kind}`, attr: { role: "status" } });
+    if (result.handoff) {
+      const folder = result.handoff;
+      box.createEl("button", { text: "Open the hand-off folder", cls: "mod-cta" }).addEventListener("click", () => openFolder(folder));
+    }
+    if (!changed.length) return;
+    box.createEl("p", { text: "Notes written or changed:", cls: "study-loop-muted" });
     const list = box.createEl("ul");
     for (const rel of changed.filter((p) => !/_solutions\.md$/.test(p) || !changed.some((q) => q === p.replace("_solutions", "")))) {
       const link = list.createEl("li").createEl("a", { text: rel.replace(/\.md$/, ""), href: "#" });
@@ -279,6 +313,10 @@ function when(iso: string): string {
   return d.toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+function time(iso: string): string {
+  return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
 class StudyLoopSettings extends PluginSettingTab {
   plugin: StudyLoop;
   constructor(app: App, plugin: StudyLoop) {
@@ -288,14 +326,22 @@ class StudyLoopSettings extends PluginSettingTab {
   display() {
     const el = this.containerEl;
     el.empty();
-    new Setting(el)
+    const folder = new Setting(el)
       .setName("Pipeline folder")
-      .setDesc("The folder you downloaded pipeline_academic to (it holds scripts/pipeline.py).")
       .addText((t) => t.setPlaceholder("C:\\Users\\you\\pipeline_academic").setValue(this.plugin.settings.pipelineFolder)
-        .onChange(async (v) => { this.plugin.settings.pipelineFolder = v; await this.plugin.saveSettings(); }));
+        .onChange(async (v) => {
+          this.plugin.settings.pipelineFolder = v;
+          await this.plugin.saveSettings();
+          describeFolder();
+        }));
+    const describeFolder = () => folder.setDesc(pipelineScript(this.plugin.settings.pipelineFolder)
+      ? "Found scripts/pipeline.py here."
+      : "The folder you downloaded pipeline_academic to (it holds scripts/pipeline.py). Not found yet.");
+    describeFolder();
     new Setting(el)
       .setName("Python")
-      .setDesc("Leave empty to find it automatically, or give the full path to python (for example a conda environment's).")
+      .setDesc("Leave empty to find it automatically (the pipeline folder's .venv, a conda environment called " +
+        "pipeline_academic, then the usual launchers), or give the full path to python.")
       .addText((t) => t.setPlaceholder("found automatically").setValue(this.plugin.settings.pythonPath)
         .onChange(async (v) => { this.plugin.settings.pythonPath = v; await this.plugin.saveSettings(); }));
   }

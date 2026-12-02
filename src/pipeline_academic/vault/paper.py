@@ -32,7 +32,9 @@ from .markdown import front_matter
 SPLIT = "=====SOLUTIONS====="
 # The separator the prompts ask for, plus the near-misses models write instead ("===== SOLUTIONS =====",
 # "**=====SOLUTIONS=====**", a "# Solutions" heading).
-SPLIT_RE = re.compile(r"(?im)^[ \t*_>]*=+[ \t]*SOLUTIONS?[ \t]*=+[ \t*_]*$|^#{1,2}[ \t]+(?:worked[ \t]+)?solutions?\b[^\n]*$")
+SPLIT_RE = re.compile(
+    r"(?im)^[ \t*_>]*=+[ \t]*SOLUTIONS?[ \t]*=+[ \t*_]*$|^#{1,2}[ \t]+(?:worked[ \t]+)?solutions?\b[^\n]*$"
+)
 # A separator line anywhere in a text, with its newline (used to clean a separator out of a paper).
 SPLIT_LINE = r"^[^\n]*=====SOLUTIONS=====[^\n]*(?:\n|\Z)"
 

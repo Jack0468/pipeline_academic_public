@@ -41,7 +41,8 @@ VAULT = Path(os.environ.get("VAULT_PATH", str(REPO.parent / "academic_vault")))
 
 # Private notes about you (never exported, never in this repo): the vault's _pipeline/ by default.
 PRIVATE_DIR = Path(os.environ.get("PIPELINE_PRIVATE", str(VAULT / "_pipeline")))
-COURSE_INVENTORY = PRIVATE_DIR / "course_inventory.md"           # course_inventory.py; data in STATE/course_inventory.json
+# course_inventory.py; data in STATE/course_inventory.json
+COURSE_INVENTORY = PRIVATE_DIR / "course_inventory.md"
 
 CALENDAR_DIR = OUT / "calendar"
 STUDY_ICS = CALENDAR_DIR / "study_plan.ics"

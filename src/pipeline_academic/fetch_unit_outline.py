@@ -38,7 +38,9 @@ def outline_url(u: dict) -> str:
         return u["outline_url"]
     m = re.match(r"(\d{4})_s[c]?(\d)", str(u.get("session", "")).lower())
     if not m:
-        raise SystemExit(f"{u['code']}: can't derive the outline URL from session {u.get('session')!r}; set outline_url")
+        raise SystemExit(
+            f"{u['code']}: can't derive the outline URL from session {u.get('session')!r}; set outline_url"
+        )
     return BASE.format(code=u["code"], year=m.group(1), session=f"S{m.group(2)}C")
 
 
@@ -165,7 +167,9 @@ def final_exam(d: dict) -> dict | None:
 
 def hurdles(d: dict) -> list[str]:
     text = " ".join([a.get("description", "") for a in d["assessments"]] + d["assessment_notes"])
-    return [s.strip() for s in re.split(r"(?<=[.!])\s+", text) if re.search(r"hurdle|necessary.*pass|must pass", s, re.I)]
+    return [
+        s.strip() for s in re.split(r"(?<=[.!])\s+", text) if re.search(r"hurdle|necessary.*pass|must pass", s, re.I)
+    ]
 
 
 def readings_md(r: str) -> str:
@@ -177,17 +181,32 @@ def readings_md(r: str) -> str:
 def render(u: dict, d: dict, url: str, marks: dict) -> str:
     ex = final_exam(d)
     hs = hurdles(d)
-    L = ["---", f"unit: {u['code']}", "type: unit outline", "source: usyd-unit-outline", f"url: {url}", f"fetched: {datetime.now(TZ):%Y-%m-%d}",
-         "generator: pipeline_academic/scripts/fetch_unit_outline.py", "---", "",
-         f"# Unit Setup Context: {d['title'] or u['code'] + ' ' + u['name']}", "", url, "",
-         "**System Prompt / Persona Note for Tutor Agent:**",
-         f"You are an AI tutor for the university course **{d['title'] or u['code']}**. Use the following syllabus, "
-         "schedule, assessment details and learning outcomes to guide student inquiries, align your explanations with "
-         "the appropriate week's content, and recommend the correct readings. Give hints before answers.", "",
-         "> [!info] Generated from the official unit outline (re-run `fetch_unit_outline.py` to refresh). "
-         "Canvas and the lecturer's announcements override it.", "",
-         "## 1. Course Details",
-         f"* **Course Code & Title:** {d['title']}", f"* **Semester & Location:** {d['session']}"]
+    L = [
+        "---",
+        f"unit: {u['code']}",
+        "type: unit outline",
+        "source: usyd-unit-outline",
+        f"url: {url}",
+        f"fetched: {datetime.now(TZ):%Y-%m-%d}",
+        "generator: pipeline_academic/scripts/fetch_unit_outline.py",
+        "---",
+        "",
+        f"# Unit Setup Context: {d['title'] or u['code'] + ' ' + u['name']}",
+        "",
+        url,
+        "",
+        "**System Prompt / Persona Note for Tutor Agent:**",
+        f"You are an AI tutor for the university course **{d['title'] or u['code']}**. Use the following syllabus, "
+        "schedule, assessment details and learning outcomes to guide student inquiries, align your explanations with "
+        "the appropriate week's content, and recommend the correct readings. Give hints before answers.",
+        "",
+        "> [!info] Generated from the official unit outline (re-run `fetch_unit_outline.py` to refresh). "
+        "Canvas and the lecturer's announcements override it.",
+        "",
+        "## 1. Course Details",
+        f"* **Course Code & Title:** {d['title']}",
+        f"* **Semester & Location:** {d['session']}",
+    ]
     for k in ("Credit points", "Prerequisites", "Corequisites", "Assumed knowledge"):
         if d["details"].get(k):
             L.append(f"* **{k}:** {d['details'][k]}")
@@ -202,9 +221,12 @@ def render(u: dict, d: dict, url: str, marks: dict) -> str:
     L += [f"| {a.get('type', '')} | {a.get('description', '')} | {a.get('weight', '')} | {a.get('due', '')} | "
           f"{a.get('length', '')} | {a.get('ai', '')} | {a.get('outcomes', '')} |" for a in d["assessments"]]
     if ex:
-        L += ["", f"> [!important] Final exam: **{ex.get('weight')}**, {ex.get('length')}, {ex.get('description')}. "
-                  f"Your exam: {u['exam']['start_dt']:%a %d %b %H:%M}, {u['exam']['venue']}, seat {u['exam'].get('seat')}; "
-                  f"conditions: {u['exam']['conditions']}."]
+        L += [
+            "",
+            f"> [!important] Final exam: **{ex.get('weight')}**, {ex.get('length')}, {ex.get('description')}. "
+            f"Your exam: {u['exam']['start_dt']:%a %d %b %H:%M}, {u['exam']['venue']}, seat {u['exam'].get('seat')}; "
+            f"conditions: {u['exam']['conditions']}.",
+        ]
     if hs:
         L += ["", "> [!warning] Hurdle", *[f"> {h}" for h in hs]]
     if d["assessment_notes"]:

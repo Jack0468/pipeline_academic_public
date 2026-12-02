@@ -46,7 +46,8 @@ def check_place(root: Path) -> list[str]:
             bad.append(f"{rel.as_posix()} is a superseded version: move it to _archive/")
         if p.suffix.lower() == ".pdf" and rel.parts[0] not in PDF_FOLDERS and not rel.parts[0].startswith("EXAM_"):
             bad.append(f"{rel.as_posix()}: PDFs belong in {', '.join(sorted(PDF_FOLDERS))}")
-        if " " in p.name and not p.name.startswith("handwritten_"):       # transcriptions mirror their source PDF's name
+        # transcriptions mirror their source PDF's name
+        if " " in p.name and not p.name.startswith("handwritten_"):
             bad.append(f"{rel.as_posix()}: no spaces in file names")
     return bad
 
@@ -89,7 +90,9 @@ def check_links(root: Path) -> tuple[list[str], list[str]]:
         for uri in set(FILE_LINK.findall(text)):
             if not Path(urllib.parse.unquote(uri)).exists():
                 dead[rel] += 1
-    return sorted(set(broken)), sorted(set(pending)) + [f"{k}: {n} dead file:/// link(s)" for k, n in sorted(dead.items())]
+    return sorted(set(broken)), sorted(set(pending)) + [
+        f"{k}: {n} dead file:/// link(s)" for k, n in sorted(dead.items())
+    ]
 
 
 def check_copies(root: Path) -> list[str]:

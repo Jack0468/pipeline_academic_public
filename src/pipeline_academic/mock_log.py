@@ -66,16 +66,24 @@ def _fmt(p: dict | None, m: str) -> str:
 
 def render(data: dict) -> str:
     s = data["summary"]
-    L = [f"# {data['unit']} mock exam {data['mock']}: generation log", "",
-         "> [!warning] Contains answers (reasons, solutions). Read it after sitting the mock.", "",
-         f"- Generated {data['generated']} with {data['model']}; seed {data['seed']}; research {data['research']}",
-         f"- {s['model_calls']} model calls ({s['failed_calls']} failed), {s['model_minutes']} min of model time; "
-         f"{s['questions_sent_back']} question(s) sent back ({s['sent_back_records']} times), {s['replaced']} replaced, "
-         f"{s['unresolved']} unresolved; rounds used: {s['rounds_used']}",
-         f"- Solution check: {data['verify']['status']}; changed {len(data['verify']['changed'])} solution(s)"
-         + (f" ({', '.join(f'Q{k}' for k in data['verify']['changed'])})" if data['verify']['changed'] else "")
-         + (f"; correction notes on {', '.join(f'Q{k}' for k in data['verify']['corrected'])}"
-            if data['verify']['corrected'] else ""), ""]
+    L = [
+        f"# {data['unit']} mock exam {data['mock']}: generation log",
+        "",
+        "> [!warning] Contains answers (reasons, solutions). Read it after sitting the mock.",
+        "",
+        f"- Generated {data['generated']} with {data['model']}; seed {data['seed']}; research {data['research']}",
+        f"- {s['model_calls']} model calls ({s['failed_calls']} failed), {s['model_minutes']} min of model time; "
+        f"{s['questions_sent_back']} question(s) sent back ({s['sent_back_records']} times), {s['replaced']} replaced, "
+        f"{s['unresolved']} unresolved; rounds used: {s['rounds_used']}",
+        f"- Solution check: {data['verify']['status']}; changed {len(data['verify']['changed'])} solution(s)"
+        + (f" ({', '.join(f'Q{k}' for k in data['verify']['changed'])})" if data["verify"]["changed"] else "")
+        + (
+            f"; correction notes on {', '.join(f'Q{k}' for k in data['verify']['corrected'])}"
+            if data["verify"]["corrected"]
+            else ""
+        ),
+        "",
+    ]
     if data["history"]:
         L += ["## Sent back", "",
               "Profile columns are before -> after (stem words, givens, marking steps, display equations).", "",
@@ -84,10 +92,14 @@ def render(data: dict) -> str:
         for h in data["history"]:
             b, a = (h["before"] or {}).get("profile"), (h["after"] or {}).get("profile")
             cell = partial(_change, b, a)
-            status = h["status"] + (" (abandoned: the run failed and the section was rewritten)" if h.get("abandoned") else "")
-            L.append(f"| {h['round']} | {h['question']} | {h['section'] or 'paper'} | {h['reason'].replace('|', '/')} | "
-                     f"{status} | {cell('stem_words')} | {cell('givens')} | {cell('mark_steps')} | "
-                     f"{cell('display_equations')} |")
+            status = h["status"] + (
+                " (abandoned: the run failed and the section was rewritten)" if h.get("abandoned") else ""
+            )
+            L.append(
+                f"| {h['round']} | {h['question']} | {h['section'] or 'paper'} | {h['reason'].replace('|', '/')} | "
+                f"{status} | {cell('stem_words')} | {cell('givens')} | {cell('mark_steps')} | "
+                f"{cell('display_equations')} |"
+            )
         d = s["mean_change_when_replaced"]
         L += ["", "Mean change when replaced (after minus before): "
               + ", ".join(f"{m.replace('_', ' ')} {v:+g}" for m, v in d.items() if v is not None) if s["replaced"]
@@ -97,14 +109,20 @@ def render(data: dict) -> str:
                   "**Before**", "", (h["before"] or {}).get("question") or "(missing)", ""]
             if h.get("after"):
                 L += ["**After**", "", h["after"]["question"], ""]
-    L += ["## Every question in the paper", "", "| Q | Section | Origin | Times sent back | Solution changed by check |",
-          "|---|---|---|---|---|"]
+    L += [
+        "## Every question in the paper",
+        "",
+        "| Q | Section | Origin | Times sent back | Solution changed by check |",
+        "|---|---|---|---|---|",
+    ]
     for k, p in sorted(data["provenance"].items(), key=lambda kv: int(kv[0])):
         L.append(f"| {k} | {p['section'] or 'paper'} | {p['status']} | {p['times_sent_back']} | "
                  f"{'yes' if int(k) in data['verify']['changed'] else ''} |")
     L += ["", "## Model calls", "", "| What | Section | Round | Seconds | OK |", "|---|---|---|---|---|"]
-    L += [f"| {c['what']} | {c['section'] or 'paper'} | {c['round']} | {c['seconds']:g} | {'yes' if c['ok'] else 'no'} |"
-          for c in data["calls"]]
+    L += [
+        f"| {c['what']} | {c['section'] or 'paper'} | {c['round']} | {c['seconds']:g} | {'yes' if c['ok'] else 'no'} |"
+        for c in data["calls"]
+    ]
     return "\n".join(L) + "\n"
 
 

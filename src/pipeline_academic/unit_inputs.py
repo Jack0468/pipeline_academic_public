@@ -65,7 +65,11 @@ class Inputs:
             ("scope (official exam documents)", self.scope, "mocks, reconstructions, intel check"),
             ("lectures", self.lectures, "recall files, mocks, reconstructions, handbook figures"),
             ("practice (tutorials, quizzes, labs)", self.practice, "mocks (style, no repeats)"),
-            ("tutorial solutions (course's own)", self.tutorial_solutions, "tutorial index (after your attempt), worked examples"),
+            (
+                "tutorial solutions (course's own)",
+                self.tutorial_solutions,
+                "tutorial index (after your attempt), worked examples",
+            ),
             ("own work", self.own_work, "mocks (re-test what you got wrong)"),
             ("reference notes (third-party)", self.reference, "mocks; handbook backbone via convert_reference.py"),
             ("handwritten PDFs", self.handwritten_pdfs, "extract_handwriting.py"),
@@ -106,7 +110,9 @@ def problems(u: dict, inp: Inputs) -> tuple[list[str], list[str]]:
         crit.append(f"only {len(inp.lectures)} lecture PDF(s) found, but {len(inp.recall)} recall files exist: lecture "
                     "files have probably moved. Fix sources.lectures in the unit config (python scripts/unit_inputs.py "
                     f"--unit {u['code']} shows what each glob finds)")
-    dup = sorted({v[:-1] for v in labels.values() if v[-1:] in "abcdef" and v[:-1].startswith("L") and v[1:-1].isdigit()})
+    dup = sorted(
+        {v[:-1] for v in labels.values() if v[-1:] in "abcdef" and v[:-1].startswith("L") and v[1:-1].isdigit()}
+    )
     recall_labels = {p.stem.split("_")[-1] for p in inp.recall}
     for lab in dup:
         if lab in recall_labels:                 # a single lecture now found twice (L2 → L2a + L2b)
@@ -122,19 +128,34 @@ def problems(u: dict, inp: Inputs) -> tuple[list[str], list[str]]:
             if not glob.glob(str(unit_dir(u) / expand(pat)), recursive=True):
                 warn.append(f"sources.{kind}: '{pat}' matches no file")
     for p in inp.handwritten_pdfs:
-        if not transcription_for(u, p).exists():                  # by its `original:` line, so a renamed one counts
-            warn.append(f"handwritten {rel(u, p)} has no transcription yet: run scripts/extract_handwriting.py --unit {u['code']}")
+        if not transcription_for(u, p).exists():  # by its `original:` line, so a renamed one counts
+            warn.append(
+                f"handwritten {rel(u, p)} has no transcription yet: "
+                f"run scripts/extract_handwriting.py --unit {u['code']}"
+            )
     note = inp.notes.get("intel")
     if inp.intel_items and (not note or max(p.stat().st_mtime for p in inp.intel_items) > note.stat().st_mtime):
-        warn.append(f"intel items are newer than {unit_path(u, 'intel').name} (or it is missing): run scripts/ingest_intel.py --unit {u['code']}")
+        warn.append(
+            f"intel items are newer than {unit_path(u, 'intel').name} (or it is missing): "
+            f"run scripts/ingest_intel.py --unit {u['code']}"
+        )
     return crit, warn
 
 
 def uncovered(u: dict, inp: Inputs) -> list[Path]:
     """PDFs in the unit's OneDrive folder that no source glob covers (excluding the Canvas mirror's leftovers,
     which canvas.md lists)."""
-    used = {p.resolve() for p in inp.scope + inp.lectures + inp.practice + inp.tutorial_solutions + inp.own_work + inp.handwritten_pdfs
-            + inp.reference + inp.intel_items}
+    used = {
+        p.resolve()
+        for p in inp.scope
+        + inp.lectures
+        + inp.practice
+        + inp.tutorial_solutions
+        + inp.own_work
+        + inp.handwritten_pdfs
+        + inp.reference
+        + inp.intel_items
+    }
     for kind in ("recall_attempts", "practice_attempts"):
         used |= {p.resolve() for p in find_sources(u, kind)}
     def h(p: Path) -> str | None:
@@ -144,8 +165,13 @@ def uncovered(u: dict, inp: Inputs) -> list[Path]:
             return None
     hashes = {h(p) for p in used} - {None}
     base = unit_dir(u)
-    return sorted(p for p in base.rglob("*.pdf") if p.resolve() not in used and not {"canvas", "_superseded"} & set(p.relative_to(base).parts)
-                  and h(p) not in hashes)          # an identical copy of a file that is read counts as read
+    return sorted(
+        p
+        for p in base.rglob("*.pdf")
+        if p.resolve() not in used
+        and not {"canvas", "_superseded"} & set(p.relative_to(base).parts)
+        and h(p) not in hashes
+    )          # an identical copy of a file that is read counts as read
 
 
 def rel(u: dict, p: Path) -> str:

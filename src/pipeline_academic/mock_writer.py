@@ -128,11 +128,17 @@ def plan(u, mc_count: int) -> list[dict]:
 
 def task(s: dict, n_sections: int) -> str:
     sec = f"Section {s['id']}" if n_sections > 1 else "the whole paper"
-    head = (f"Start with the heading `# Section {s['id']}: {'Multiple choice' if s['kind'] == 'mc' else 'Extended answer'}"
-            f" ({s['marks']} marks)`, then the questions." if n_sections > 1 else "Start directly with the questions.")
+    head = (
+        f"Start with the heading `# Section {s['id']}: {'Multiple choice' if s['kind'] == 'mc' else 'Extended answer'}"
+        f" ({s['marks']} marks)`, then the questions."
+        if n_sections > 1
+        else "Start directly with the questions."
+    )
     if s["kind"] == "mc":
-        return (f"Write ONLY {sec}: {s['count']} multiple-choice questions, {s['per']:g} mark each ({s['marks']} marks), "
-                f"numbered Question {s['first']} to Question {s['first'] + s['count'] - 1}. {head}")
+        return (
+            f"Write ONLY {sec}: {s['count']} multiple-choice questions, {s['per']:g} mark each ({s['marks']} marks), "
+            f"numbered Question {s['first']} to Question {s['first'] + s['count'] - 1}. {head}"
+        )
     n = f"{s['count']} extended-answer questions" if s["count"] else "4-7 questions with parts (a), (b), (c)"
     return (f"Write ONLY {sec}: {n}, {s['marks']} marks in total, numbered from Question {s['first']}, with the marks "
             f"on each part. {head}")
@@ -155,7 +161,9 @@ def overlap_issues(qs: dict[int, str], sols: dict[int, str], against: list[tuple
             continue
         for label, text in against:
             if same_question(qs[k], text):
-                issues[k] = f"too close to {label} (already {'in this paper' if label.startswith('this paper') else 'seen'})"
+                issues[k] = (
+                    f"too close to {label} (already {'in this paper' if label.startswith('this paper') else 'seen'})"
+                )
                 break
     return issues
 
@@ -294,7 +302,9 @@ def provenance(sid: str, qs: dict[int, str], history: list[dict]) -> dict[int, d
     return out
 
 
-def save_checkpoint(path: Path | None, base: dict, done: dict, unresolved: list, rng, journal: dict | None = None) -> None:
+def save_checkpoint(
+    path: Path | None, base: dict, done: dict, unresolved: list, rng, journal: dict | None = None
+) -> None:
     """Finished sections + the RNG state + the generation journal (history, calls), so a run that fails later
     (agy timeout, quota) resumes instead of starting over. gen_practice_exam.py deletes the file once the mock
     is saved."""

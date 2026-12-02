@@ -227,7 +227,11 @@ def _names_and_acronyms(lines: list[str], skip: set[int]) -> tuple[dict, dict]:
         if i in skip or HEAD.match(lines[i]) or is_sep(lines[i]):
             continue
         for w in re.findall(r"\b(?:[A-Z]{2,7}s?|[A-Z][a-z][A-Z])\b", t):
-            if w not in STOP_CAPS and w.lower().rstrip("s") not in Index.lower_words and w.lower() not in Index.lower_words:
+            if (
+                w not in STOP_CAPS
+                and w.lower().rstrip("s") not in Index.lower_words
+                and w.lower() not in Index.lower_words
+            ):
                 caps[w].add(i)
         for m in re.finditer(r"(?<=[a-z,(] )([A-Z][a-z]{2,}(?:[\u2013\-][A-Z][a-z]+)?)(?:\u2019s|'s)?\b", t):
             if m.group(1) not in STOP_NAMES and m.group(1).lower() not in Index.lower_words:
@@ -405,7 +409,8 @@ PALETTE = [(0.16, 0.32, 0.55), (0.62, 0.22, 0.20), (0.20, 0.47, 0.30), (0.50, 0.
 
 
 def tab_groups(cfg_tabs, sec_keys: list[str]) -> list[tuple[str, set[str]]]:
-    """[(label, {section keys})]: Constants (front), the topic groups (config or auto by 5), Concepts, Figures, Index."""
+    """[(label, {section keys})]: Constants (front), the topic groups (config or auto by 5), Concepts, Figures,
+    Index."""
     nums = [k for k in sec_keys if k.isdigit()]
     groups = [("Constants", {k for k in sec_keys if k.startswith("F")})]   # front sections (no Lookup since 2026-11-18)
     if cfg_tabs:

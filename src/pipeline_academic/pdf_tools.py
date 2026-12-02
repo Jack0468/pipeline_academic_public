@@ -79,7 +79,9 @@ def slide_subset(pdf: Path, pages: set[int], pad: int = 1) -> Path:
         keep = sorted({q for p in pages for q in range(p - pad, p + pad + 1) if 1 <= q <= n})
         if not keep or len(keep) >= n:
             return pdf
-        key = hashlib.sha256(pdf.read_bytes()).hexdigest()[:12] + "_" + hashlib.sha256(str(keep).encode()).hexdigest()[:8]
+        key = (
+            hashlib.sha256(pdf.read_bytes()).hexdigest()[:12] + "_" + hashlib.sha256(str(keep).encode()).hexdigest()[:8]
+        )
         out = STATE / "slide_subsets" / f"{pdf.stem}_{key}.pdf"
         if not out.exists():
             out.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +102,9 @@ def publish(built: Path, dest: Path) -> Path:
         os.replace(partial, dest)
     except PermissionError:
         partial.unlink(missing_ok=True)
-        raise SystemExit(f"{dest} is open in another program: close it and run this again (nothing was changed)") from None
+        raise SystemExit(
+            f"{dest} is open in another program: close it and run this again (nothing was changed)"
+        ) from None
     return dest
 
 

@@ -77,7 +77,8 @@ def service(interactive: bool = False, discover: bool = False, account: str | No
     except ValueError:                                   # unreadable or incomplete token file: treat as logged out
         creds = None
     if interactive:
-        creds = None                                     # auth always shows the account picker, so a wrong login can be redone
+        # auth always shows the account picker, so a wrong login can be redone
+        creds = None
     if creds and creds.expired and creds.refresh_token:
         try:
             creds.refresh(Request())
@@ -194,7 +195,9 @@ def desired_events() -> dict[str, dict]:
     out = {}
     for e in parse_ics(ICS):
         code = re.search(r"\b[A-Z]{4}\d{4}\b", e.get("SUMMARY", ""))
-        colour = EXAM_COLOUR if e.get("SUMMARY", "").startswith("EXAM") else colours.get(code.group(0) if code else "", "8")
+        colour = (
+            EXAM_COLOUR if e.get("SUMMARY", "").startswith("EXAM") else colours.get(code.group(0) if code else "", "8")
+        )
         eid = hashlib.sha1(e["UID"].encode()).hexdigest()           # base32hex-safe, stable per block
         body = {
             "id": eid, "summary": e.get("SUMMARY", ""), "description": e.get("DESCRIPTION", ""),
@@ -262,10 +265,20 @@ def list_events(svc, cid: str, start: datetime, end: datetime):
     account can only see free/busy for this calendar."""
     busy, skipped, token = [], [], None
     while True:
-        page = svc.events().list(calendarId=cid, timeMin=start.isoformat(), timeMax=end.isoformat(),
-                                 singleEvents=True, orderBy="startTime", maxResults=2500, pageToken=token,
-                                 fields="nextPageToken,items(summary,start,end,status,transparency,eventType,attendees(self,responseStatus))"
-                                 ).execute()
+        page = (
+            svc.events()
+            .list(
+                calendarId=cid,
+                timeMin=start.isoformat(),
+                timeMax=end.isoformat(),
+                singleEvents=True,
+                orderBy="startTime",
+                maxResults=2500,
+                pageToken=token,
+                fields="nextPageToken,items(summary,start,end,status,transparency,eventType,attendees(self,responseStatus))",
+            )
+            .execute()
+        )
         for ev in page.get("items", []):
             title = ev.get("summary", "(busy)")
             if ev.get("status") == "cancelled" or ev.get("eventType") == "workingLocation":
@@ -406,10 +419,16 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("command", choices=["auth", "busy", "push", "status"])
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--discover", action="store_true",
-                    help="with auth: also grant read-only access to your calendar list (all its calendars count as busy)")
-    ap.add_argument("--account", help="with auth: an extra Google account to read busy times from (a short label, "
-                                      "e.g. gmail). It needs no write access; the study calendar stays on the main account")
+    ap.add_argument(
+        "--discover",
+        action="store_true",
+        help="with auth: also grant read-only access to your calendar list (all its calendars count as busy)",
+    )
+    ap.add_argument(
+        "--account",
+        help="with auth: an extra Google account to read busy times from (a short label, "
+        "e.g. gmail). It needs no write access; the study calendar stays on the main account",
+    )
     ap.add_argument("--events", action="store_true",
                     help="with auth: read individual events (read-only), so long marker events don't hide real ones")
     a = ap.parse_args()
@@ -434,8 +453,11 @@ def main() -> None:
         cmd_push(a.dry_run)
     else:
         s = load_state()
-        print(f"  client file: {'yes' if CLIENT.exists() else 'MISSING'}; main token: {'yes' if TOKEN.exists() else 'no'}; "
-              f"extra accounts: {', '.join(extra_accounts()) or 'none'}")
+        print(
+            f"  client file: {'yes' if CLIENT.exists() else 'MISSING'}; "
+            f"main token: {'yes' if TOKEN.exists() else 'no'}; "
+            f"extra accounts: {', '.join(extra_accounts()) or 'none'}"
+        )
         for acct in ([None] if TOKEN.exists() else []) + extra_accounts():
             svc = service(account=acct)
             cals = busy_calendars(svc, BUSY_CALS if acct is None else [])

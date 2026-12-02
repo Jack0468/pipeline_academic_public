@@ -211,7 +211,9 @@ def ingest_unit(u: dict, args, template: str, manifest: Manifest) -> bool:
         print(f"  FAIL {u['code']}: {str(e)[:300]}; nothing saved")
         return True
     if body is None:
-        print(f"  FAIL {u['code']}: no usable reply after 2 attempts; raw replies in {raw_dir.relative_to(STATE.parent)}")
+        print(
+            f"  FAIL {u['code']}: no usable reply after 2 attempts; raw replies in {raw_dir.relative_to(STATE.parent)}"
+        )
         return True
     out.write_text(intel_note(u, body, attach + text), "utf-8")
     manifest.mark(key, h, out=str(out))

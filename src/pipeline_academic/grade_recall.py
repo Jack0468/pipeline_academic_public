@@ -5,8 +5,8 @@ scan as `<unit OneDrive folder>/summary_recall/recall_L<n>.pdf`. Extra attempts 
 recall_L1_2.pdf, recall_L1_2026-11-20.pdf. The glob is `sources.recall_attempts` in the unit config.
 For each new or changed attempt, one AI call (attempt PDF + that lecture's slides + its recall file):
 
-  - <vault>/units/<id>/recall_checks/<stem>.md   verdict per prompt (correct partial wrong not attempted) with what you wrote,
-    the check against the slides (page refs), the fix, misconceptions, and tonight's re-test list
+  - <vault>/units/<id>/recall_checks/<stem>.md   verdict per prompt (correct partial wrong not attempted) with
+    what you wrote, the check against the slides (page refs), the fix, misconceptions, and tonight's re-test list
   - practice/error_log.md                         wrong and partial items appended once each
   - 00_dashboard/progress.md                      the lecture is ticked if score ≥ `recall_pass` (0.6)
   - 00_dashboard/recall_checks.md                 every check, with scores (regenerated)
@@ -128,11 +128,21 @@ def dashboard() -> None:
             fm = front_matter(p.read_text("utf-8"))
             rows.append((u["code"], fm.get("lecture", "?"), fm.get("attempt_date", ""), fm.get("score", ""),
                          fm.get("tally", ""), f"[[units/{u['id']}/recall_checks/{p.stem}|{p.stem}]]"))
-    L = ["---", "source: generated", "generator: pipeline_academic/scripts/grade_recall.py", "---", "",
-         "# Recall checks", "", "> [!tip] Scan a from-memory attempt to `summary_recall/recall_L<n>.pdf` in the unit's "
-         "OneDrive folder, then run `scripts\\nightly_ai.ps1` (or `grade_recall.py`). Redo each check's "
-         "*Re-test tonight* items in the evening review.", "",
-         "| Unit | Lecture | Attempt | Score | correct/partial/wrong/not attempted/deferred | Check |", "|---|---|---|---|---|---|"]
+    L = [
+        "---",
+        "source: generated",
+        "generator: pipeline_academic/scripts/grade_recall.py",
+        "---",
+        "",
+        "# Recall checks",
+        "",
+        "> [!tip] Scan a from-memory attempt to `summary_recall/recall_L<n>.pdf` in the unit's "
+        "OneDrive folder, then run `scripts\\nightly_ai.ps1` (or `grade_recall.py`). Redo each check's "
+        "*Re-test tonight* items in the evening review.",
+        "",
+        "| Unit | Lecture | Attempt | Score | correct/partial/wrong/not attempted/deferred | Check |",
+        "|---|---|---|---|---|---|",
+    ]
     L += [f"| {a} | {b} | {c} | {d} | {e} | {f} |" for a, b, c, d, e, f in rows] or ["| – | – | – | – | – | – |"]
     (VAULT / "00_dashboard" / "recall_checks.md").write_text("\n".join(L) + "\n", "utf-8")
 

@@ -46,7 +46,8 @@ def ps(*args: str) -> int:
 
 
 # A page in an attempt section, by its title: "L 1" (a free-recall blurt) → recall_L1.pdf for grade_recall.py;
-# "L 1 qs" / "L1 qs 2" / "L 6a practice" (the recall file's exam-style problems) → L1_practice_1.pdf for grade_practice.py
+# "L 1 qs" / "L1 qs 2" / "L 6a practice" (the recall file's exam-style problems) → L1_practice_1.pdf for
+# grade_practice.py
 ATTEMPT_TITLE = re.compile(r"(?i)^\s*L\s*(\d{1,2}[a-z]?)\s*(?:(qs?|questions?|practi[cs]e|problems?)\s*(\d+)?)?\s*$")
 
 

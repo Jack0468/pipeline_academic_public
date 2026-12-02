@@ -52,7 +52,8 @@ DEFAULT_GLOB = "practice_q/*.pdf"
 
 
 PART = {"mc": "A", "a": "A", "secta": "A",                         # Section A: multiple choice
-        "sa": "B", "short": "B", "written": "B", "ext": "B", "b": "B", "sb": "B", "sectb": "B"}  # B: short/extended answer
+        # B: short/extended answer
+        "sa": "B", "short": "B", "written": "B", "ext": "B", "b": "B", "sb": "B", "sectb": "B"}
 
 
 blocks = paper.question_runs_with_heading      # a question runs to the next one
@@ -88,7 +89,8 @@ def reference(u, att: Path, by_label: dict[str, Path]):
             title = f"mock exam {n} Section {sec}" + (" (multiple choice)" if sec == "A" else " (extended answer)")
         else:
             title = f"mock exam {n}"
-        return title, q_md + "\n\nSOLUTIONS:\n\n" + s_md, [], ("practice" if sec else "mocks")   # a section = a practice block
+        # a section = a practice block
+        return title, q_md + "\n\nSOLUTIONS:\n\n" + s_md, [], ("practice" if sec else "mocks")
     ml = re.match(r"(L\w+?)_practice", att.stem, re.I) or re.match(r"(L\w+?)(?:_|$)", att.stem, re.I)
     if not ml:
         return None
@@ -160,8 +162,11 @@ def dashboard() -> None:
     for u in load_units():
         for p in sorted(unit_path(u, "practice_checks").glob("*.md")):
             fm = front_matter(p.read_text("utf-8"))
-            rows.append(f"| {u['code']} | {fm.get('reference', '')} | {fm.get('attempt_date', '')} | "
-                        f"{fm.get('marks', '')} | {fm.get('time', '')} | [[units/{u['id']}/practice_checks/{p.stem}|{p.stem}]] |")
+            rows.append(
+                f"| {u['code']} | {fm.get('reference', '')} | {fm.get('attempt_date', '')} | "
+                f"{fm.get('marks', '')} | {fm.get('time', '')} | "
+                f"[[units/{u['id']}/practice_checks/{p.stem}|{p.stem}]] |"
+            )
     L = ["---", "source: generated", "generator: pipeline_academic/scripts/grade_practice.py", "---", "",
          "# Practice checks", "", "> [!tip] Work a lecture's exam-style problems against the time allocations, "
          "self-mark in red, scan to `practice_q/L<n>_practice_<k>.pdf` (or `mock_exam_<n>_attempt.pdf`), "
@@ -206,12 +211,29 @@ def marks_and_time(d: dict, previous: str) -> tuple[str, str, bool]:
 
 def check_note(u: dict, title: str, att: Path, slides: list[Path], md: str, when: str, marks: str, tm: str,
                reported: bool) -> str:
-    front = (["---", f"unit: {u['code']}", "type: practice check", f"reference: {title}", "source: practice-check",
-              f"attempt_date: {when}", f"marks: {marks}", f"time: {tm}"] + ([f"time_reported: {tm}"] if reported else [])
-             + [f"model: {gemini.used_model()}", f"attempt: \"{file_uri(att)}\""]
-             + ([f"slides: \"{file_uri(slides[0])}\""] if slides else [])
-             + ["---", "", f"> [!check] AI marking of your handwritten attempt. If a mark looks wrong, the slide "
-                f"page is the authority. [Your attempt]({file_uri(att)})", "", ""])
+    front = (
+        [
+            "---",
+            f"unit: {u['code']}",
+            "type: practice check",
+            f"reference: {title}",
+            "source: practice-check",
+            f"attempt_date: {when}",
+            f"marks: {marks}",
+            f"time: {tm}",
+        ]
+        + ([f"time_reported: {tm}"] if reported else [])
+        + [f"model: {gemini.used_model()}", f'attempt: "{file_uri(att)}"']
+        + ([f'slides: "{file_uri(slides[0])}"'] if slides else [])
+        + [
+            "---",
+            "",
+            f"> [!check] AI marking of your handwritten attempt. If a mark looks wrong, the slide "
+            f"page is the authority. [Your attempt]({file_uri(att)})",
+            "",
+            "",
+        ]
+    )
     return "\n".join(front) + md + "\n"
 
 

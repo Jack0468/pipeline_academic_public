@@ -78,7 +78,8 @@ def agy_model() -> str:
             print(f"  WARN agy no longer offers the model {AGY_MODEL!r}; using {_agy_resolved!r}. Set AGY_MODEL in "
                   f".env to one that `agy models` lists.", flush=True)
             from pipeline_academic import runlog
-            runlog.get("ai").warning("AGY_MODEL %s not offered by agy; using %s", AGY_MODEL, _agy_resolved)
+            # INFO: the WARN line above is what you see; at WARNING the log would print it a second time
+            runlog.get("ai").info("AGY_MODEL %s not offered by agy; using %s", AGY_MODEL, _agy_resolved)
     return _agy_resolved
 
 

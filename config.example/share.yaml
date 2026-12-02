@@ -6,5 +6,10 @@ personal_patterns:
   - '(?i)yoursurname'
   - '(?i)your-email-username'
 
+# Your student ID's shape: a file matching one is never shared. Without this key, the University of Sydney's
+# (5 then 8 digits) is used. Examples: UNSW zID '\bz\d{7}\b'; Monash '\b\d{8}\b'.
+student_id_patterns:
+  - '\b5\d{8}\b'
+
 # Only used when publishing the code from a private repo (extra details that would place you).
 publish_block_patterns: []

@@ -27,6 +27,7 @@ from pathlib import Path
 
 from pipeline_academic import gemini, outcome, pdf_tools, progress
 from pipeline_academic.ai import tasks
+from pipeline_academic.ai.backend import retrying
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     CONFIG,
@@ -160,7 +161,8 @@ def ask(u: dict, label: str, att: Path, slides_pdf: Path, recall_file: Path, tem
             texts.append(f"NOTE: the slides attached are only the pages the prompts cite (with a page either "
                          f"side), in order: original pages {sorted(cited)}. Cite ORIGINAL page numbers as the "
                          "recall file does.")
-        md, data = tasks.run(tasks.RECALL_CHECK, gemini.generate, [att, slides], prompt, texts=texts, temperature=0.1)
+        md, data = tasks.run(tasks.RECALL_CHECK, retrying(gemini.generate), [att, slides], prompt, texts=texts,
+                             temperature=0.1)
         return md, data, ""
     except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing
         return tasks.split_summary(e.reply)[0], {}, "; ".join(e.problems[:3])

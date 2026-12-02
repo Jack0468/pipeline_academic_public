@@ -58,7 +58,7 @@ GOOD = (REPLIES / "grade_recall_good.md").read_text("utf-8")
 
 
 def test_a_failed_attempt_is_one_line_and_the_next_still_runs(two_attempts, unit_cfg, sandbox, capsys):
-    code, calls = two_attempts([RuntimeError("agent crashed"), GOOD])     # (retries are the backend's own)
+    code, calls = two_attempts([RuntimeError("agent crashed")] * 3 + [GOOD])   # 3 tries, then the next attempt
     out = capsys.readouterr().out
     assert code == outcome.FAILED
     assert "FAIL ABCD1003 recall_L1.pdf: agent crashed" in out and "Traceback" not in out

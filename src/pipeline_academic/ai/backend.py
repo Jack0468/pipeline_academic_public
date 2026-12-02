@@ -114,10 +114,14 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def with_retries(fn, *a, tries: int = 3, wait_s: int = 30, log: Callable[[str], None] = _say, **kw):
-    """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion and a pending hand-off
-    are not retried."""
+def with_retries(fn, *a, tries: int = 3, wait_s: int | None = None, log: Callable[[str], None] = _say, **kw):
+    """A model call, retried on transient failures (agy timeout or crash). Quota exhaustion, a pending hand-off and
+    a missing agent program are not retried. The wait between tries is AI_RETRY_WAIT_S seconds (default 30)."""
+    import os
+
     from pipeline_academic import gemini
+    if wait_s is None:
+        wait_s = int(os.environ.get("AI_RETRY_WAIT_S", "30"))
     for attempt in range(1, tries + 1):
         try:
             return fn(*a, **kw)

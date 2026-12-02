@@ -28,6 +28,7 @@ from pathlib import Path
 
 from pipeline_academic import gemini, outcome, pdf_tools, progress
 from pipeline_academic.ai import tasks
+from pipeline_academic.ai.backend import retrying
 from pipeline_academic.common import (
     ALLOW_SAT_HELP,
     PROMPTS,
@@ -191,7 +192,7 @@ def ask(u: dict, att: Path, title: str, ref_text: str, slides: list[Path], note:
         note_text = ([f"STUDENT'S NOTE ON THIS ATTEMPT ({note.name}): how it was sat. Use it for the timing "
                       "and treat questions it says were not attempted as not attempted.\n\n"
                       + note.read_text("utf-8", errors="replace").strip()] if note else [])
-        md, d = tasks.run(tasks.PRACTICE_CHECK, gemini.generate, [att] + slides, prompt,
+        md, d = tasks.run(tasks.PRACTICE_CHECK, retrying(gemini.generate), [att] + slides, prompt,
                           texts=[f"REFERENCE ({title}):\n\n{ref_text}"] + note_text, temperature=0.1)
         return md, d, ""
     except tasks.MalformedReply as e:       # asked twice: keep the text, file nothing

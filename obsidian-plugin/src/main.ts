@@ -194,6 +194,67 @@ function pickTool(app: App, tools: Tool[]): Promise<Tool | null> {
   });
 }
 
+/** The Add a unit form: the questions a student can answer; pipeline.py add-unit writes the config. */
+class AddUnitModal extends Modal {
+  plugin: StudyLoop;
+  constructor(app: App, plugin: StudyLoop) {
+    super(app);
+    this.plugin = plugin;
+  }
+  onOpen() {
+    this.titleEl.setText("Add a unit");
+    const v = { code: "", name: "", exam: "", writing: "120", reading: "10", notes: "closed", sheets: "1", slides: "", marks: "" };
+    const el = this.contentEl;
+    const text = (name: string, desc: string, key: keyof typeof v, placeholder = "", type = "text") =>
+      new Setting(el).setName(name).setDesc(desc).addText((c) => {
+        c.inputEl.type = type;
+        c.setPlaceholder(placeholder).setValue(v[key]).onChange((x) => (v[key] = x.trim()));
+      });
+    text("Unit code", "As on your timetable, for example BIOL1007.", "code", "BIOL1007");
+    text("Unit name", "", "name", "From Molecules to Ecosystems");
+    text("Exam starts", "The date and time of the final exam (change it later if it moves).", "exam", "", "datetime-local");
+    text("Writing time (minutes)", "", "writing", "120", "number");
+    text("Reading time (minutes)", "", "reading", "10", "number");
+    let sheets: Setting | null = null;
+    new Setting(el).setName("What you may bring").addDropdown((d) => d
+      .addOptions({ closed: "Nothing (closed book)", open: "Anything (open book)", sheet: "My own notes sheet(s)" })
+      .setValue(v.notes).onChange((x) => {
+        v.notes = x;
+        sheets?.settingEl.toggle(x === "sheet");
+      }));
+    sheets = text("How many A4 sheets", "Double-sided.", "sheets", "1", "number");
+    sheets.settingEl.toggle(false);
+    text("Slides folder", "The folder with this unit's lecture slides (PDFs; subfolders count). Leave empty to get a " +
+      "folder to put them in.", "slides", "C:\\Users\\you\\OneDrive\\uni\\BIOL1007\\Lectures");
+    text("Total marks (optional)", "Sets the exam pace; leave empty if you don't know.", "marks", "100", "number");
+    const row = el.createDiv({ cls: "study-loop-actions" });
+    const go = row.createEl("button", { text: "Add the unit", cls: "mod-cta" });
+    row.createEl("button", { text: "Cancel" }).addEventListener("click", () => this.close());
+    go.addEventListener("click", async () => {
+      if (!v.code || !v.name || !v.exam) return new Notice("The unit code, its name and the exam time are needed.");
+      const args = ["add-unit", "--code", v.code, "--name", v.name, "--exam", v.exam.slice(0, 16),
+        "--writing", v.writing || "120", "--reading", v.reading || "10", "--notes", v.notes];
+      if (v.notes === "sheet") args.push("--sheets", v.sheets || "1");
+      if (v.slides) args.push("--slides", v.slides);
+      if (v.marks) args.push("--marks", v.marks);
+      go.disabled = true;
+      const { answer, log } = await this.plugin.call(args, () => {}, true);
+      go.disabled = false;
+      if (!answer?.ok) {
+        const why = ((answer?.message as string[] | undefined) ?? log).filter((x) => x.trim()).slice(-1)[0];
+        return new Notice(`Not added: ${why ?? "see the log"}`, 10000);
+      }
+      this.close();
+      const note = ((answer.message as string[] | undefined) ?? [])[0];
+      new Notice(`Added ${v.code}${note ? ` (${note})` : ""}. Updating your plan...`, 8000);
+      await this.plugin.act("refresh");
+    });
+  }
+  onClose() {
+    this.contentEl.empty();
+  }
+}
+
 /** Yes or no, with the reason shown. */
 function confirmModal(app: App, title: string, body: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -284,6 +345,7 @@ class StudyPanel extends ItemView {
     this.retestCard(units.filter((x) => !x.sat));
     this.body.createEl("h3", { text: "Your units", cls: "study-loop-heading" });
     for (const u of units.filter((x) => !x.sat)) this.unitCard(u);
+    this.body.createEl("button", { text: "Add a unit" }).addEventListener("click", () => this.addUnit());
     const hours = Number(answer.week_hours ?? 0);
     this.body.createEl("h3", { text: hours ? `Next study blocks · ${hours} h this week` : "Next study blocks",
       cls: "study-loop-heading" });
@@ -389,7 +451,12 @@ class StudyPanel extends ItemView {
     }
     const row = this.body.createDiv({ cls: "study-loop-actions" });
     row.createEl("button", { text: "Check again", cls: "mod-cta" }).addEventListener("click", () => this.refreshPanel());
+    if (typeof where !== "string") row.createEl("button", { text: "Add a unit" }).addEventListener("click", () => this.addUnit());
     row.createEl("button", { text: "Open plugin settings" }).addEventListener("click", () => this.plugin.openSettings());
+  }
+
+  addUnit() {
+    new AddUnitModal(this.app, this.plugin).open();
   }
 
   startLog(title: string) {

@@ -7,6 +7,8 @@
     python scripts/pipeline.py mark       mark new scanned attempts (recall and practice; uses AI)
     python scripts/pipeline.py practice --unit ABCD1234    a new mock exam on your gaps (uses AI)
     python scripts/pipeline.py nightly    the AI batch: new recall questions, transcriptions, checks (resumable)
+    python scripts/pipeline.py add-unit --code X --name "..." --exam 2027-06-14T09:00 --slides FOLDER
+                                          a new unit without writing its config by hand
 
 Add --json for one machine-readable answer on the last line (the Obsidian plugin reads it); without it the output
 is for people. The step commands run the existing scripts, so their behaviour is unchanged.
@@ -454,6 +456,10 @@ def nightly_units(only: list[str] | None) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
+    args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["add-unit"]:                     # its own questions (add_unit.py)
+        from pipeline_academic import add_unit
+        return add_unit.main(args[1:])
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly", "tool"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")

@@ -24,11 +24,13 @@ from pipeline_academic.common import (
     PROMPTS,
     TZ,
     Manifest,
+    exam_length,
     file_hash,
     file_uri,
     fill,
     find_sources,
     lecture_labels,
+    student,
     unit_path,
     work_units,
 )
@@ -43,7 +45,8 @@ def job(u, pdf, label, manifest, template):
     if _stop.is_set():
         return None
     out = unit_path(u, "recall") / f"{u['code']}_{label}.md"
-    prompt = fill(template, unit_code=u["code"], unit_name=u["name"], label=label,
+    prompt = fill(template, unit_code=u["code"], unit_name=u["name"], label=label, student=student(u),
+                  exam_length=exam_length(u),
                   conditions=u["exam"]["conditions"])
     try:
         body = with_retries(gemini.pdf_to_markdown, pdf, prompt)

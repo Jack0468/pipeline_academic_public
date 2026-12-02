@@ -67,6 +67,9 @@ REGISTRY = [
         "With api: models to try when the first is busy or out of its daily quota."),
     Var("AGY_MODEL", "AI", "gemini-4-neon-medium", "With agy: the model (`agy models` lists them)."),
     Var("AGY_TIMEOUT_S", "AI", "1200", "With agy: seconds one call may take."),
+    Var("PIPELINE_STUDENT", "AI", "a university student",
+        "Who the AI writes for, in its prompts: for example 'a second-year nursing student at Monash University'. A "
+        "unit's own `student:` line wins."),
     Var("PIPELINE_TIMEZONE", "Your university", "Australia/Sydney", "The time zone of your exams and plans."),
     Var("UNIT_OUTLINE_URL", "Your university", "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC",
         "Your university's unit outline page; {code}, {year} and {session} are filled in."),

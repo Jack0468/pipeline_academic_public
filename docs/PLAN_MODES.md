@@ -1,7 +1,15 @@
 # Plan: modes, subject selection, assignment help, and the marks button
 
-Status: **a plan, for the owner to decide on before anything is built** (2026-12-06). Each part ends with the
-questions still open.
+Status: **decided 2026-12-06**, being built in this order: the marks buttons, the panel modes, the subject
+planner, assignment help, the quiz checker.
+
+Decisions:
+- Marks page: **both buttons**, Refresh marks (seconds) and Refresh marks and re-plan (about a minute).
+- Modes: **the panel suggests a mode from the calendar; you can always switch**, and a search box reaches every
+  action from any mode.
+- Assignment gear 2: **only when you switch** (never automatic), and only for assignments whose rules allow AI.
+- Quizzes: **safe first, gated later**: a checker for practice quizzes and closed quizzes first; help during a
+  quiz only where its rules allow AI.
 
 ## 1. The panel in modes
 

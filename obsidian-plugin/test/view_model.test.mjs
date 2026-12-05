@@ -87,3 +87,29 @@ test("a note's study-loop block becomes its buttons, unknown ones ignored", () =
   assert.deepEqual(vm.blockButtons("nothing here"), []);
   assert.match(vm.BLOCK_BUTTONS["refresh-marks"].title, /no AI/);
 });
+
+const TOOLS = [
+  { id: "recall", label: "Prepare new lectures", when: "recall prompts per lecture", ai: true, confirm: false, modes: ["study", "planning"] },
+  { id: "handbook", label: "Draft the exam handbook", when: "open-book exams", ai: true, confirm: false, modes: ["exam"] },
+  { id: "inputs", label: "Check what the pipeline reads", when: "slides found", ai: false, confirm: false, modes: ["planning", "study"] },
+  { id: "share", label: "Share with classmates", when: "copy to the shared folder", ai: false, confirm: true, modes: ["study", "exam"] },
+];
+
+test("each mode shows its primary action, then No AI and Uses AI groups", () => {
+  const study = vm.actionsFor("study", TOOLS);
+  assert.equal(study.primary.id, "mark");
+  assert.deepEqual(study.noAi.map((a) => a.id), ["refresh", "inputs", "share"]);
+  assert.deepEqual(study.ai.map((a) => a.id), ["practice", "recall"]);
+  assert.ok(study.ai.every((a) => a.ai) && study.noAi.every((a) => !a.ai));
+  const exam = vm.actionsFor("exam", TOOLS);
+  assert.equal(exam.primary.id, "practice");
+  assert.ok(!exam.noAi.concat(exam.ai).some((a) => a.id === "recall"));     // not exam-season work
+  assert.equal(vm.actionsFor("planning", TOOLS).primary.id, "add-unit");
+});
+
+test("search finds any action from any mode, by name or purpose", () => {
+  assert.deepEqual(vm.findActions("handbook", TOOLS).map((a) => a.id), ["handbook"]);
+  assert.deepEqual(vm.findActions("open-book", TOOLS).map((a) => a.id), ["handbook"]);
+  assert.deepEqual(vm.findActions("", TOOLS), []);
+  assert.ok(vm.findActions("unit", TOOLS).some((a) => a.id === "add-unit"));
+});

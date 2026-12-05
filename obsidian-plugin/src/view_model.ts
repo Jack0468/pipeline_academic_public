@@ -102,7 +102,7 @@ export function retestLine(r: Retest): string {
   return `${r.lecture}: ${items.length === 1 ? "prompt" : "prompts"} ${list}`;
 }
 
-export interface Tool { id: string; label: string; when: string; ai: boolean; confirm: boolean }
+export interface Tool { id: string; label: string; when: string; ai: boolean; confirm: boolean; modes?: string[] }
 
 /** Buttons a note can carry in a ```study-loop block (the marks page has `buttons: refresh-marks, refresh`). */
 export const BLOCK_BUTTONS: Record<string, { label: string; title: string }> = {
@@ -117,4 +117,59 @@ export const BLOCK_BUTTONS: Record<string, { label: string; title: string }> = {
 export function blockButtons(source: string): string[] {
   const m = /^\s*buttons\s*:\s*(.+)$/im.exec(source);
   return (m ? m[1].split(",") : []).map((s) => s.trim()).filter((id) => id in BLOCK_BUTTONS);
+}
+
+// --- Modes (docs/PLAN_MODES.md): the panel shows what fits the part of the year; search reaches everything ---
+
+export type Mode = "planning" | "study" | "assignment" | "exam";
+export const MODES: { id: Mode; label: string }[] = [
+  { id: "planning", label: "Semester planning" },
+  { id: "study", label: "Regular study" },
+  { id: "assignment", label: "Assignment help" },
+  { id: "exam", label: "Exam season" },
+];
+
+export interface PanelAction {
+  id: string;
+  label: string;
+  when: string;
+  ai: boolean;
+  modes: Mode[];
+  kind: "action" | "tool" | "add-unit";
+  confirm?: boolean;
+}
+
+const ALL: Mode[] = ["planning", "study", "assignment", "exam"];
+export const CORE: PanelAction[] = [
+  { id: "add-unit", label: "Add a unit", ai: false, modes: ["planning"], kind: "add-unit",
+    when: "A unit from its code, exam date and slides folder." },
+  { id: "refresh", label: ACTIONS.refresh.label, ai: false, modes: ALL, kind: "action",
+    when: "Your plan, calendar, vault pages and knowledge gaps, about a minute." },
+  { id: "mark", label: ACTIONS.mark.label, ai: true, modes: ["study", "exam"], kind: "action",
+    when: "Checks the scans you added against the slides." },
+  { id: "practice", label: ACTIONS.practice.label, ai: true, modes: ["exam", "study"], kind: "action",
+    when: "A practice paper on a unit's gap, shaky and untested lectures, in the exam's format." },
+];
+/** The one obvious next step in each mode. */
+export const PRIMARY: Record<Mode, string> = { planning: "add-unit", study: "mark", assignment: "refresh", exam: "practice" };
+
+/** Every action the panel can run: the core ones and the toolbox from status. */
+export function allActions(tools: Tool[]): PanelAction[] {
+  return [...CORE, ...tools.map((t) => ({ id: t.id, label: t.label, when: t.when, ai: t.ai, confirm: t.confirm,
+    modes: (t.modes ?? ["study"]) as Mode[], kind: "tool" as const }))];
+}
+
+/** A mode's actions: its primary one, then the rest split into No AI and Uses AI. */
+export function actionsFor(mode: Mode, tools: Tool[]): { primary: PanelAction | null; noAi: PanelAction[]; ai: PanelAction[] } {
+  const here = allActions(tools).filter((a) => a.modes.includes(mode));
+  const primary = here.find((a) => a.id === PRIMARY[mode]) ?? null;
+  const rest = here.filter((a) => a !== primary);
+  return { primary, noAi: rest.filter((a) => !a.ai), ai: rest.filter((a) => a.ai) };
+}
+
+/** Actions whose name or purpose matches a search, from every mode. */
+export function findActions(query: string, tools: Tool[]): PanelAction[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  return allActions(tools).filter((a) => words.every((w) => `${a.label} ${a.when}`.toLowerCase().includes(w)));
 }

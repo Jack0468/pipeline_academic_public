@@ -100,10 +100,18 @@ def exam_needed(u: dict, unit_mark: float) -> float:
     return (unit_mark - u["banked"]) / u["exam_weight"]
 
 
+# The Study loop plugin draws this block as two buttons (Refresh marks; Refresh marks and re-plan). Without the
+# plugin it shows as two lines of text.
+BUTTONS = "```study-loop\nbuttons: refresh-marks, refresh\n```"
+
 NO_RESULTS_PAGE = """---
 source: generated
 generator: pipeline_academic/scripts/marks.py
 ---
+
+```study-loop
+buttons: refresh-marks, refresh
+```
 
 # Marks
 
@@ -211,8 +219,9 @@ def main() -> None:
 def render(out: dict, units: list[dict], target: float) -> str:
     L = ["---", "source: generated", "generator: pipeline_academic/scripts/marks.py",
          f"updated: {out['generated'][:10]}", "---", "",
-         f"# Marks: working back from EIHWAM {target:g}", "",
-         "> [!info] Generated file. Re-run `python scripts/marks.py` after any new mark lands; don't edit here.",
+         f"# Marks: working back from EIHWAM {target:g}", "", BUTTONS, "",
+         "> [!info] Generated file. Refresh it after a new mark lands in your results workbook (the buttons above, "
+         "or `python scripts/pipeline.py refresh-marks`); don't edit here.",
          "",
          f"Completed EIHWAM (1000-level W=0): **{out['completed_eihwam']:.2f}** "
          f"(Σ W·cp = {out['completed_den']:g})", "",

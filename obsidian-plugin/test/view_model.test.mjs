@@ -80,3 +80,10 @@ test("tonight's re-tests read like a list a person would write", () => {
   assert.equal(vm.retestLine({ lecture: "L3", items: ["2", "4", "7"], note: "x" }), "L3: prompts 2, 4 and 7");
   assert.equal(vm.retestLine({ lecture: "L1", items: ["Prompt 5"], note: "x" }), "L1: prompt 5");
 });
+
+test("a note's study-loop block becomes its buttons, unknown ones ignored", () => {
+  assert.deepEqual(vm.blockButtons("buttons: refresh-marks, refresh\n"), ["refresh-marks", "refresh"]);
+  assert.deepEqual(vm.blockButtons("buttons: refresh, rm-rf"), ["refresh"]);
+  assert.deepEqual(vm.blockButtons("nothing here"), []);
+  assert.match(vm.BLOCK_BUTTONS["refresh-marks"].title, /no AI/);
+});

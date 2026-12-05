@@ -4,7 +4,8 @@
 import { App, ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf } from "obsidian";
 import { Answer, Found, Run, findPython, pipelineScript, run } from "./runner";
 import {
-  ACTIONS, Action, Block, Result, Tool, Unit, examLine, plural, progressLine, retestLine, summary, summaryFor, today,
+  ACTIONS, Action, BLOCK_BUTTONS, Block, Result, Tool, Unit, blockButtons, examLine, plural, progressLine, retestLine,
+  summary, summaryFor, today,
 } from "./view_model";
 
 const VIEW = "study-loop-panel";
@@ -32,6 +33,34 @@ export default class StudyLoop extends Plugin {
     this.addCommand({ id: "practise-gaps", name: ACTIONS.practice.label, callback: () => this.act("practice") });
     this.addCommand({ id: "check-setup", name: "Check setup", callback: () => this.openPanel(true) });
     this.addSettingTab(new StudyLoopSettings(this.app, this));
+    // A ```study-loop block in a note is drawn as buttons (the marks page: Refresh marks; Refresh marks and re-plan)
+    this.registerMarkdownCodeBlockProcessor("study-loop", (source, el) => this.drawBlock(source, el));
+  }
+
+  drawBlock(source: string, el: HTMLElement) {
+    const row = el.createDiv({ cls: "study-loop-actions study-loop-inline" });
+    for (const id of blockButtons(source)) {
+      const b = row.createEl("button", { text: BLOCK_BUTTONS[id].label, attr: { title: BLOCK_BUTTONS[id].title } });
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try {
+          if (id === "refresh") await this.act("refresh");
+          else await this.quick(["refresh-marks"], BLOCK_BUTTONS[id].label);
+        } finally {
+          b.disabled = false;
+        }
+      });
+    }
+  }
+
+  /** A short command from a note's button: no panel log, one notice with the result. The note itself is rewritten,
+   * and Obsidian shows the new version. */
+  async quick(args: string[], label: string) {
+    if (this.current) return new Notice("Something is already running: wait for it, or press Stop in the study panel.");
+    const notice = new Notice(`${label}...`, 0);
+    const { answer, log } = await this.call(args, () => {}, true);
+    notice.hide();
+    if (log[0] !== "busy") new Notice(summaryFor(label, answer, log).text, 8000);
   }
 
   async onunload() {

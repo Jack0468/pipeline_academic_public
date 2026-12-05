@@ -103,3 +103,18 @@ export function retestLine(r: Retest): string {
 }
 
 export interface Tool { id: string; label: string; when: string; ai: boolean; confirm: boolean }
+
+/** Buttons a note can carry in a ```study-loop block (the marks page has `buttons: refresh-marks, refresh`). */
+export const BLOCK_BUTTONS: Record<string, { label: string; title: string }> = {
+  "refresh-marks": { label: "Refresh marks",
+    title: "Re-reads your results workbook and rewrites this page (a few seconds, no AI)" },
+  refresh: { label: "Refresh marks and re-plan",
+    title: "Also re-plans your study blocks with the new weights and updates your vault pages, Canvas and calendar " +
+      "(about a minute, no AI)" },
+};
+
+/** The known buttons a ```study-loop block asks for, in its order. */
+export function blockButtons(source: string): string[] {
+  const m = /^\s*buttons\s*:\s*(.+)$/im.exec(source);
+  return (m ? m[1].split(",") : []).map((s) => s.trim()).filter((id) => id in BLOCK_BUTTONS);
+}

@@ -92,3 +92,13 @@ def test_optional_fields_get_their_defaults(fresh):
     from pipeline_academic import scaffold_vault
     assert scaffold_vault.exam_rules(u["exam"]) == ""
     assert "seat" not in scaffold_vault.exam_line(u["exam"])
+
+
+def test_refresh_marks_rewrites_the_marks_page_with_its_buttons(fresh, capsys):
+    """The marks page's own buttons (Refresh marks; Refresh marks and re-plan) run pipeline.py refresh-marks."""
+    import json
+    assert pipeline.main(["refresh-marks", "--json"]) == 0
+    answer = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
+    assert answer["outcome"] == "done" and [s["step"] for s in answer["steps"]] == ["marks"]
+    page = (fresh["vault"] / "00_dashboard" / "marks.md").read_text("utf-8")
+    assert "```study-loop\nbuttons: refresh-marks, refresh\n```" in page

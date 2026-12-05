@@ -6,7 +6,11 @@ updated: 2099-11-16
 
 # Marks: working back from EIHWAM 75
 
-> [!info] Generated file. Re-run `python scripts/marks.py` after any new mark lands; don't edit here.
+```study-loop
+buttons: refresh-marks, refresh
+```
+
+> [!info] Generated file. Refresh it after a new mark lands in your results workbook (the buttons above, or `python scripts/pipeline.py refresh-marks`); don't edit here.
 
 Completed EIHWAM (1000-level W=0): **75.86** (Σ W·cp = 42)
 

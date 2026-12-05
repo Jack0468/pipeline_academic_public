@@ -5,6 +5,7 @@
     python scripts/pipeline.py refresh    the zero-AI daily steps: marks, plan, vault pages, pacing, links, gaps;
                                           with Google Calendar, Canvas or annotated notes set up, those too
     python scripts/pipeline.py mark       mark new scanned attempts (recall and practice; uses AI)
+    python scripts/pipeline.py refresh-marks   re-read your results and rewrite the marks page (seconds, no AI)
     python scripts/pipeline.py practice --unit ABCD1234    a new mock exam on your gaps (uses AI)
     python scripts/pipeline.py nightly    the AI batch: new recall questions, transcriptions, checks (resumable)
     python scripts/pipeline.py add-unit --code X --name "..." --exam 2027-06-14T09:00 --slides FOLDER
@@ -478,7 +479,8 @@ def main(argv: list[str] | None = None) -> int:
         from pipeline_academic import settings
         return settings.main(args[1:])
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
-    ap.add_argument("command", choices=["doctor", "status", "refresh", "mark", "practice", "nightly", "tool"])
+    ap.add_argument("command", choices=["doctor", "status", "refresh", "refresh-marks", "mark", "practice",
+                                        "nightly", "tool"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")
     ap.add_argument("--unit", nargs="*", help="limit to these unit codes")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
@@ -517,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
             res = run_nightly(nightly_units(a.unit), echo=not a.json,
                               runner=lambda s, args: run_script(s, args, not a.json, tee))
         else:
-            steps = {"mark": [(s, unit_args) for s in MARK],
+            steps = {"mark": [(s, unit_args) for s in MARK], "refresh-marks": [("marks", [])],
                      "practice": [("gen_practice_exam", unit_args)],
                      "tool": [(TOOLS[a.name]["script"], TOOLS[a.name]["args"] + unit_args)] if a.name in TOOLS
                      else []}[a.command]

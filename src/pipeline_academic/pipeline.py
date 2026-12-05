@@ -65,10 +65,40 @@ TOOLS = {
 }
 
 
+TOOLS["outlines"] = dict(script="fetch_unit_outline", args=["--if-missing"], ai=False,
+                         label="Get the official unit outlines",
+                         when="The unit's outline from your university's site: learning outcomes, assessments and "
+                              "the weekly schedule.")
+# The panel's modes (docs/PLAN_MODES.md) each tool belongs to: planning (semester planning), study (regular study),
+# assignment (assignment help), exam (exam season). Every tool is also reachable from any mode by search.
+TOOL_MODES = {"recall": ["study", "planning"], "examples": ["study"], "handwriting": ["study"], "intel": ["exam"],
+              "inputs": ["planning", "study"], "outlines": ["planning"], "handbook": ["exam"], "handbook_pdf": ["exam"],
+              "worked": ["exam"], "notes_sheet": ["exam"], "notes_sheet_pdf": ["exam"],
+              "share_preview": ["study", "exam"], "share": ["study", "exam"]}
+MODE_NAMES = {"planning": "Semester planning", "study": "Regular study", "assignment": "Assignment help",
+              "exam": "Exam season"}
+EXAM_SEASON_DAYS = 28          # exam season from four weeks before the first exam still to come
+PLANNING_DAYS = 98             # semester planning while the first exam is more than about 14 weeks away (weeks 1-2)
+
+
 def tool_list() -> list[dict]:
-    """The toolbox for the panel: id, label, when to use it, and whether it uses AI or asks first."""
-    return [{"id": k, "label": t["label"], "when": t["when"], "ai": t["ai"], "confirm": t.get("confirm", False)}
-            for k, t in TOOLS.items()]
+    """The toolbox for the panel: id, label, when to use it, whether it uses AI or asks first, and its modes."""
+    return [{"id": k, "label": t["label"], "when": t["when"], "ai": t["ai"], "confirm": t.get("confirm", False),
+             "modes": TOOL_MODES.get(k, ["study"])} for k, t in TOOLS.items()]
+
+
+def suggest_mode(units: list[dict]) -> dict:
+    """The mode the calendar suggests, and why (the panel opens on it; you can switch). `units` are status rows."""
+    ahead = sorted(u["days_to_exam"] for u in units if not u["sat"] and u["days_to_exam"] >= 0)
+    if not ahead:
+        return {"id": "planning", "reason": "no exams coming up: plan the next semester"}
+    first = ahead[0]
+    when = "today" if first == 0 else "tomorrow" if first == 1 else f"in {first} days"
+    if first <= EXAM_SEASON_DAYS:
+        return {"id": "exam", "reason": f"your first exam is {when}"}
+    if first > PLANNING_DAYS:
+        return {"id": "planning", "reason": f"the semester is starting (first exam {when})"}
+    return {"id": "study", "reason": f"teaching weeks (first exam {when})"}
 
 
 # --- doctor --------------------------------------------------------------------------------------------------
@@ -303,7 +333,8 @@ def status(now: datetime | None = None) -> dict:
             row["retests"] = retests(u, now)
         units.append(row)
     return {"now": now.isoformat(timespec="minutes"), "units": units, "next_blocks": upcoming_blocks(now),
-            "week_hours": week_hours(now), "tools": tool_list()}
+            "week_hours": week_hours(now), "tools": tool_list(), "suggested_mode": suggest_mode(units),
+            "modes": MODE_NAMES}
 
 
 # --- steps ---------------------------------------------------------------------------------------------------

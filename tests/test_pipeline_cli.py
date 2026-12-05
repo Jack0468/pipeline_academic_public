@@ -239,3 +239,21 @@ def test_status_lists_the_tools_and_the_weeks_hours(unit_cfg):
     st = pipeline.status()
     assert {t["id"] for t in st["tools"]} >= {"recall", "handbook", "share"} and st["week_hours"] == 0.0
     assert "recall_notes" in st["units"][0] and "retests" in st["units"][0]
+
+
+@pytest.mark.parametrize("days, sat, want", [
+    ([], [], "planning"),                       # no units at all
+    ([5], [True], "planning"),                  # every exam sat: between semesters
+    ([20, 40], [False, False], "exam"),         # the first exam within four weeks
+    ([60], [False], "study"),                   # teaching weeks
+    ([120], [False], "planning"),               # the semester is just starting
+])
+def test_the_panel_suggests_a_mode_from_the_calendar(days, sat, want):
+    units = [{"days_to_exam": d, "sat": s} for d, s in zip(days, sat, strict=True)]
+    got = pipeline.suggest_mode(units)
+    assert got["id"] == want and got["reason"]
+
+
+def test_every_tool_belongs_to_a_known_mode():
+    for t in pipeline.tool_list():
+        assert t["modes"] and set(t["modes"]) <= set(pipeline.MODE_NAMES), t["id"]

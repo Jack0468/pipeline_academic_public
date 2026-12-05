@@ -1,11 +1,13 @@
 // Study loop: one panel and three actions for pipeline_academic (docs/FRONTEND_OPTIONS.md, "Design of the plugin").
 // All the work happens in the Python pipeline; this file only runs it and shows the result. The wording lives in
 // view_model.ts (tested without Obsidian).
-import { App, ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf } from "obsidian";
+import {
+  App, ItemView, Modal, Notice, Plugin, PluginSettingTab, Setting, SuggestModal, WorkspaceLeaf, setIcon,
+} from "obsidian";
 import { Answer, Found, Run, findPython, pipelineScript, run } from "./runner";
 import {
-  ACTIONS, Action, BLOCK_BUTTONS, Block, Result, Tool, Unit, blockButtons, examLine, plural, progressLine, retestLine,
-  summary, summaryFor, today,
+  ACTIONS, Action, BLOCK_BUTTONS, Block, MODES, Mode, PanelAction, Result, Tool, Unit, actionsFor, blockButtons,
+  examLine, findActions, plural, progressLine, retestLine, summary, summaryFor, today,
 } from "./view_model";
 
 const VIEW = "study-loop-panel";
@@ -199,30 +201,6 @@ function pickUnit(app: App, units: Unit[], prompt: string): Promise<Unit | null>
   });
 }
 
-/** The toolbox: each tool with what it is for, and whether it uses your AI. */
-function pickTool(app: App, tools: Tool[]): Promise<Tool | null> {
-  return new Promise((resolve) => {
-    let chosen: Tool | null = null;
-    const m = new (class extends SuggestModal<Tool> {
-      getSuggestions(q: string) {
-        return tools.filter((t) => `${t.label} ${t.when}`.toLowerCase().includes(q.toLowerCase()));
-      }
-      renderSuggestion(t: Tool, el: HTMLElement) {
-        el.createEl("div", { text: t.label });
-        el.createEl("small", { text: t.when + (t.ai ? " Uses your AI." : " No AI.") });
-      }
-      onChooseSuggestion(t: Tool) {
-        chosen = t;
-      }
-      onClose() {
-        setTimeout(() => resolve(chosen), 0);
-      }
-    })(app);
-    m.setPlaceholder("More tools: type to find one");
-    m.open();
-  });
-}
-
 /** The Add a unit form: the questions a student can answer; pipeline.py add-unit writes the config. */
 class AddUnitModal extends Modal {
   plugin: StudyLoop;
@@ -326,6 +304,11 @@ class StudyPanel extends ItemView {
   logEl: HTMLElement | null = null;
   buttons: HTMLButtonElement[] = [];
   tools: Tool[] = [];
+  head!: HTMLElement;
+  status: Answer | null = null;
+  mode: Mode | null = null;          // the tab you chose; null: the suggested one
+  suggested: Mode = "study";
+  reason = "";
 
   constructor(leaf: WorkspaceLeaf, plugin: StudyLoop) {
     super(leaf);
@@ -339,21 +322,8 @@ class StudyPanel extends ItemView {
     const root = this.contentEl;
     root.empty();
     root.addClass("study-loop");
-    const bar = root.createDiv({ cls: "study-loop-actions" });
-    this.buttons = (Object.keys(ACTIONS) as Action[]).map((a) => {
-      const b = bar.createEl("button", { text: ACTIONS[a].label, cls: a === "refresh" ? "mod-cta" : "" });
-      b.addEventListener("click", () => this.plugin.act(a));
-      return b;
-    });
-    const more = bar.createEl("button", { text: "More..." });
-    more.setAttr("aria-label", "More tools: prepare lectures, handbook, notes sheet, sharing and more");
-    more.addEventListener("click", async () => {
-      const tool = await pickTool(this.app, this.tools);
-      if (tool) await this.plugin.runTool(tool);
-    });
-    this.buttons.push(more);
+    this.head = root.createDiv({ cls: "study-loop-head" });
     this.body = root.createDiv();
-    this.setBusy(!!this.plugin.current);
     await this.refreshPanel();
   }
 
@@ -372,13 +342,100 @@ class StudyPanel extends ItemView {
     const units = (answer.units as Unit[]) ?? [];
     if (!units.length) return this.showSetup();
     this.tools = (answer.tools as Tool[] | undefined) ?? [];
-    this.body.empty();
+    this.status = answer;
+    const suggested = answer.suggested_mode as { id: Mode; reason: string } | undefined;
+    this.suggested = suggested?.id ?? "study";
+    this.reason = suggested?.reason ?? "";
+    this.drawHead();
+    this.drawMode();
+  }
+
+  /** The mode tabs (the suggested one marked), the search box, and the mode's actions. */
+  drawHead() {
+    const mode = this.mode ?? this.suggested;
+    this.head.empty();
+    this.buttons = [];
+    const tabs = this.head.createDiv({ cls: "study-loop-tabs", attr: { role: "tablist", "aria-label": "Modes" } });
+    for (const m of MODES) {
+      const tab = tabs.createEl("button", { text: m.label, cls: "study-loop-tab" + (m.id === mode ? " is-active" : ""),
+        attr: { role: "tab", "aria-selected": String(m.id === mode) } });
+      if (m.id === this.suggested) {
+        tab.addClass("is-suggested");
+        tab.setAttr("title", `Suggested: ${this.reason}`);
+      }
+      tab.addEventListener("click", () => {
+        this.mode = m.id;
+        this.drawHead();
+        this.drawMode();
+      });
+    }
+    if (this.suggested && mode === this.suggested && this.reason) {
+      this.head.createEl("p", { text: `Suggested for now: ${this.reason}.`, cls: "study-loop-muted" });
+    }
+    const search = this.head.createEl("input", { type: "search", cls: "study-loop-search",
+      attr: { placeholder: "Find an action", "aria-label": "Find an action in any mode" } });
+    const results = this.head.createDiv();
+    const groups = this.head.createDiv();
+    search.addEventListener("input", () => {
+      results.empty();
+      const found = findActions(search.value, this.tools);
+      groups.toggle(!search.value.trim());
+      if (search.value.trim() && !found.length) results.createEl("p", { text: "No action matches.", cls: "study-loop-muted" });
+      this.actionRow(results, found);
+    });
+    const { primary, noAi, ai } = actionsFor(mode, this.tools);
+    if (primary) this.actionRow(groups, [primary], true);
+    if (noAi.length) {
+      groups.createEl("div", { text: "No AI", cls: "study-loop-group" });
+      this.actionRow(groups, noAi);
+    }
+    if (ai.length) {
+      groups.createEl("div", { text: "Uses AI", cls: "study-loop-group" });
+      this.actionRow(groups, ai);
+    }
+    this.setBusy(!!this.plugin.current);
+  }
+
+  /** Buttons for actions; an action that uses AI carries the AI icon (with words for screen readers). */
+  actionRow(parent: HTMLElement, actions: PanelAction[], primary = false) {
+    const row = parent.createDiv({ cls: "study-loop-actions" });
+    for (const a of actions) {
+      const b = row.createEl("button", { cls: primary ? "mod-cta" : "", attr: { title: a.when } });
+      if (a.ai) {
+        const icon = b.createSpan({ cls: "study-loop-ai", attr: { "aria-label": "Uses your AI", title: "Uses your AI" } });
+        setIcon(icon, "sparkles");
+      }
+      b.appendText(a.label);
+      b.addEventListener("click", () => this.run(a));
+      this.buttons.push(b);
+    }
+  }
+
+  async run(a: PanelAction) {
+    if (a.kind === "add-unit") return this.addUnit();
+    if (a.kind === "action") return this.plugin.act(a.id as Action);
+    const tool = this.tools.find((x) => x.id === a.id);
+    if (tool) await this.plugin.runTool(tool);
+  }
+
+  /** The cards for the mode: study (today, re-tests, units, blocks), exam (units and their gaps, today, blocks),
+   * planning (units, blocks), assignment (assignments, blocks). */
+  drawMode() {
+    const mode = this.mode ?? this.suggested;
+    const answer = this.status;
+    if (!answer) return;
+    const units = (answer.units as Unit[]) ?? [];
+    const open = units.filter((x) => !x.sat);
     const blocks = (answer.next_blocks as Block[]) ?? [];
-    this.todayCard(blocks);
-    this.retestCard(units.filter((x) => !x.sat));
+    this.body.empty();
+    if (mode === "study" || mode === "exam") this.todayCard(blocks);
+    if (mode === "study") this.retestCard(open);
+    if (mode === "assignment") this.assignmentCard();
     this.body.createEl("h3", { text: "Your units", cls: "study-loop-heading" });
-    for (const u of units.filter((x) => !x.sat)) this.unitCard(u);
-    this.body.createEl("button", { text: "Add a unit" }).addEventListener("click", () => this.addUnit());
+    if (!open.length) this.body.createEl("p", { text: "No unit with an exam still to come: Add a unit for the next one.",
+      cls: "study-loop-muted" });
+    for (const u of open) this.unitCard(u);
+    if (mode === "planning") this.body.createEl("button", { text: "Add a unit" }).addEventListener("click", () => this.addUnit());
     const hours = Number(answer.week_hours ?? 0);
     this.body.createEl("h3", { text: hours ? `Next study blocks · ${hours} h this week` : "Next study blocks",
       cls: "study-loop-heading" });
@@ -388,6 +445,14 @@ class StudyPanel extends ItemView {
     for (const b of blocks) list.createEl("li", { text: `${when(b.start)} to ${time(b.end)}: ${b.title}` });
     const sat = units.filter((x) => x.sat);
     if (sat.length) this.body.createEl("p", { text: `Exams sat: ${sat.map((x) => x.code).join(", ")}`, cls: "study-loop-muted" });
+  }
+
+  /** Assignment help (docs/PLAN_MODES.md, section 3): the open assignments and their two gears. */
+  assignmentCard() {
+    this.body.createEl("h3", { text: "Assignments", cls: "study-loop-heading" });
+    const card = this.body.createDiv({ cls: "study-loop-card" });
+    card.createEl("p", { text: "No open assignments found yet. With Canvas set up, your open assignments appear here " +
+      "with their due dates and AI rules.", cls: "study-loop-muted" });
   }
 
   /** First: what to do now (or next), step by step. */

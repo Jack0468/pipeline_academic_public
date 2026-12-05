@@ -64,7 +64,27 @@ def extra_accounts() -> list[str]:
     return sorted(p.stem.removeprefix("gcal_token_") for p in SECRETS.glob("gcal_token_*.json"))
 
 
+GOOGLE_PACKAGES = ("google.auth", "google_auth_oauthlib", "googleapiclient")
+
+
+def missing_google_packages() -> str:
+    """'' when the Google Calendar packages import in this Python; otherwise what to do, in words (run with a Python
+    that lacks them, such as a base install first on PATH, it used to end in a bare ModuleNotFoundError)."""
+    import importlib.util
+    try:
+        if all(importlib.util.find_spec(m) is not None for m in GOOGLE_PACKAGES):
+            return ""
+    except ModuleNotFoundError:            # find_spec("google.auth") raises when "google" itself is missing
+        pass
+    return (f"the Google Calendar packages aren't installed in this Python ({sys.executable}). Run it with the "
+            "pipeline's environment (conda activate pipeline_academic, or the project's .venv), or install them "
+            "into this one: python -m pip install -e \".[google]\"")
+
+
 def service(interactive: bool = False, discover: bool = False, account: str | None = None, events: bool = False):
+    missing = missing_google_packages()
+    if missing:
+        raise SystemExit(f"  FAIL {missing}")
     from google.auth.exceptions import RefreshError
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials

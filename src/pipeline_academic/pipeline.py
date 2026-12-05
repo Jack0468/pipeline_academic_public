@@ -141,6 +141,15 @@ def _folder_checks(paths) -> list[dict]:
                   "them; another tool's keys can stay.", level="warn")]
 
 
+def _calendar_checks() -> list[dict]:
+    """Only when Google Calendar is set up (a login or the OAuth client file): its packages in this Python."""
+    from pipeline_academic import gcal_sync
+    if not (gcal_sync.TOKEN.exists() or gcal_sync.CLIENT.exists()):
+        return []
+    missing = gcal_sync.missing_google_packages()
+    return [check("Google Calendar packages", not missing, missing[:1].upper() + missing[1:], level="warn")]
+
+
 def _agy_checks() -> list[dict]:
     found = shutil.which("agy") or shutil.which("agy.exe")
     out = [check("AI: Antigravity CLI", bool(found), "Install the Antigravity CLI and log in (docs/"
@@ -191,7 +200,7 @@ def doctor() -> list[dict]:
     if any(c["status"] != "ok" for c in out):
         return out                                    # the rest needs the packages
     from pipeline_academic import paths
-    out += _config_checks(paths) + _folder_checks(paths)
+    out += _config_checks(paths) + _folder_checks(paths) + _calendar_checks()
     return out + _ai_checks(os.environ.get("GEMINI_BACKEND", "api").lower())
 
 

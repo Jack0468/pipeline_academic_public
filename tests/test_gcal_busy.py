@@ -74,3 +74,23 @@ def test_busy_matches_golden(busy, sandbox):
     assert not diffs, "\n".join(diffs[:30])
     assert len(data["busy"]) == 2                     # Training via two accounts counted once, plus the work block
     assert [i["id"] for i in services[None].bodies[0]["items"]] == ["work@x"]   # only the fallback calendar
+
+
+def test_missing_google_packages_are_said_in_words_not_a_traceback(monkeypatch, sandbox):
+    """Run with a Python that lacks them (a base install first on PATH), auth ended in ModuleNotFoundError
+    (2026-12-06). Now it names the Python and the two fixes; doctor says the same once Google is set up."""
+    import importlib.util
+
+    from pipeline_academic import pipeline
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec",
+                        lambda name, *a: None if name == "google_auth_oauthlib" else real(name, *a))
+    msg = gcal_sync.missing_google_packages()
+    assert "aren't installed in this Python" in msg and "conda activate pipeline_academic" in msg
+    with pytest.raises(SystemExit, match="FAIL the Google Calendar packages"):
+        gcal_sync.service(interactive=True)
+    assert not any(c["check"] == "Google Calendar packages" for c in pipeline.doctor())    # not set up: no check
+    gcal_sync.CLIENT.parent.mkdir(parents=True, exist_ok=True)
+    gcal_sync.CLIENT.write_text("{}", "utf-8")
+    row = {c["check"]: c for c in pipeline.doctor()}["Google Calendar packages"]
+    assert row["status"] == "warn" and "pip install" in row["fix"]

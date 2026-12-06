@@ -2,7 +2,16 @@
 
 What changed in each release, for the people using it. Dates are when the release was finished.
 
-## Unreleased
+## 0.4.1 (2026-12-06)
+
+**Fixed**
+- The 0.4.0 release had no plugin files attached (its build stopped at the plugin tests), so installing the panel from
+  the release failed: 0.4.1 attaches them.
+- The plugin's tests run on Node 22 (the test command named a folder, which only newer Node accepts).
+- Moving superseded copies aside failed on Windows when the temporary or user folder has a short 8.3 name (as on
+  GitHub's Windows runners): paths are compared in their resolved form.
+
+## 0.4.0 (2026-12-06)
 
 **Added**
 - The panel in four modes (semester planning, regular study, assignment help, exam season), a subject planner that

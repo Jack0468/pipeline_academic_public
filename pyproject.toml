@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pipeline-academic"
-version = "0.3.0"
+version = "0.4.1"
 description = "A study system for university units: retrieval, timed practice and checked feedback, in Obsidian"
 readme = "README.md"
 license = { text = "MIT" }

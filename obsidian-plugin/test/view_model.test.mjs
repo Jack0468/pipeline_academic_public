@@ -113,3 +113,15 @@ test("search finds any action from any mode, by name or purpose", () => {
   assert.deepEqual(vm.findActions("", TOOLS), []);
   assert.ok(vm.findActions("unit", TOOLS).some((a) => a.id === "add-unit"));
 });
+
+test("assignments and quizzes are described plainly, with the integrity gate in words", () => {
+  const a = { name: "Lab report 2", slug: "lab_report_2", due: "", days_left: 9, ai: "allowed", gear: 1 };
+  assert.equal(vm.assignmentLine(a), "Lab report 2: due in 9 days · AI allowed · gear 1, hints");
+  assert.equal(vm.gear2Blocked(a), "");
+  assert.match(vm.gear2Blocked({ ...a, ai: "not allowed" }), /don't allow AI/);
+  assert.match(vm.gear2Blocked({ ...a, ai: "unknown" }), /Check the assignment's AI rules/);
+  const now = new Date("2099-03-26T12:00:00+11:00");
+  const q = { name: "Quiz 3", slug: "quiz_3", closes: "2099-03-28T23:59+11:00", open: true, ai: "not allowed", check_now: false };
+  assert.match(vm.quizLine(q, now), /closes in 3 days · the checker runs after it closes/);
+  assert.match(vm.quizLine({ ...q, open: false, check_now: true }, now), /closed · check your answers/);
+});

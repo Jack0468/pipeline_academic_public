@@ -1,7 +1,8 @@
 # Plan: modes, subject selection, assignment help, and the marks button
 
-Status: **decided 2026-12-06**, being built in this order: the marks buttons, the panel modes, the subject
-planner, assignment help, the quiz checker.
+Status: **decided and built 2026-12-06**: the marks buttons, the panel modes, the subject planner, assignment help
+(`pipeline.py assignment` / `gear`) and the quiz checker (`pipeline.py quiz`). Assignments and quizzes are listed
+per unit under `assignments:` and `quizzes:` in the unit config.
 
 Decisions:
 - Marks page: **both buttons**, Refresh marks (seconds) and Refresh marks and re-plan (about a minute).

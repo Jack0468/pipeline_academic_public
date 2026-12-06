@@ -263,3 +263,14 @@ def test_the_panel_suggests_a_mode_from_the_calendar(days, sat, want):
 def test_every_tool_belongs_to_a_known_mode():
     for t in pipeline.tool_list():
         assert t["modes"] and set(t["modes"]) <= set(pipeline.MODE_NAMES), t["id"]
+
+
+def test_doctor_treats_pymupdf_as_optional(monkeypatch):
+    """PyMuPDF (AGPL-3.0) is the `pdf` extra: a clean install without it passes the doctor with a warning."""
+    import importlib.util
+    real = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *a: None if name == "pymupdf" else real(name, *a))
+    checks = {c["check"]: c for c in pipeline._package_checks()}
+    opt = checks["optional: PyMuPDF for the printed handbook and notes sheet"]
+    assert opt["status"] == "warn" and ".[pdf]" in opt["fix"]
+    assert all(c["status"] == "ok" for name, c in checks.items() if name.startswith("package "))

@@ -15,7 +15,7 @@ import argparse
 import glob
 import json
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import yaml
@@ -130,6 +130,9 @@ def main(argv: list[str] | None = None, read=input) -> int:
     except ValueError:
         print(f"  FAIL the exam time {a.exam!r} isn't a date and time like 2027-06-14T09:00")
         return answer(False, message=[f"the exam time {a.exam!r} isn't a date and time like 2027-06-14T09:00"])
+    if datetime.fromisoformat(a.exam) > datetime.now() + timedelta(days=450):
+        print(f"  WARN the exam is more than a year away ({a.exam}): check the year. The plan spreads study "
+              "blocks from now until then.")
     folder, lectures, note = locate(a.slides, a.code)
     text = unit_yaml(a, folder, lectures)
     probs = unit_config.problems(yaml.safe_load(text))

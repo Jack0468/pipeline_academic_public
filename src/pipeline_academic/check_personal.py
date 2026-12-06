@@ -25,7 +25,10 @@ HOOK = """#!/bin/sh
 # files change, commits that fail ruff or the tests (docs/REFACTOR_PLAN.md, R0).
 PY="${PIPELINE_PYTHON:-$USERPROFILE/.conda/envs/pipeline_academic/python.exe}"
 "$PY" scripts/check_personal.py --staged || exit 1
-"$PY" scripts/check_no_emoji.py $(git diff --cached --name-only --diff-filter=ACMR) || exit 1
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+if [ -n "$STAGED" ]; then          # nothing staged (git commit --allow-empty): nothing to scan
+    "$PY" scripts/check_no_emoji.py $STAGED || exit 1
+fi
 PYFILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')
 if [ -n "$PYFILES" ]; then
     "$PY" -m ruff check $PYFILES || exit 1

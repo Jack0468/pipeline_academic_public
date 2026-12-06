@@ -60,7 +60,7 @@ from pipeline_academic.common import (
 )
 from pipeline_academic.vault import ledger
 
-BASE = os.environ.get("CANVAS_BASE", "https://canvas.sydney.edu.au").rstrip("/")
+BASE = os.environ.get("CANVAS_BASE", "").strip().rstrip("/")   # your Canvas address; none by default
 EXAMY = re.compile(r"\bexam|final|revision|review|scope|formula sheet|cheat sheet|study vac", re.I)
 LECTURY = re.compile(r"lecture|slides?|week|notes|tutorial|revision", re.I)
 CANVAS_DIR = "canvas"                   # module files mirror: <unit OneDrive folder>/canvas/<module>/
@@ -495,6 +495,9 @@ def main() -> None:
                          "with --unit, only those codes or unit ids")
     ap.add_argument("--dry-run", action="store_true", help="with --past: list files and sizes, download nothing")
     args = ap.parse_args()
+    if not BASE:
+        print("FAIL canvas: set CANVAS_BASE in .env to your Canvas address (for example https://canvas.example.edu).")
+        sys.exit(1)
     if args.past:
         sync_past(args.unit, args.dry_run, args.videos)
         return

@@ -13,7 +13,7 @@ def test_doctor_says_what_to_fix(sandbox, capsys):
     checks = {c["check"]: c for c in pipeline.doctor()}
     assert checks["Python 3.10 or newer"]["status"] == "ok"
     no_unit = checks["at least one unit"]
-    assert no_unit["status"] == "fail" and "config.example/units" in no_unit["fix"]
+    assert no_unit["status"] == "fail" and "add-unit" in no_unit["fix"]
     assert checks["your vault"]["status"] == "ok"                     # the sandbox vault exists
     assert all(c["fix"] == "" for c in checks.values() if c["status"] == "ok")
 
@@ -160,7 +160,13 @@ def test_refresh_without_optional_setup_runs_only_the_core(recorder, monkeypatch
     monkeypatch.setattr(pipeline, "google_linked", lambda: False)
     monkeypatch.setattr(pipeline, "uses_source", lambda kind: False)
     monkeypatch.delenv("CANVAS_TOKEN", raising=False)
-    recorder.codes["fetch_unit_outline"] = 1                                  # another university: no outline page
+    monkeypatch.delenv("UNIT_OUTLINE_URL", raising=False)                     # no outline page: nothing fetched
+    s = pipeline.summarise(pipeline.run_refresh(["--unit", "X"], runner=recorder, echo=False))
+    assert [x.split()[0] for x in recorder.seen] == pipeline.REFRESH
+    assert s["outcome"] == "done"
+    recorder.seen.clear()
+    monkeypatch.setenv("UNIT_OUTLINE_URL", "https://example.edu/units/{code}")
+    recorder.codes["fetch_unit_outline"] = 1                                  # the outline page is down: optional
     s = pipeline.summarise(pipeline.run_refresh(["--unit", "X"], runner=recorder, echo=False))
     assert [x.split()[0] for x in recorder.seen] == ["fetch_unit_outline", *pipeline.REFRESH]
     assert s["outcome"] == "done" and "optional" in s["warnings"][0]

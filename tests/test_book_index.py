@@ -3,7 +3,10 @@ phrases, Lookup phrases, concepts, names and acronyms, see-references and extra 
 from __future__ import annotations
 
 import os
+import shutil
 from pathlib import Path
+
+import pytest
 
 from pipeline_academic import book_index
 
@@ -16,6 +19,7 @@ EXTRA = ["", "## 4. Plots and charts (L9)", "**Use when:** reading a Bode plot o
 LINES = (HERE / "fixtures" / "handbook" / "handbook.md").read_text("utf-8").splitlines() + EXTRA
 
 
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="the index renders its terms with pandoc")
 def test_index_matches_golden():
     pages = {i: 1 + i // 12 for i in range(len(LINES))}
     ix = book_index.build(LINES, pages, {("L9", 4): 6}, {"1": [5], "4": [6]},

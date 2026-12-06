@@ -24,9 +24,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_FILES = [REPO / ".env"]
-# Where the author keeps a key file shared with other tools; used only when PIPELINE_EXTRA_ENV isn't set at all
-# (set it to an empty value for none).
-LEGACY_EXTRA_ENV = REPO.parent / "my_ai_skills" / "my_ai_skills" / ".env"
 _loaded = False
 
 
@@ -51,7 +48,7 @@ REGISTRY = [
     Var("PIPELINE_OUT", "Your folders", "out/ in this folder", "Exports for other programs (the calendar files)."),
     Var("PIPELINE_PRIVATE", "Your folders", "<vault>/_pipeline", "Private pages about you, never shared."),
     Var("PIPELINE_SECRETS", "Your folders", ".secrets/ in this folder", "Your Google Calendar login."),
-    Var("GEMINI_BACKEND", "AI", "api",
+    Var("GEMINI_BACKEND", "AI", "handoff",
         "Which AI does the work. handoff: you paste each task into any chat AI (free; the folder it writes says "
         "what to upload). command: an agent program (Claude Code, Codex, Gemini CLI; see AI_AGENT). agy: Google's "
         "Antigravity CLI on an AI Pro subscription. api: a Gemini API key (the free tier allows about 20 calls a "
@@ -71,11 +68,12 @@ REGISTRY = [
         "Who the AI writes for, in its prompts: for example 'a second-year nursing student at Monash University'. A "
         "unit's own `student:` line wins."),
     Var("PIPELINE_TIMEZONE", "Your university", "Australia/Sydney", "The time zone of your exams and plans."),
-    Var("UNIT_OUTLINE_URL", "Your university", "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC",
-        "Your university's unit outline page; {code}, {year} and {session} are filled in."),
+    Var("UNIT_OUTLINE_URL", "Your university", "none (no outlines are fetched)",
+        "Your university's unit outline page; {code}, {year} and {session} are filled in. For example, "
+        "Sydney: https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"),
     Var("UNIT_CODE_PATTERN", "Your university", "letters, digits, '.', '_' or '-', up to 16",
         "A regular expression your unit codes must match, if you want a stricter check."),
-    Var("CANVAS_BASE", "Your university", "https://canvas.sydney.edu.au", "Your Canvas address."),
+    Var("CANVAS_BASE", "Your university", "none", "Your Canvas address, for example https://canvas.example.edu."),
     Var("GCAL_BUSY_CALENDARS", "Google Calendar", "primary",
         "Calendars whose events count as busy, comma-separated (IDs or email addresses)."),
     Var("GCAL_IGNORE_CALENDARS", "Google Calendar", "", "Calendars (name or ID) whose events never count as busy."),
@@ -168,7 +166,7 @@ def load_env() -> list[Path]:
     for p in found:
         load_dotenv(p)
     extra = os.environ.get("PIPELINE_EXTRA_ENV")
-    extra_path = (Path(extra).expanduser() if extra.strip() else None) if extra is not None else LEGACY_EXTRA_ENV
+    extra_path = Path(extra).expanduser() if extra and extra.strip() else None
     if extra_path and extra_path.exists() and extra_path not in found:
         load_dotenv(extra_path)
         found.append(extra_path)

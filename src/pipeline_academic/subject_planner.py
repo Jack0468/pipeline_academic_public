@@ -30,6 +30,9 @@ from pipeline_academic.common import CONFIG, STATE, TZ, VAULT, load_units, load_
 from pipeline_academic.fsutil import atomic_write_text
 from pipeline_academic.paths import UNIT_OUTLINE_URL
 
+# this planner reads Sydney's degree pages, so its outline links keep Sydney's pattern
+SYDNEY_OUTLINE_URL = "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"
+
 CODE = re.compile(r"\b[A-Z]{4}\d{4}\b")
 CACHE = STATE / "planner"
 MAX_AGE_DAYS = 7
@@ -197,7 +200,7 @@ def units_done(settings: dict) -> set[str]:
 
 def outline_link(code: str, year: int, session: str) -> str:
     sem = {"S1": "S1C", "S2": "S2C"}.get(session, session)
-    return UNIT_OUTLINE_URL.format(code=code, year=year, session=sem)
+    return (UNIT_OUTLINE_URL or SYDNEY_OUTLINE_URL).format(code=code, year=year, session=sem)
 
 
 def interest_hits(name: str, interests: list[str]) -> list[str]:

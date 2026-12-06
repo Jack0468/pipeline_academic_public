@@ -10,7 +10,8 @@ Machine-specific locations come from the environment (.env), so another student 
     PIPELINE_CONFIG                    unit configs (default: config/); tests point this at a copy
     PIPELINE_PRIVATE                   private pages about you, never exported (default: <vault>/_pipeline/)
     PIPELINE_SECRETS                   your Google Calendar login (default: .secrets/ in the repo; gitignored)
-    PIPELINE_TIMEZONE, UNIT_OUTLINE_URL, CANVAS_BASE, SHARE_NAME    your university's details (defaults: Sydney)
+    PIPELINE_TIMEZONE, UNIT_OUTLINE_URL, CANVAS_BASE, SHARE_NAME    your university's details (time zone default:
+                                       Australia/Sydney; no outline page or Canvas address by default)
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ PROMPTS = REPO / "prompts"
 # University-specific settings (docs/REFACTOR_PLAN.md, R5): a student elsewhere changes these, not code.
 TIMEZONE = os.environ.get("PIPELINE_TIMEZONE", "Australia/Sydney")         # exams, plans and calendar events
 # The official unit outline page; {code}, {year} and {session} (S1C, S2C) are filled in by fetch_unit_outline.py
-UNIT_OUTLINE_URL = os.environ.get("UNIT_OUTLINE_URL", "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC")
+UNIT_OUTLINE_URL = os.environ.get("UNIT_OUTLINE_URL", "").strip()   # "" = no outline page: nothing is fetched
 
 # The values come from the environment. A command's entry point loads .env into it first (settings.load_env);
 # importing this module reads no file.

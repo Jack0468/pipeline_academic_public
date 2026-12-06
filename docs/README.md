@@ -33,6 +33,7 @@ Grouped by what you need at the moment, following [Diátaxis](https://diataxis.f
 |---|---|
 | [EXAM_WRITING.md](EXAM_WRITING.md) | How mock exams are written and checked |
 | [QUESTION_GENERATION_RESEARCH.md](QUESTION_GENERATION_RESEARCH.md) | Research on generating exam questions |
+| [LECTURE_TRANSCRIPTS_RESEARCH.md](LECTURE_TRANSCRIPTS_RESEARCH.md) | Research on fetching Echo360 lecture transcripts |
 | [IDEAS_RESEARCH.md](IDEAS_RESEARCH.md) | The aim, and the evidence and decisions behind each feature idea |
 
 ## Plans

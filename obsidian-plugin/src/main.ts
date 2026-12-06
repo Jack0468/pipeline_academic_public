@@ -144,6 +144,10 @@ export default class StudyLoop extends Plugin {
   /** A toolbox tool, for one unit; a tool that writes outside the vault (sharing) asks first. */
   async runTool(tool: Tool) {
     if (this.current) return new Notice("Something is already running: wait for it, or press Stop in the study panel.");
+    if (tool.unit === false) {                         // not for one unit (the subject planner)
+      if (tool.confirm && !(await confirmModal(this.app, `${tool.label}?`, tool.when))) return;
+      return this.runAndShow(tool.label, ["tool", tool.id], (a, l) => summaryFor(tool.label, a, l), false);
+    }
     const unit = await this.chooseUnit(`${tool.label}: for which unit?`);
     if (!unit) return;
     if (tool.confirm && !(await confirmModal(this.app, `${tool.label} for ${unit.code}?`, tool.when))) return;

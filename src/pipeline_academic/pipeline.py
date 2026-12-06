@@ -65,16 +65,31 @@ TOOLS = {
 }
 
 
+TOOLS["planner"] = dict(script="subject_planner", args=[], ai=False, unit=False, label="Plan next year's subjects",
+                        when="Which units you can take each semester next year, what each degree requirement still "
+                             "needs, and links to each unit's page and outline. No AI; your results stay local.")
 TOOLS["outlines"] = dict(script="fetch_unit_outline", args=["--if-missing"], ai=False,
                          label="Get the official unit outlines",
                          when="The unit's outline from your university's site: learning outcomes, assessments and "
                               "the weekly schedule.")
 # The panel's modes (docs/PLAN_MODES.md) each tool belongs to: planning (semester planning), study (regular study),
 # assignment (assignment help), exam (exam season). Every tool is also reachable from any mode by search.
-TOOL_MODES = {"recall": ["study", "planning"], "examples": ["study"], "handwriting": ["study"], "intel": ["exam"],
-              "inputs": ["planning", "study"], "outlines": ["planning"], "handbook": ["exam"], "handbook_pdf": ["exam"],
-              "worked": ["exam"], "notes_sheet": ["exam"], "notes_sheet_pdf": ["exam"],
-              "share_preview": ["study", "exam"], "share": ["study", "exam"]}
+TOOL_MODES = {
+    "planner": ["planning"],
+    "recall": ["study", "planning"],
+    "examples": ["study"],
+    "handwriting": ["study"],
+    "intel": ["exam"],
+    "inputs": ["planning", "study"],
+    "outlines": ["planning"],
+    "handbook": ["exam"],
+    "handbook_pdf": ["exam"],
+    "worked": ["exam"],
+    "notes_sheet": ["exam"],
+    "notes_sheet_pdf": ["exam"],
+    "share_preview": ["study", "exam"],
+    "share": ["study", "exam"],
+}
 MODE_NAMES = {"planning": "Semester planning", "study": "Regular study", "assignment": "Assignment help",
               "exam": "Exam season"}
 EXAM_SEASON_DAYS = 28          # exam season from four weeks before the first exam still to come
@@ -84,7 +99,7 @@ PLANNING_DAYS = 98             # semester planning while the first exam is more 
 def tool_list() -> list[dict]:
     """The toolbox for the panel: id, label, when to use it, whether it uses AI or asks first, and its modes."""
     return [{"id": k, "label": t["label"], "when": t["when"], "ai": t["ai"], "confirm": t.get("confirm", False),
-             "modes": TOOL_MODES.get(k, ["study"])} for k, t in TOOLS.items()]
+             "unit": t.get("unit", True), "modes": TOOL_MODES.get(k, ["study"])} for k, t in TOOLS.items()]
 
 
 def suggest_mode(units: list[dict]) -> dict:
@@ -538,8 +553,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         if a.command == "practice" and not a.unit:
             ap.error("practice needs --unit CODE (one new mock for that unit)")
-        if a.command == "tool" and (a.name not in TOOLS or not a.unit):
-            ap.error(f"tool needs one of {', '.join(TOOLS)} and --unit CODE")
+        if a.command == "tool" and (a.name not in TOOLS or (TOOLS[a.name].get("unit", True) and not a.unit)):
+            ap.error(f"tool needs one of {', '.join(TOOLS)} and, for a unit's tool, --unit CODE")
         from pipeline_academic import paths
         before = note_times(paths.VAULT)
         if a.command == "refresh":

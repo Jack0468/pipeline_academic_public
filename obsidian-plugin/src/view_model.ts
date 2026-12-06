@@ -102,7 +102,10 @@ export function retestLine(r: Retest): string {
   return `${r.lecture}: ${items.length === 1 ? "prompt" : "prompts"} ${list}`;
 }
 
-export interface Tool { id: string; label: string; when: string; ai: boolean; confirm: boolean; modes?: string[] }
+export interface Tool {
+  id: string; label: string; when: string; ai: boolean; confirm: boolean; modes?: string[];
+  unit?: boolean;           // false: not for one unit (the subject planner)
+}
 
 /** Buttons a note can carry in a ```study-loop block (the marks page has `buttons: refresh-marks, refresh`). */
 export const BLOCK_BUTTONS: Record<string, { label: string; title: string }> = {

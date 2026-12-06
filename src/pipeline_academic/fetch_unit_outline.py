@@ -29,7 +29,7 @@ from datetime import datetime
 from pipeline_academic import diag
 from pipeline_academic.common import ALLOW_SAT_HELP, STATE, TZ, UNIT_OUTLINE_URL, unit_path, work_units
 
-BASE = UNIT_OUTLINE_URL                     # settings (paths.py); Sydney's pattern by default
+BASE = UNIT_OUTLINE_URL                     # settings (paths.py); none by default
 OUT = STATE / "outlines"
 
 
@@ -251,6 +251,9 @@ def main() -> None:
     ap.add_argument("--if-missing", action="store_true", help="only units without an outline yet")
     ap.add_argument("--offline", action="store_true", help="re-render from the cached HTML")
     args = ap.parse_args()
+    if not BASE:
+        print("  note: no UNIT_OUTLINE_URL in .env, so there is no outline page to fetch (pipeline.py settings).")
+        return
     OUT.mkdir(parents=True, exist_ok=True)
     mpath = STATE / "marks.json"
     marks = json.loads(mpath.read_text("utf-8"))["units"] if mpath.exists() else {}

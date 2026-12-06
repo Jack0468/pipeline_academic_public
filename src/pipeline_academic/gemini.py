@@ -33,7 +33,7 @@ mimetypes.add_type("image/webp", ".webp")       # missing from some Windows regi
 
 DEFAULT_MODEL = "gemini-3.8-flash"
 INLINE_LIMIT = 18 * 1024 * 1024        # total inline bytes per request; bigger PDFs go via the Files API
-BACKEND = os.environ.get("GEMINI_BACKEND", "api").lower()
+BACKEND = os.environ.get("GEMINI_BACKEND", "handoff").lower()
 # agy renames its models when it updates itself (gemini-3.8-flash-medium became the gemini-4 family in 1.5.18), so the
 # configured name is checked against `agy models` once per run (agy_model) instead of failing every call.
 AGY_DEFAULT = "gemini-4-neon-medium"

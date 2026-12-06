@@ -155,10 +155,11 @@ def _unit_config_problems(units: list[Path]) -> list[str]:
 def _config_checks(paths) -> list[dict]:
     units = sorted((paths.CONFIG / "units").glob("*.yaml"))
     out = [check("your config folder", paths.CONFIG.is_dir(),
-                 f"Copy config.example to your vault (for example <vault>/_pipeline/config) and set "
-                 f"PIPELINE_CONFIG to it in .env. Looked in: {paths.CONFIG}"),
+                 "Add your first unit (the panel's Add a unit, or `python scripts/pipeline.py add-unit`): it "
+                 "makes this folder. To keep your config in your vault instead, set PIPELINE_CONFIG in .env. "
+                 f"Looked in: {paths.CONFIG}"),
            check("at least one unit", bool(units),
-                 "Add one file per unit to config/units/ (config.example/units/ shows every field).")]
+                 "Add a unit: the panel's Add a unit, or `python scripts/pipeline.py add-unit` (it asks you).")]
     if units:
         bad = _unit_config_problems(units)
         out.append(check("unit configs are valid", not bad, "Fix " + "; ".join(bad[:3])
@@ -247,7 +248,7 @@ def doctor() -> list[dict]:
         return out                                    # the rest needs the packages
     from pipeline_academic import paths
     out += _config_checks(paths) + _folder_checks(paths) + _calendar_checks()
-    return out + _ai_checks(os.environ.get("GEMINI_BACKEND", "api").lower())
+    return out + _ai_checks(os.environ.get("GEMINI_BACKEND", "handoff").lower())
 
 
 # --- status --------------------------------------------------------------------------------------------------
@@ -476,7 +477,8 @@ def run_refresh(unit_args: list[str], runner=None, echo: bool = True) -> list[di
     busy_ok = linked and go("gcal_sync", ["busy"], soft=True)["code"] == 0
     if linked and not busy_ok:
         res[-1]["notes"] = [GCAL_RELOGIN]
-    go("fetch_unit_outline", ["--if-missing", *unit_args], soft=True)
+    if os.environ.get("UNIT_OUTLINE_URL", "").strip():
+        go("fetch_unit_outline", ["--if-missing", *unit_args], soft=True)
     if os.environ.get("CANVAS_TOKEN", "").strip():
         go("canvas_sync", unit_args, soft=True)
     if uses_source("annotated_svg"):
@@ -538,7 +540,9 @@ def main(argv: list[str] | None = None) -> int:
     if args[:1] == ["settings"]:                     # every setting (settings.REGISTRY)
         from pipeline_academic import settings
         return settings.main(args[1:])
-    ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0],
+                                 epilog="Also: add-unit (add a unit; with no options it asks you) and settings "
+                                        "(every setting, and whether it is set).")
     ap.add_argument("command", choices=["doctor", "status", "refresh", "refresh-marks", "mark", "practice",
                                         "nightly", "tool", "assignment", "gear", "quiz"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")

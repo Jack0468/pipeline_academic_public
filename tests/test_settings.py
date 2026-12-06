@@ -46,10 +46,10 @@ def test_university_details_come_from_the_environment(tmp_path):
     assert json.loads(out.stdout) == ["Europe/London", "https://example.edu/units/{code}/{year}/{session}", "uni-notes"]
 
 
-def test_the_defaults_are_sydney():
+def test_defaults_sydney_time_zone_and_no_outline_page():
     from pipeline_academic import common, fetch_unit_outline
     assert str(common.TZ) == "Australia/Sydney"
-    assert fetch_unit_outline.BASE == "https://www.sydney.edu.au/units/{code}/{year}-{session}-ND-CC"
+    assert fetch_unit_outline.BASE == ""          # no outline page by default (any university)
 
 
 def test_no_test_can_reach_the_real_google_account():

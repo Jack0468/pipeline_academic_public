@@ -72,12 +72,36 @@ def unit_yaml(a, folder: str, lectures: str) -> str:
     return head + yaml.safe_dump(doc, sort_keys=False, allow_unicode=True)
 
 
-def main(argv: list[str] | None = None) -> int:
+def ask(a: argparse.Namespace, read=input) -> argparse.Namespace:
+    """Ask in the terminal for the details not given as options (code, name, exam; then the optional ones)."""
+    print("Add a unit: answer each question, or press Enter to keep the default in [brackets].")
+    while not a.code:
+        a.code = read("Unit code (for example BIOL1007): ").strip()
+    while not a.name:
+        a.name = read("Unit name: ").strip()
+    while True:
+        if a.exam:
+            try:
+                datetime.fromisoformat(a.exam)
+                break
+            except ValueError:
+                print("  That isn't a date and time; type it like 2027-06-14T09:00 (24-hour time).")
+        a.exam = read("Exam start, date and time (for example 2027-06-14T09:00): ").strip()
+    if a.notes == "closed" and not a.asked_notes:
+        notes = read("What may you bring: closed, open or sheet (your own notes sheet) [closed]: ").strip().lower()
+        a.notes = notes if notes in NOTES else "closed"
+    if a.slides is None:
+        slides = read("The folder with the unit's lecture slides [Enter: make one in your coursework folder]: ")
+        a.slides = Path(slides.strip().strip('"')).expanduser() if slides.strip() else None
+    return a
+
+
+def main(argv: list[str] | None = None, read=input) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(prog="add-unit", description=__doc__.split("\n\n")[0])
-    ap.add_argument("--code", required=True, help="the unit code, e.g. BIOL1007")
-    ap.add_argument("--name", required=True, help="the unit's name")
-    ap.add_argument("--exam", required=True, help="the exam's start, e.g. 2027-06-14T09:00")
+    ap.add_argument("--code", help="the unit code, e.g. BIOL1007 (asked for when missing)")
+    ap.add_argument("--name", help="the unit's name (asked for when missing)")
+    ap.add_argument("--exam", help="the exam's start, e.g. 2027-06-14T09:00 (asked for when missing)")
     ap.add_argument("--writing", type=int, default=120, help="writing time in minutes (default 120)")
     ap.add_argument("--reading", type=int, default=10, help="reading time in minutes (default 10)")
     ap.add_argument("--notes", choices=sorted(NOTES), default="closed", help="what you may bring (default closed)")
@@ -89,6 +113,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--force", action="store_true", help="replace an existing config for this unit")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
     a = ap.parse_args(argv)
+    a.asked_notes = "--notes" in (sys.argv[1:] if argv is None else argv)
+    missing = [k for k in ("code", "name", "exam") if not getattr(a, k)]
+    if missing:
+        if a.json or not sys.stdin.isatty():      # the panel and scripts pass every option
+            ap.error("needs " + ", ".join(f"--{k}" for k in missing) + " (run it in a terminal to be asked)")
+        a = ask(a, read)
     a.code = a.code.strip().upper()
 
     def answer(ok: bool, **kw) -> int:

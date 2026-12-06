@@ -74,3 +74,23 @@ def test_the_new_unit_refreshes_like_any_other(sandbox, capsys):
     res = pipeline.run_steps([(s, []) for s in pipeline.REFRESH], echo=False)
     assert all(r["code"] == 0 for r in res), [r["step"] for r in res if r["code"]]
     assert "2 untested" in capsys.readouterr().err                # knowledge_gaps found both lectures
+
+
+def test_asks_in_a_terminal_for_what_is_missing(tmp_path, monkeypatch, capsys):
+    """The docs say add-unit asks; with no options in a terminal it now does (it used to exit with a usage error)."""
+    from pipeline_academic import add_unit
+    monkeypatch.setattr(add_unit.sys.stdin, "isatty", lambda: True, raising=False)
+    answers = iter(["abcd1009", "Signals and Systems", "next June", "2099-06-14T09:00", "sheet", ""])
+    assert add_unit.main([], read=lambda prompt: next(answers)) == 0
+    out = capsys.readouterr().out
+    assert "isn't a date and time" in out and "ok ABCD1009 Signals and Systems" in out
+
+
+def test_without_a_terminal_it_says_what_is_missing(monkeypatch, capsys):
+    import pytest
+
+    from pipeline_academic import add_unit
+    monkeypatch.setattr(add_unit.sys.stdin, "isatty", lambda: False, raising=False)
+    with pytest.raises(SystemExit):
+        add_unit.main(["--code", "ABCD1009"])
+    assert "--name, --exam" in capsys.readouterr().err

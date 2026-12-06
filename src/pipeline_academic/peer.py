@@ -66,7 +66,9 @@ else:
         text_version,
     )
 
-SHARE_NAME = os.environ.get("SHARE_NAME", "usyd-course-notes")   # the shared folder's usual name
+SHARE_NAME = os.environ.get("SHARE_NAME", "course-notes")   # the shared folder's usual name
+LEGACY_SHARE_NAME = "usyd-course-notes"   # the default before 0.3.1: an existing share or settings folder still works
+SHARE_NAMES = (SHARE_NAME,) if os.environ.get("SHARE_NAME") else (SHARE_NAME, LEGACY_SHARE_NAME)
 MARKER = ".peer_export"                 # written by share_vault.py; identifies the shared folder
 INBOX = "_submissions"                  # the only folder classmates can write to
 MIN_N = 5                               # nothing but the count is published below this many attempts
@@ -129,9 +131,10 @@ def onedrive_roots() -> list[Path]:
 
 def search(root: Path, depth: int = SEARCH_DEPTH, limit: int = SEARCH_LIMIT) -> Path | None:
     """The shared folder inside one OneDrive root: the usual places first, then breadth-first, `depth` levels."""
-    for p in (root / SHARE_NAME, root / "SHARED" / SHARE_NAME):
-        if is_share(p):
-            return p
+    for name in SHARE_NAMES:
+        for p in (root / name, root / "SHARED" / name):
+            if is_share(p):
+                return p
     level, seen = [root], 0
     for _ in range(depth):
         nxt = []
@@ -182,8 +185,10 @@ def settings_dir() -> Path:
     if os.environ.get("PEER_HOME"):
         return Path(os.environ["PEER_HOME"])
     if os.name == "nt" and os.environ.get("APPDATA"):
-        return Path(os.environ["APPDATA"]) / SHARE_NAME
-    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / SHARE_NAME
+        base = Path(os.environ["APPDATA"])
+    else:
+        base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return next((base / n for n in SHARE_NAMES if (base / n).is_dir()), base / SHARE_NAME)
 
 
 def load_settings() -> dict:

@@ -1,4 +1,4 @@
-# USyd course study notes (peer share)
+# Course study notes (peer share)
 
 Study material for these units, shared between classmates. Open the folder as an Obsidian vault, or read the
 Markdown directly (any Markdown viewer with LaTeX maths works).

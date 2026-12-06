@@ -30,6 +30,7 @@ from pipeline_academic.common import (
     vault_unit_dir,
     work_units,
 )
+from pipeline_academic.pdf_backend import need_pymupdf
 
 
 def pages(spec: str) -> list[int]:
@@ -50,7 +51,7 @@ def main() -> None:
     ap.add_argument("--name", required=True, help="short name for the output file, e.g. condensed")
     ap.add_argument("--author", default="unknown", help="who wrote the original (for provenance and sharing)")
     a = ap.parse_args()
-    import fitz
+    fitz = need_pymupdf("Converting reference notes")
     units = work_units([a.unit], a.allow_sat)
     if not units:
         return

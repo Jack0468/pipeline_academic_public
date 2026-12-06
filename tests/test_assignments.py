@@ -341,3 +341,13 @@ def test_status_and_the_commands_reach_assignments_and_quizzes(task_unit, sandbo
     with pytest.raises(SystemExit):
         pipeline.main(["quiz", "--unit", "ABCD1003"])                    # no --quiz
     capsys.readouterr()
+
+
+def test_gear1_refused_without_ai_and_says_why(task_unit, monkeypatch, capsys):
+    """Hints on assessed work are still AI use: gear 1 runs only where the assignment's rules allow AI
+    (docs/PLAN_MODES.md section 3)."""
+    world.freeze(monkeypatch, common, assignments, assignment_help, now=NOW)
+    monkeypatch.setattr(gemini, "generate", lambda *a, **k: pytest.fail("no AI call when the rules forbid AI"))
+    assert assignment_help.main(["--unit", "ABCD1003", "--assignment", "problem_set_1"]) == outcome.FAILED
+    out = capsys.readouterr().out
+    assert "don't allow AI" in out and "academic misconduct" in out

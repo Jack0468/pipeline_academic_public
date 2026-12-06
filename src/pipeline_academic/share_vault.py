@@ -1,7 +1,7 @@
 """Peer-safe export of the vault: the study material classmates can use, none of your personal data.
 
     python scripts/share_vault.py                     # all units → SHARE_PATH
-                                                      # (default: OneDrive\\SHARED\\usyd-course-notes)
+                                                      # (default: OneDrive\\SHARED\\course-notes)
     python scripts/share_vault.py --unit ABCD1001 --include-handbook   # only once the formula-sheet author agrees
     python scripts/share_vault.py --dry-run           # list what would be exported (and what is held back)
     python scripts/share_vault.py --allow-assignment-derived   # after reviewing the held-back mocks
@@ -38,7 +38,7 @@ with stable question IDs, `peer.py` goes to the top of the share, and classmates
 class results (aggregates only, at least peer.MIN_N attempts). The export never writes, rewrites or deletes anything
 in `_submissions/`; rejected submissions and new error reports are listed in the output.
 Where the share is: SHARE_PATH, else the folder peer.find_share() finds on this machine, else
-SHARED/usyd-course-notes next to the coursework folder (created on the first export).
+SHARED/course-notes next to the coursework folder (created on the first export).
 """
 from __future__ import annotations
 
@@ -289,7 +289,7 @@ def shared_notes(u: dict, unit_dir: Path, names: set[str]) -> tuple[list[tuple[s
     return out, problems
 
 
-TOP_README = """# USyd course study notes (peer share)
+TOP_README = """# Course study notes (peer share)
 
 Study material for these units, shared between classmates. Open the folder as an Obsidian vault, or read the
 Markdown directly (any Markdown viewer with LaTeX maths works).

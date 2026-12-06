@@ -2,6 +2,23 @@
 
 What changed in each release, for the people using it. Dates are when the release was finished.
 
+## Unreleased
+
+**Added**
+- The panel in four modes (semester planning, regular study, assignment help, exam season), a subject planner that
+  reads your degree's public rules page, refresh buttons inside the marks page, two-gear assignment help and a quiz
+  checker (docs/PLAN_MODES.md).
+- Authorship and credit: `CITATION.cff` (GitHub's "Cite this repository"), `AUTHORS.md`, `NOTICE`,
+  `docs/AUTHORSHIP.md`, author and project links in the package and plugin metadata, and `THIRD_PARTY_LICENSES.md`.
+- Contributions need a Developer Certificate of Origin sign-off (`git commit -s`) and are credited in `AUTHORS.md`.
+
+**Changed**
+- PyMuPDF (GNU AGPL-3.0) is now an optional extra, `.[pdf]`: everything except the printed handbook, notes sheet,
+  book index and reference conversion works without it through pypdf, and those tools say how to add it.
+- Assignment help follows each assignment's AI rule in both gears: hints (gear 1) also need `ai: allowed`.
+- The shared folder's default name is `course-notes` (an existing `usyd-course-notes` share is still found).
+- README and docs/PRIVACY_AND_AI.md describe assessed work by its AI rules (secure and open assessments).
+
 ## 0.3.0 (2026-12-03)
 
 After an engineering review, a learning-science and UX review, an adoption review and live trials with three AI

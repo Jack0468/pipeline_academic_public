@@ -484,12 +484,12 @@ class StudyPanel extends ItemView {
       this.taskButton(row, "Back to hints (gear 1)", false, () => run(`Back to hints for ${a.name}`, ["gear", ...task, "--to", "1"]));
       return;
     }
-    this.taskButton(row, "Hints on my working (gear 1)", true, () => run(`Hints for ${a.name}`, ["assignment", ...task]));
-    const blocked = gear2Blocked(a);
+    const blocked = gear2Blocked(a);     // both gears follow the assignment's AI rule (unknown counts as not allowed)
     if (blocked) {
       row.createEl("p", { text: blocked, cls: "study-loop-muted" });
       return;
     }
+    this.taskButton(row, "Hints on my working (gear 1)", true, () => run(`Hints for ${a.name}`, ["assignment", ...task]));
     this.taskButton(row, "Switch to full help (gear 2)", false, async () => {
       const go = await confirmModal(this.app, `Full help for ${a.name}?`, "Gear 1 makes you work it out (hints only), which " +
         "is how the assignment teaches you the content. Gear 2 drafts from your working to get full marks, with an AI-use " +

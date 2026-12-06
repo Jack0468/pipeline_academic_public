@@ -46,9 +46,8 @@ PAGES = re.compile(r"\bpp?\.\s?(\d+)(?:\s?[-–]\s?(\d+))?")
 
 
 def pages_of(pdf: Path) -> int:
-    import pymupdf
-    with pymupdf.open(str(pdf)) as d:
-        return d.page_count
+    from pipeline_academic import pdf_backend
+    return pdf_backend.page_count(pdf)
 
 
 def field(body: str, name: str) -> str:

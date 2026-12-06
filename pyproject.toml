@@ -13,15 +13,25 @@ version = "0.3.0"
 description = "A study system for university units: retrieval, timed practice and checked feedback, in Obsidian"
 readme = "README.md"
 license = { text = "MIT" }
+authors = [{ name = "Jack0468" }]     # the creator; see AUTHORS.md, NOTICE and CITATION.cff
 requires-python = ">=3.10"
-dependencies = ["pyyaml", "python-dotenv", "openpyxl", "pypdf", "pymupdf", "tzdata"]
+dependencies = ["pyyaml", "python-dotenv", "openpyxl", "pypdf", "tzdata"]
+
+[project.urls]
+Homepage = "https://github.com/Jack0468/pipeline_academic_public"
+Repository = "https://github.com/Jack0468/pipeline_academic_public"
+Issues = "https://github.com/Jack0468/pipeline_academic_public/issues"
+Changelog = "https://github.com/Jack0468/pipeline_academic_public/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
 ai = ["google-genai"]
 google = ["google-api-python-client", "google-auth-oauthlib"]
 canvas = ["beautifulsoup4"]
+# PyMuPDF (GNU AGPL-3.0 or Artifex commercial): the printed handbook, notes sheet and book index, and faster PDF
+# reading. Everything else works without it through pypdf. See THIRD_PARTY_LICENSES.md before redistributing it.
+pdf = ["pymupdf"]
 # the suite also tests the outline parser (bs4); the Google and Gemini parts are tested with fakes
-dev = ["pytest", "ruff", "beautifulsoup4"]
+dev = ["pytest", "ruff", "beautifulsoup4", "pymupdf"]
 
 [project.scripts]
 pipeline-academic = "pipeline_academic.__main__:main"

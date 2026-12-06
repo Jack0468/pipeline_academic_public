@@ -41,6 +41,7 @@ from pipeline_academic.common import (
     work_units,
 )
 from pipeline_academic.pace_recall import pace
+from pipeline_academic.pdf_backend import need_pymupdf
 from pipeline_academic.vault.markdown import strip_front
 
 WORDS_PER_SIDE = 1800          # three columns at 6.5 pt with inline maths (measured on the first sheet, 2026-11-20)
@@ -189,7 +190,7 @@ __BODY__
 
 
 def render(tmp: Path, body_tex: str, title: str, size: float) -> tuple[Path, int]:
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the notes sheet")
     tex = (TEX.replace("__BODY__", body_tex).replace("__TITLE__", title)
            .replace("__SIZE__", f"{size}pt").replace("__LEAD__", f"{size * 1.15:.2f}pt")
            .replace("__H1__", f"{size + 1.5}pt"))

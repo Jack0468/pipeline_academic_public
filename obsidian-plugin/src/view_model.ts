@@ -193,7 +193,7 @@ export function assignmentLine(a: Assignment): string {
 
 /** Why gear 2 can't be switched on, or "" when it can. */
 export function gear2Blocked(a: Assignment): string {
-  if (a.ai === "not allowed") return "Its rules don't allow AI: hints that explain the course content only.";
+  if (a.ai === "not allowed") return "Its rules don't allow AI, so assignment help is off: study the course content instead.";
   if (a.ai !== "allowed") return "Check the assignment's AI rules first; if they allow AI, set `ai: allowed` for it in the unit config.";
   return "";
 }

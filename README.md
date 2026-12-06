@@ -58,7 +58,9 @@ The research behind each feature: [docs/IDEAS_RESEARCH.md](docs/IDEAS_RESEARCH.m
 This repository is the code only. Your notes, recall files, checks, marks and settings live in your Obsidian vault
 and in files beside the code that are never committed, and every commit to this project is scanned for personal
 data. The AI sees only each task's own inputs (a lecture's slides, your scanned attempt), sent to the provider you
-chose. **Use it for study, not for assessed work, and check your unit's AI rules.** Details:
+chose. **Study tools are for study; assessed work follows each assessment's own AI rules.** Never use it on secure assessments
+(exams, supervised tests). On open assessments, assignment help and live quiz checks run only where the unit allows
+AI, and full help writes an AI-use declaration. Details:
 [docs/PRIVACY_AND_AI.md](docs/PRIVACY_AND_AI.md).
 
 | Place | Who can see it | What it holds |
@@ -83,4 +85,14 @@ settings rather than code. Nearly 400 tests (the Python engine on Python 3.10 an
 run on every push. Windows is the most tested; the engine runs on macOS and Linux too.
 
 Contributing, the tests and the design records: [CONTRIBUTING.md](CONTRIBUTING.md). Licence: MIT
-([LICENSE](LICENSE)).
+([LICENSE](LICENSE)); third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Author and citation
+
+Created and maintained by **Jack0468** (see [docs/AUTHORSHIP.md](docs/AUTHORSHIP.md) for how the project was designed and built, and [AUTHORS.md](AUTHORS.md) for acknowledgements).
+
+To cite this project, use GitHub's **Cite this repository** button (which reads [CITATION.cff](CITATION.cff)), or cite it in plain text as:
+
+> Jack0468 (2026). *pipeline_academic: a study system for university units* (Version 0.3.0) [Computer software]. https://github.com/Jack0468/pipeline_academic_public
+
+If you build on it, please keep the [NOTICE](NOTICE) file and credit the original project.

@@ -299,3 +299,19 @@ def test_unknown_unit_lists_what_the_share_has(share, capsys):
     s, _ = share
     assert peer.main(["record", "ZZZZ9999", "1", "--share", str(s)]) == 1
     assert "it has: TEST1001" in capsys.readouterr().err
+
+
+def test_share_found_under_the_old_default_name(tmp_path, monkeypatch):
+    """The default name lost the university (course-notes); a share made under the old default is still found, and so
+    is the old settings folder."""
+    monkeypatch.delenv("SHARE_NAME", raising=False)
+    monkeypatch.delenv("PEER_HOME", raising=False)
+    old = tmp_path / "SHARED" / peer.LEGACY_SHARE_NAME
+    old.mkdir(parents=True)
+    (old / peer.MARKER).write_text("", "utf-8")
+    assert peer.search(tmp_path) == old
+    monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "appdata"))
+    assert peer.settings_dir().name == peer.SHARE_NAME
+    (tmp_path / "appdata" / peer.LEGACY_SHARE_NAME).mkdir(parents=True)
+    assert peer.settings_dir().name == peer.LEGACY_SHARE_NAME

@@ -70,11 +70,10 @@ SOURCE_KINDS = ("lectures", "practice", "tutorials", "tutorial_solutions", "scop
 
 
 def pages(p: Path) -> int | None:
-    import pymupdf
+    from pipeline_academic import pdf_backend
     try:
-        with pymupdf.open(str(p)) as d:
-            return d.page_count
-    except (RuntimeError, ValueError, OSError):
+        return pdf_backend.page_count(p)
+    except OSError:
         return None
 
 

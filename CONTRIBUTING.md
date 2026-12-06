@@ -47,6 +47,14 @@ snapshots on Ubuntu and macOS, and the plugin.
 - **Commands say how they ended**: exit 0 done, 1 failed, 2 stopped (quota or a waiting hand-off), so the panel can
   tell the student the truth (`src/pipeline_academic/outcome.py`).
 
+## Contributions, sign-off and credit
+
+- **Licence (inbound = outbound):** By submitting a pull request, you agree that your contribution is licensed under this project's MIT License ([LICENSE](LICENSE)).
+- **Commit sign-off (DCO):** Every commit must include a Developer Certificate of Origin sign-off (`git commit -s`, see https://developercertificate.org/). Signing off certifies that you wrote the contribution, or have the right to submit it under the project's open-source licence.
+- **AI-assisted contributions:** Contributions drafted with AI coding tools are welcome if you disclose the tools used in the pull request, and you have reviewed and tested the code yourself; you remain responsible for what you submit.
+- **Credit:** Contributors whose pull requests are merged are listed in [AUTHORS.md](AUTHORS.md) by their GitHub handle (or the name in their sign-off).
+- **No personal data or course materials:** Never include personal data (names, student IDs, emails, marks) or university course materials (lecture slides, tutorial sheets, past papers, assignment briefs) in commits, tests or examples.
+
 ## House rules
 
 - No emojis or pictographic symbols anywhere: code, comments, output, docs, commit messages. Use words.

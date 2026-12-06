@@ -71,25 +71,17 @@ def slide_subset(pdf: Path, pages: set[int], pad: int = 1) -> Path:
     Cached in state/slide_subsets/ by the deck's hash and the page set."""
     import hashlib
 
-    import pymupdf
-
+    from pipeline_academic import pdf_backend
     from pipeline_academic.paths import STATE
-    with pymupdf.open(str(pdf)) as d:
-        n = d.page_count
-        keep = sorted({q for p in pages for q in range(p - pad, p + pad + 1) if 1 <= q <= n})
-        if not keep or len(keep) >= n:
-            return pdf
-        key = (
-            hashlib.sha256(pdf.read_bytes()).hexdigest()[:12] + "_" + hashlib.sha256(str(keep).encode()).hexdigest()[:8]
-        )
-        out = STATE / "slide_subsets" / f"{pdf.stem}_{key}.pdf"
-        if not out.exists():
-            out.parent.mkdir(parents=True, exist_ok=True)
-            sub = pymupdf.open()
-            for q in keep:
-                sub.insert_pdf(d, from_page=q - 1, to_page=q - 1)
-            sub.save(str(out), garbage=4, deflate=True)
-            sub.close()
+    n = pdf_backend.page_count(pdf)
+    keep = sorted({q for p in pages for q in range(p - pad, p + pad + 1) if 1 <= q <= n})
+    if not keep or len(keep) >= n:
+        return pdf
+    key = hashlib.sha256(pdf.read_bytes()).hexdigest()[:12] + "_" + hashlib.sha256(str(keep).encode()).hexdigest()[:8]
+    out = STATE / "slide_subsets" / f"{pdf.stem}_{key}.pdf"
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        pdf_backend.write_subset(pdf, keep, out)
     return out if out.stat().st_size < 0.8 * pdf.stat().st_size else pdf   # shared fonts can make a subset no smaller
 
 

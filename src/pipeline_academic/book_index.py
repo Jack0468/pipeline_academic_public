@@ -15,6 +15,8 @@ import subprocess
 from collections import defaultdict
 from pathlib import Path
 
+from pipeline_academic.pdf_backend import need_pymupdf
+
 HEAD = re.compile(r"^## (.*?)\s*$")
 NUM = re.compile(r"^(\d+)\.\s*(.*)$")
 LREF = re.compile(r"\(\s*(L\d+[a-z]?)\s+pp?\.\s*(\d[\d,\s\u2013\-]*)\)")
@@ -429,7 +431,7 @@ def decorate(pdf_path: Path, out: Path, info: list[tuple[str, str]], groups: lis
              title: str, fig_range: tuple[int, int] | None = None, duplex: bool = True) -> None:
     """Draw the running header and the edge tab on every page (info: (header text, section key) per
     page); footer on the figure pages. Duplex: tabs on the outer edge (right on odd pages)."""
-    import pymupdf
+    pymupdf = need_pymupdf("Building the book index")
     doc = pymupdf.open(str(pdf_path))
     reg, bold = r"C:\Windows\Fonts\calibri.ttf", r"C:\Windows\Fonts\calibrib.ttf"
     W, H = pymupdf.paper_size("a4")

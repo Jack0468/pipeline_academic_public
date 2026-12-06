@@ -119,7 +119,7 @@ def notes_pages(u: dict) -> tuple[dict[int, list[tuple]], list[Path]]:
 
 def tutorial_questions(sheets: dict[int, list[Path]], sols: dict[int, list[tuple[Path, int]]]) -> dict[int, dict]:
     """{tutorial: {question number: text}} from the sheet, else from the question pages of its solutions file."""
-    import pymupdf
+    from pipeline_academic import pdf_backend
     out = {}
     for n in sorted(set(sheets) | set(sols)):
         if sheets.get(n):
@@ -128,9 +128,8 @@ def tutorial_questions(sheets: dict[int, list[Path]], sols: dict[int, list[tuple
             src, start = sols[n][0]
             last = start - 1 if start > 1 else None
         try:
-            with pymupdf.open(str(src)) as d:
-                text = "".join(pg.get_text() for i, pg in enumerate(d) if last is None or i < last)
-        except (RuntimeError, ValueError, OSError):
+            text = "".join(t for i, t in enumerate(pdf_backend.page_texts(src)) if last is None or i < last)
+        except OSError:
             continue
         qs = ta.sheet_questions(text)
         if qs:

@@ -85,7 +85,7 @@ REGISTRY = [
     Var("CANVAS_TOKEN", "Canvas", "", "Your Canvas access token (Canvas, Account, Settings, New access token). With "
         "it, Update my plan also syncs marks, feedback, announcements and new slides."),
     Var("SHARE_PATH", "Sharing with classmates", "the shared folder in your OneDrive", "Where the share export goes."),
-    Var("SHARE_NAME", "Sharing with classmates", "usyd-course-notes", "The shared folder's usual name."),
+    Var("SHARE_NAME", "Sharing with classmates", "course-notes", "The shared folder's usual name."),
     Var("SHARE_INBOX", "Sharing with classmates", "_submissions/ in the share", "Classmates' submissions folder."),
     Var("SHARE_BLOCK_PATTERNS", "Sharing with classmates", "",
         "Extra regular expressions that must never be shared (classmates' names), comma-separated."),

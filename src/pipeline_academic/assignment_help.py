@@ -164,7 +164,16 @@ def _fill_prompt(filename: str, u: dict, a: dict, when_iso: str) -> str:
 
 
 def run_gear1(u: dict, a: dict, now: datetime) -> int:
-    """Run gear 1 (hints only): check working, call AI, write hints note, append wrong parts to error log."""
+    """Run gear 1 (hints only): check working, call AI, write hints note, append wrong parts to error log. Only where
+    the assignment's rules allow AI: hints on assessed work are still AI use."""
+    if a["ai"] != "allowed":
+        reason = ("its rules don't allow AI" if a["ai"] == "not allowed" else
+                  "its AI rules haven't been checked (set `ai: allowed` in the unit config if its instructions "
+                  "allow AI)")
+        print(f"FAIL {u['code']} {a['slug']}: assignment help is off because {reason}. Study the course content "
+              "instead (Prepare new lectures, Practise my gaps); using AI where an assessment forbids it is academic "
+              "misconduct.", flush=True)
+        return outcome.FAILED
     if not a["working"]:
         where = assignments.working_dir(u, a["slug"])
         print(f"FAIL {u['code']} {a['slug']}: no working files found; put your working in {where}", flush=True)

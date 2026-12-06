@@ -24,8 +24,6 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 ENV_FILES = [REPO / ".env"]
-# Where the author keeps a key file shared with other tools; used only when PIPELINE_EXTRA_ENV isn't set at all
-# (set it to an empty value for none).
 _loaded = False
 
 

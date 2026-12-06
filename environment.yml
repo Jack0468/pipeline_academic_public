@@ -8,7 +8,7 @@ dependencies:
   - tzdata
   - python-dotenv
   - pypdf
-  - pymupdf           # slide figures, PDF pages, the handbook (pyproject.toml lists it too)
+  - pymupdf           # optional, AGPL-3.0: the printed handbook and faster PDF reading (THIRD_PARTY_LICENSES.md)
   - pytest            # tests/ (REFACTOR_PLAN R0)
   - ruff              # lint, line length 120 (pyproject.toml)
   - pip

@@ -42,6 +42,7 @@ from pipeline_academic.common import (
     work_units,
 )
 from pipeline_academic.pace_recall import pace
+from pipeline_academic.pdf_backend import need_pymupdf
 from pipeline_academic.vault import markdown
 
 section = md_section
@@ -578,7 +579,7 @@ TITLE_COLOURED = 0.70      # a slide this much non-white is a title/section-divi
 def coloured_share(page) -> float:
     """Share of non-white pixels on a slide (title and divider slides are mostly solid colour; content
     slides about 0.1; calibrated on the ABCD1001 decks: divider 1.00, busiest content slide 0.43)."""
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the handbook")
     pm = page.get_pixmap(dpi=20, colorspace=pymupdf.csRGB, alpha=False)
     s, n = pm.samples, pm.width * pm.height
     return sum(1 for i in range(n) if min(s[3 * i], s[3 * i + 1], s[3 * i + 2]) < 200) / max(n, 1)
@@ -614,8 +615,7 @@ def appendix(u, md: str, out: Path) -> list[tuple[str, str, int, int]]:
     image (FIG_DPI): copying the slide's own fonts broke equations in some viewers, because PowerPoint
     exports reuse the same subset-font names across decks. Title/divider slides are skipped.
     Returns what was placed: (section key, lecture label, slide page, appendix page index)."""
-    import pymupdf
-
+    pymupdf = need_pymupdf("Printing the handbook")
     from pipeline_academic.common import find_sources, lecture_labels
     by_label = {lab: p for p, lab in lecture_labels(find_sources(u, "lectures")).items()}
     W, H = pymupdf.paper_size("a4")
@@ -670,7 +670,7 @@ def xelatex(tmp: Path, name: str, passes: int) -> None:
 def page_info(body_pdf: Path, lines: list[str], line_pages: dict[int, int]) -> list[tuple[str, str]]:
     """(running header, tab key) for each handbook page: the section running at the top of the page
     through the last one that starts on it; the tab follows the section at the top."""
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the handbook")
     secs = book_index.sections(lines)
     start = [(s, line_pages.get(s["line"])) for s in secs if line_pages.get(s["line"])]
     def name(s):
@@ -794,7 +794,7 @@ def worked_pdf(u, md_path: Path, tmp: Path, name: str, title: str, layout: str, 
 def worked_section(u, tmp: Path, title: str, layout: str) -> dict:
     """The worked examples as a section of the combined print: its page count and, per example, the page inside
     the section where it starts, its title, lectures and "Recognise it" terms."""
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the handbook")
     md_path = unit_path(u, "worked_examples")
     if not md_path.exists():
         sys.exit(f"{md_path} not found: nothing to merge")
@@ -907,7 +907,7 @@ def _index_pdf(tmp: Path, tex_s: str, ix: book_index.Index, we: dict | None, n_b
 
 def _merge(body: Path, parts: list[Path], out: Path) -> int:
     """The body with the other parts appended, in order. -> the page count."""
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the handbook")
     merged = pymupdf.open(str(body))
     for part in parts:
         with pymupdf.open(str(part)) as pd:
@@ -947,7 +947,7 @@ def pdf(u, layout: str = "roomy", figures: bool = True, index: bool = True, work
 
     Page order: the handbook body, the worked examples (with `worked`), the slide figures, the A-Z index. Each
     part is built on its own, so the body is built knowing how many pages come before the figures and the index."""
-    import pymupdf
+    pymupdf = need_pymupdf("Printing the handbook")
     src = unit_path(u, "handbook")
     if not src.exists():
         sys.exit(f"{src} not found: run --draft first")

@@ -270,11 +270,10 @@ def solutions_start(page_texts: list[str], name: str = "") -> int | None:
 def doc_profile(p: Path) -> tuple[str, str]:
     """(kind, text) of a PDF: kind "solutions" (a solutions heading, or "solution" in the name) or "sheet"; text is the
     question part (the pages before the answers start), "" for a scan with no text layer."""
-    import pymupdf
+    from pipeline_academic import pdf_backend
     try:
-        with pymupdf.open(str(p)) as d:
-            pages = [pg.get_text() for pg in d]
-    except (RuntimeError, ValueError, OSError):
+        pages = pdf_backend.page_texts(p)
+    except OSError:
         return "unreadable", ""
     start = solutions_start(pages, p.name)
     return ("solutions" if start else "sheet"), "".join(pages[: start - 1] if start else pages).strip()
@@ -316,13 +315,12 @@ def tutorial_solutions(u: dict) -> list[tuple[Path, int]]:
     """(PDF, first answer page) for each file the unit's `sources.tutorial_solutions` globs find that holds
     solutions. The globs may be broad (e.g. every tutorial file in the Canvas mirror): question-only copies are
     skipped. Read by link_tutorials.py (vault index), unit_inputs.py and worked_examples.py."""
-    import pymupdf
+    from pipeline_academic import pdf_backend
     out = []
     for p in find_sources(u, "tutorial_solutions"):
         try:
-            with pymupdf.open(str(p)) as d:
-                start = solutions_start([page.get_text() for page in d], p.name)
-        except (RuntimeError, ValueError, OSError) as e:   # a locked or half-synced OneDrive file: say so, go on
+            start = solutions_start(pdf_backend.page_texts(p), p.name)
+        except OSError as e:   # a locked or half-synced OneDrive file: say so, go on
             print(f"  WARN {u['code']}: can't read {p.name} ({e.__class__.__name__}); skipped")
             continue
         if start:

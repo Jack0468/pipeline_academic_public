@@ -32,8 +32,21 @@ refuses to write a file that still contains your student ID, your email or your 
 
 ## Using AI with your studies, honestly
 
-- **For study, not for assessed work.** The pipeline makes practice material and checks practice attempts. Don't use
-  it on anything you'll hand in, and never paste an assignment or a real exam question into it.
+- **Study tools are for study.** Recall checks, practice papers and worked examples are for learning your course
+  material, not for handing in.
+- **Two kinds of assessment.** Universities increasingly split assessments into two lanes: **secure assessments**
+  (exams, in-person or supervised tests), where AI is not allowed, and **open assessments** (most assignments and
+  online quizzes), where the unit says whether and how AI may be used and expects you to acknowledge it. Never use the
+  pipeline on a secure assessment.
+- **Rules are recorded per assessment.** Each assignment or quiz in your unit config records its AI rule
+  (`ai: allowed` or `ai: not allowed`); one you haven't checked counts as not allowed.
+- **Assignment help, gear 1 (hints):** runs only where the assignment's rules allow AI. It reviews your own working
+  part by part and gives hints, never full solutions. Where AI isn't allowed, assignment help is off: study the course
+  content with the study tools instead.
+- **Assignment help, gear 2 (full help):** runs only after you switch to it yourself, and only where the rules allow
+  AI. It writes an AI-use declaration that records when you switched and what the AI did.
+- **Quiz checker:** checks your answers after a quiz closes. While a quiz is open it runs only where that quiz's rules
+  allow AI, and the check is marked as AI-assisted.
 - **Check your unit's rules.** Universities set AI rules per assessment (some allow AI, some forbid it, some ask you to
   declare it); your unit outline and assessment instructions say which. Study material for yourself is usually fine;
   if in doubt, ask your coordinator.

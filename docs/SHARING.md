@@ -1,7 +1,7 @@
 # Sharing study material with classmates
 
 `scripts/share_vault.py` makes a peer-safe copy of the vault: the material classmates can use, none of
-your personal data. It writes to `OneDrive\SHARED\usyd-course-notes\` (or `SHARE_PATH` in `.env`), which you
+your personal data. It writes to `OneDrive\SHARED\course-notes\` (or `SHARE_PATH` in `.env`), which you
 share read-only from OneDrive. No AI calls.
 
 ## What goes out, and what never does
@@ -37,7 +37,7 @@ $py = "$env:USERPROFILE\.conda\envs\pipeline_academic\python.exe"
 ```
 
 Then, once, in OneDrive on the web:
-1. Share `SHARED\usyd-course-notes` with the classmates as **Can view** (never "Can edit" on this folder).
+1. Share `SHARED\course-notes` with the classmates as **Can view** (never "Can edit" on this folder).
 2. Share its `_submissions` subfolder with the same people as **Can edit**. This is where classmates' `peer.py`
    writes their marks and error reports (design: [REFACTOR_PLAN.md](REFACTOR_PLAN.md), "Peer share").
 3. Check with one classmate that they can write in `_submissions` and nowhere else.

@@ -1,0 +1,4 @@
+  WARN ABCD1002: skipped page.docx (not an image, PDF, .md or .txt, or over 40 MB in total): save it as a PDF or paste its text into a .md
+  ABCD1002: sorting 2 intel item(s): post.png, friend.md
+  attempt 1: reply lacks ## Bottom line, ## Sources, ## Claims, ## What it means for study (saved as state\exam_intel\2026_sc2_abcd1002\reply_20991116-101700_1.md); asking again
+  ok units\2026_sc2_abcd1002\exam_intel.md: 2 claim(s); mocks and the handbook draft now use it

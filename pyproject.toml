@@ -1,13 +1,62 @@
-# Test and lint settings (docs/REFACTOR_PLAN.md, R0). Package metadata and the console entry point come in R1.
+# Package, test and lint settings (docs/REFACTOR_PLAN.md, R0 and R1).
+# The code is the pipeline_academic package in src/; scripts/ holds the command shims and the PowerShell runners.
+# Install it in your environment with `python -m pip install -e .` (then the `pipeline-academic` command exists);
+# without installing, `python scripts/<command>.py` and `python -m pipeline_academic` (from src/) both work.
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pipeline-academic"
+version = "0.3.0"
+description = "A study system for university units: retrieval, timed practice and checked feedback, in Obsidian"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jack McCudden" }]     # the creator; see AUTHORS.md, NOTICE and CITATION.cff
+requires-python = ">=3.10"
+dependencies = ["pyyaml", "python-dotenv", "openpyxl", "pypdf", "tzdata"]
+
+[project.urls]
+Homepage = "https://github.com/Jack0468/pipeline_academic_public"
+Repository = "https://github.com/Jack0468/pipeline_academic_public"
+Issues = "https://github.com/Jack0468/pipeline_academic_public/issues"
+Changelog = "https://github.com/Jack0468/pipeline_academic_public/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+ai = ["google-genai"]
+google = ["google-api-python-client", "google-auth-oauthlib"]
+canvas = ["beautifulsoup4"]
+# PyMuPDF (GNU AGPL-3.0 or Artifex commercial): the printed handbook, notes sheet and book index, and faster PDF
+# reading. Everything else works without it through pypdf. See THIRD_PARTY_LICENSES.md before redistributing it.
+pdf = ["pymupdf"]
+# the suite also tests the outline parser (bs4); the Google and Gemini parts are tested with fakes
+dev = ["pytest", "ruff", "beautifulsoup4", "pymupdf"]
+
+[project.scripts]
+pipeline-academic = "pipeline_academic.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"pipeline_academic.ai" = ["schemas/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
+pythonpath = ["src"]
 addopts = "-q"
 
 [tool.ruff]
 line-length = 120
-target-version = "py310"   # peer.py runs on classmates' machines, so new code stays 3.10-compatible
+target-version = "py310"              # the oldest Python the project supports (requires-python); the conda env
+                                      # runs 3.12. Lint must not suggest newer APIs (datetime.UTC is 3.11+).
+extend-exclude = ["tests/golden"]     # recorded output, compared byte for byte
+src = ["src", "tests"]                # the package and the test helpers are first-party imports
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "I", "UP"]
+
+# No known issues are ignored. The R0 list (2026-11-25) was cleared by 2026-12-02: B023, F401/I001, B033, F541, UP037,
+# UP017, E731, E741, B905, B007, B904, and E501 (long statements reformatted one at a time with `ruff format --range`;
+# prompt and page templates whose text is the output carry a noqa at the string's end).

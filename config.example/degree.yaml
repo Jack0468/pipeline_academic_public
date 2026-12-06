@@ -1,0 +1,16 @@
+# The subject planner (pipeline.py tool planner; the panel's Semester planning). Copy to your config folder.
+# Nothing here is sent anywhere: the planner reads public pages and your unit codes, never your marks.
+
+# Your degree's planner page, for your stream and the year you started (at Sydney: CUSP, Programs, your degree,
+# then your stream; the year selector picks the version of the rules you follow).
+degree_url: https://cusp.sydney.edu.au/students/view-degree-page/stream/<stream id>/dvid/<degree id>
+
+plan_year: 2027        # the year you are choosing units for
+degree_year: 4         # which year of the degree that is (its fixed units are listed)
+
+# Words that highlight units whose names contain them (they never change what is allowed)
+interests: [communication, wireless, optical, photonic]
+
+# Corrections to the units you have done (read from your course inventory and unit configs, codes only)
+also_done: []          # for example a unit taken elsewhere or by credit
+not_done: []           # for example a unit you didn't pass

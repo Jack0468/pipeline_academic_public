@@ -1,89 +1,99 @@
 # pipeline_academic
 
-A study system for university units, built around retrieval and timed practice. Python does the deterministic
-work: planning, file routing, caching and exports. AI (Gemini, through the Antigravity CLI or the API) is used only
-for judgement: recall questions from lecture slides, handwriting transcription, mock exams with checked solutions,
-marking scanned attempts, and an exam handbook. Everything lands as Markdown in an Obsidian vault.
+**Turn your lecture slides into recall questions, check your handwritten attempts against those slides, and get a
+study plan in your calendar that goes after what you don't know yet. Inside Obsidian.**
 
-It was built for one student's units at the University of Sydney and is being turned into something classmates can
-run on their own units, by changing configuration and not code. See [docs/REFACTOR_PLAN.md](docs/REFACTOR_PLAN.md).
+- **Practise from your own course, not a generic deck.** Every question cites the slide page it came from, and
+  practice papers copy your real exam's format, with solutions checked by a second pass.
+- **Know your gaps from evidence, not from how familiar a page feels.** Answer on paper, scan it, and each lecture is
+  marked gap, shaky or solid from what you actually wrote.
+- **A plan that fits your week.** Study blocks go around your classes, shifts and sleep, with a rest day, land in
+  your calendar with a reminder that says how to start, and re-plan themselves when you miss a day.
 
-## What it does
+Free to run: use a chat AI you already have (including your university's), an AI subscription, or a Gemini key.
+Your notes and marks stay on your computer.
 
-| Part | What | Command |
-|---|---|---|
-| Recall material | per lecture: free-recall prompts, exam-style problems with marks and time allocations, traps | `gen_recall.py` |
-| Mock exams | full papers in the real format, solutions re-solved by a second pass, never reusing practised problems | `gen_practice_exam.py` |
-| Marking | your scanned recall and practice attempts, marked per part, with the first error and the fix | `grade_recall.py`, `grade_practice.py` |
-| Study plan | blocks around your Google Calendar, weighted by the exam mark each unit needs | `plan_study.py`, `gcal_sync.py` |
-| Exam room | an open-book textbook with an A-Z index, and worked examples by question type | `build_handbook.py`, `worked_examples.py` |
-| Peer share | a cleaned copy for classmates in a shared OneDrive folder; classmates send back practice marks with `peer.py`, and only class aggregates are published | `share_vault.py`, `peer.py` |
+> **Get started in about 15 minutes:** download the code, double-click `Setup (Windows).cmd` (macOS and Linux:
+> `bash scripts/setup.sh`) and answer its questions. [docs/SETUP.md](docs/SETUP.md) walks you through it, with a
+> step-by-step manual setup if you prefer. No programming needed.
 
-## Getting started
+## A study day with it
 
-1. `conda env create -f environment.yml`, then `conda activate pipeline_academic`.
-2. Copy `config.example/` to `config/` and edit it: one YAML file per unit (`config/units/`), your study hours
-   (`study_plan.yaml`), your targets (`targets.yaml`) and the patterns that name you (`share.yaml`). `config/` is
-   gitignored, so your details never get committed. To keep it somewhere private and versioned instead (for example a folder in your
-   Obsidian vault, under git), set `PIPELINE_CONFIG` to that folder in `.env`.
-3. Copy `.env.example` to `.env` for the AI backend and calendar settings
-   ([docs/GEMINI_SETUP.md](docs/GEMINI_SETUP.md), [docs/GCAL_SETUP.md](docs/GCAL_SETUP.md)).
-4. `python scripts/scaffold_vault.py`, then follow [docs/EXAM_SPRINT_SETUP.md](docs/EXAM_SPRINT_SETUP.md), which lists
-   every command.
+1. The panel's **Today** card says what the next block is and how to do it: say, lecture 5 of Biology.
+2. **Attempt first:** with your notes closed, answer that lecture's recall prompts on paper, then scan the page.
+3. **Check my attempts:** each answer is checked against the slides, with the page to look at and the fix.
+4. Fix the gaps with the slides open, then try the exam-style problems.
+5. In the evening, **Tonight's re-tests** lists what to redo from memory.
 
-Tests: `python -m pytest` (no network, no AI). Lint: `python -m ruff check scripts/peer.py tests`.
+When you're ready, **Practise my gaps** writes a full practice paper aimed at your weakest lectures, in your exam's
+format.
 
-Contributing: run `python scripts/check_personal.py --install-hook` once in your clone. Every commit is then checked
-for personal data (student IDs, emails, your own patterns from `share.yaml`) and emojis.
+## What's in the toolbox
 
-## Where your data lives
+| In the panel | What it does |
+|---|---|
+| **Update my plan** | your study plan and calendar, your vault pages, and what you know so far (no AI, about a minute) |
+| **Check my attempts** | checks your scanned recall and practice attempts against the slides |
+| **Practise my gaps** | a full practice paper aimed at your gap, shaky and untested lectures |
+| **Add a unit** | a unit from its code, exam date and slides folder, no config file to write |
+| **More...** | prepare new lectures (recall questions), lecture examples as problems, transcribe handwritten notes, word on the street about the exam, check what the pipeline reads, the exam handbook and notes sheet, worked examples by question type, sharing with classmates |
 
-This repo is only the code. Course content and marks never come here, so you can use it, change it and share it
-without putting any course material on the internet.
+Everything is also a command (`python scripts/pipeline.py --help`), and [docs/USER_GUIDE.md](docs/USER_GUIDE.md)
+explains every part.
 
-```
- this repo (public)                  your vault (private, your machine)         the group's shared folder (OneDrive)
- code, prompts, tests, docs  ──────► notes, recall files, mocks, checks,  ────► readable by the friends you invite:
- config.example/                     marks, handbook, your config               recall files, mocks + solutions,
-                                     (+ .env, state/ beside the code)           peer.py, class results
-                                                 ▲                                         │
-                                                 └──── class results ◄── _submissions/ ◄───┘ friends' practice marks
-```
+## How it's built to help
+
+**A closed feedback loop:** you attempt, the attempt is checked against the course's own material, you see exactly
+what you don't know yet, and you practise that, on a plan that keeps a steady routine instead of cramming.
+
+- **The attempt comes first, by hand.** The AI checks, explains and writes practice; it does not do the work, and
+  as a tutor it gives hints only (`prompts/hint_tutor.md`).
+- **Evidence over feeling.** What you know comes from your attempts, never from re-reading or from work done with AI.
+- **A tutor between tutorials, not a replacement.** Pen and paper stay; time with real tutors goes further.
+- **A sustainable routine.** Spread the load, keep a rest day, move peaks earlier rather than cram.
+
+The research behind each feature: [docs/IDEAS_RESEARCH.md](docs/IDEAS_RESEARCH.md).
+
+## Your data, the AI and your university
+
+This repository is the code only. Your notes, recall files, checks, marks and settings live in your Obsidian vault
+and in files beside the code that are never committed, and every commit to this project is scanned for personal
+data. The AI sees only each task's own inputs (a lecture's slides, your scanned attempt), sent to the provider you
+chose. **Study tools are for study; assessed work follows each assessment's own AI rules.** Never use it on secure assessments
+(exams, supervised tests). On open assessments, assignment help and live quiz checks run only where the unit allows
+AI, and full help writes an AI-use declaration. Details:
+[docs/PRIVACY_AND_AI.md](docs/PRIVACY_AND_AI.md).
 
 | Place | Who can see it | What it holds |
 |---|---|---|
-| **This repo** | anyone | the code, prompts, tests, generic docs and `config.example/`. No course content, no marks, no names. Each commit is checked for personal data |
-| **Your vault** (an Obsidian folder on your machine) | you | everything that is yours: your notes, recall files, mocks, marking, error log, your real marks and your config (for example `_pipeline/config/`, set `PIPELINE_CONFIG` to it). Put it under git for history, but keep it private. Machine secrets and caches (`.env`, `.secrets/`, `state/`) stay beside the code, gitignored |
-| **The shared folder** (OneDrive, or any synced folder you can share) | the friends you invite | the group's material: a cleaned export of your recall files, mocks with solutions and outlines, `peer.py`, and the class results. Friends write only in `_submissions/`: their practice marks and error reports |
+| **This repository** | anyone | the code, prompts, tests and docs. No course content, no marks, no names |
+| **Your vault** (an Obsidian folder) | you | your notes, recall files, practice papers, checks, error log, your marks and your settings |
+| **A shared folder** (optional) | the classmates you invite | practice material and class results only ([docs/SHARING.md](docs/SHARING.md)) |
 
-**Your own group: one person sets up a shared folder and invites their friends.** Nobody else can see it, and your
-course content never touches the internet beyond the OneDrive accounts you chose to share with.
-1. Set up this repo and your vault (above), then run `python scripts/share_vault.py --dry-run`. Then run it again
-   without `--dry-run`. It writes the export into `SHARED/usyd-course-notes` in your OneDrive, or into `SHARE_PATH`
-   from `.env`. The folder name doesn't matter: the tools find the folder by its `.peer_export` marker.
-2. In OneDrive on the web, share that folder with your friends as **Can view**, and its `_submissions` subfolder as
-   **Can edit**.
-3. Each friend adds it to their own OneDrive ("Add shortcut to My files"). They need nothing but Python 3.10+: from
-   that folder, `python peer.py record <UNIT> <mock>` sends their marks, `python peer.py results <UNIT> <mock>` shows
-   the class results next to their own, and `python peer.py report ...` flags an error. `peer.py` finds the folder
-   on each machine by itself.
-4. Re-run `share_vault.py` after new material, and to turn new submissions into class results.
+## Documentation
 
-Several people can each run the full system on their own vault and export into the same shared folder, one unit or
-session per folder (`<unit>/<year>-<session>/`).
-
-**What never leaves your vault:**
-- your real assessment marks (`results.xlsx`, Canvas);
-- your own notes (OneNote exports and their transcriptions);
-- your error log and individual attempts.
-
-Practice marks reach the group only as class aggregates, and only from 5 attempts up. The export refuses to write if
-a file still matches a personal-data pattern. Practice material only: never real exam questions or assessed work.
+- [docs/SETUP.md](docs/SETUP.md): setting up the whole system, step by step.
+- [docs/USER_GUIDE.md](docs/USER_GUIDE.md): every part, the daily loop, troubleshooting, the command reference.
+- [docs/AGENTS.md](docs/AGENTS.md): how each AI backend is called (a chat AI by hand, Claude Code, Codex, Gemini CLI,
+  Antigravity, the Gemini API), and how they were tested.
+- [docs/README.md](docs/README.md): all the documentation, by what you need.
 
 ## Status
 
-Working, but still a folder of scripts; the move to an installable package is planned in
-[docs/REFACTOR_PLAN.md](docs/REFACTOR_PLAN.md). Some docs mention the owner's private planning files (BLUEPRINT,
-LOGBOOK); those are private and not published.
+Version 0.3.0. Used through a full exam season by its author, an engineering student at the University of Sydney,
+and since reworked so other students, at other universities and in other subjects, can set it up by changing
+settings rather than code. Nearly 400 tests (the Python engine on Python 3.10 and 3.12, and the Obsidian plugin)
+run on every push. Windows is the most tested; the engine runs on macOS and Linux too.
 
-Licence: MIT ([LICENSE](LICENSE)).
+Contributing, the tests and the design records: [CONTRIBUTING.md](CONTRIBUTING.md). Licence: MIT
+([LICENSE](LICENSE)); third-party licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+
+## Author and citation
+
+Created and maintained by **Jack0468** (see [docs/AUTHORSHIP.md](docs/AUTHORSHIP.md) for how the project was designed and built, and [AUTHORS.md](AUTHORS.md) for acknowledgements).
+
+To cite this project, use GitHub's **Cite this repository** button (which reads [CITATION.cff](CITATION.cff)), or cite it in plain text as:
+
+> Jack0468 (2026). *pipeline_academic: a study system for university units* (Version 0.3.0) [Computer software]. https://github.com/Jack0468/pipeline_academic_public
+
+If you build on it, please keep the [NOTICE](NOTICE) file and credit the original project.

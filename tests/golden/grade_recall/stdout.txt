@@ -1,0 +1,2 @@
+  ABCD1003 L1: checking recall_L1.pdf
+    ok ABCD1003_recall_L1.md: score 75% (1/1/0/0/1 correct/partial/wrong/not attempted/deferred), 1 item(s) → error_log, 1 → notes_sheet, ticked L1 in progress.md

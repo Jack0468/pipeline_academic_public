@@ -1,0 +1,10 @@
+  2 busy interval(s) until 2099-11-24 → gcal_busy.json
+    main       Main [events]                                   1
+    main       Work [free/busy]                                1
+    extra      Club [events]                                   1
+      Tue 17 Nov 18:00–20:00  Training  (Main)
+      Wed 18 Nov 09:00–21:00    (Work)
+  not counted as busy:
+      2099-11-16  All day: Study period  (Main): an all-day marker
+      2099-11-16  All day: Study period  (Club): an all-day marker
+  ! main / Work: notFound

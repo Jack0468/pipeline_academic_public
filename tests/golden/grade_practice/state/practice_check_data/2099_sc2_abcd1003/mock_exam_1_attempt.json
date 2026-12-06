@@ -1,0 +1,31 @@
+{
+ "awarded": 6.5,
+ "available": 10,
+ "allocated_min": 20,
+ "used_min": null,
+ "parts": [
+  {
+   "id": "1a",
+   "max": 2,
+   "awarded": 2,
+   "verdict": "correct",
+   "fix": ""
+  },
+  {
+   "id": "1b",
+   "max": 8,
+   "awarded": 4.5,
+   "verdict": "partial",
+   "fix": "units"
+  }
+ ],
+ "habits": [
+  "no sketch"
+ ],
+ "requests": [],
+ "questions": [],
+ "unit": "ABCD1003",
+ "attempt": "mock_exam_1_attempt.pdf",
+ "reference": "mock exam 1",
+ "attempt_date": "2099-11-16"
+}

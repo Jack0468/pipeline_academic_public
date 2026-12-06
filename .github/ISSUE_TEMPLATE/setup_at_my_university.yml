@@ -1,0 +1,79 @@
+name: Set up at my university
+description: Something about your university (or your subject) the pipeline doesn't handle yet
+labels: ["university"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Use made-up details in examples. Please do not paste your `.env`, config files, tokens, marks or personal
+        details.
+
+  - type: input
+    id: university
+    attributes:
+      label: University (and subject, if that's what differs)
+      description: Optional. Leave blank if you prefer not to name your university.
+    validations:
+      required: false
+
+  - type: dropdown
+    id: lms
+    attributes:
+      label: Learning management system (LMS)
+      description: The platform your university uses for slides, quizzes and marks.
+      options:
+        - Canvas
+        - Moodle
+        - Blackboard
+        - Brightspace
+        - other
+    validations:
+      required: true
+
+  - type: input
+    id: outline_url
+    attributes:
+      label: Outline page URL pattern
+      description: Optional. The public URL pattern for unit outlines, with a made-up unit code if needed.
+      placeholder: "https://example.edu/units/{code}/{year}-{session}"
+    validations:
+      required: false
+
+  - type: input
+    id: unit_code
+    attributes:
+      label: Unit code example
+      description: A typical unit code format at your university (made-up is fine).
+      placeholder: "BIOL1007, CS 2110, 6.006"
+    validations:
+      required: false
+
+  - type: textarea
+    id: what_broke
+    attributes:
+      label: What broke or doesn't fit
+      description: >-
+        For example: the unit outline page, learning platform, unit-code or student-ID format, exam format, or how
+        slides are published. Include a made-up example (a unit code, a page's structure, a file name) that shows the
+        difference.
+    validations:
+      required: true
+
+  - type: textarea
+    id: settings_used
+    attributes:
+      label: Settings you have set already (names only, not values)
+      description: >-
+        Optional: setting names such as `PIPELINE_TIMEZONE`, `UNIT_OUTLINE_URL`, `CANVAS_BASE`, `UNIT_CODE_PATTERN`, or
+        `student_id_patterns` in `share.yaml`. Run `.venv\Scripts\python scripts/pipeline.py settings` (Windows) or
+        `.venv/bin/python scripts/pipeline.py settings` (macOS/Linux) to list every setting.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: "I used made-up details and removed personal information: no .env, config, tokens, marks, names or student IDs"
+          required: true

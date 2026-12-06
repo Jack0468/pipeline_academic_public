@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import peer
 import pytest
-import share_vault as sv
+
+from pipeline_academic import peer
+from pipeline_academic import share_vault as sv
 
 
 @pytest.fixture
@@ -109,9 +110,49 @@ def test_top_readme_has_the_consent_note():
 def test_readme_example_prefers_an_upcoming_unit():
     from datetime import datetime, timedelta
 
-    from common import TZ
+    from pipeline_academic.common import TZ
     past = {"code": "OLD1001", "exam": {"start_dt": datetime.now(TZ) - timedelta(days=3)}}
     soon = {"code": "NEW1002", "exam": {"start_dt": datetime.now(TZ) + timedelta(days=3)}}
     assert sv.readme_example([past, soon], [(past, 3), (soon, 1)]) == ("NEW1002", 1)
     assert sv.readme_example([past], [(past, 3)]) == ("OLD1001", 3)
     assert sv.readme_example([], []) == ("ABCD1234", 1)
+
+
+@pytest.mark.parametrize("raw, cleaned", [
+    ("L3 p14, Formula Sheet Group 20; Practical 3 marker notes", "L3 p14, Formula Sheet Group 20"),
+    ("L3 p54-57 (mirrors Assignment 1 Q4 & Q5)", "L3 p54-57"),
+    ("L2 p14, Formula Sheet Group 7; student notes p2", "L2 p14, Formula Sheet Group 7"),
+    ("Adapted from Lecture 2 (EIRP, antenna efficiency, and Friis transmission), Lecture 3 (PLF)",
+     "Adapted from Lecture 2 (EIRP, antenna efficiency, and Friis transmission), Lecture 3 (PLF)"),
+    ("handwritten notes p3", "lecture slides"),
+    ("L8 p. 12, past-paper style (intel)", "L8 p. 12, past-paper style"),
+], ids=["marker notes", "assignment", "student notes", "commas in parentheses", "nothing public left", "intel"])
+def test_clean_source_keeps_only_public_sources(raw, cleaned):
+    assert sv.clean_source(raw) == cleaned
+
+
+def test_cleaned_fixture_mock_passes_the_guards(mock_md):
+    import re
+    for raw in mock_md:
+        out = sv.clean(sv.clean_mock(raw), set())
+        assert not [g for g in sv.MOCK_GUARD if re.search(g, out)] and not sv.personal_hits(out)
+        assert len(re.findall(r"^## Question \d+", raw, re.M)) == len(re.findall(r"^## Question \d+", out, re.M))
+
+
+def test_a_mock_uid_written_at_generation_matches_the_share(mock_md, tmp_path):
+    """gen_practice_exam writes mock_uid into new mocks (R2); the export must compute the same ID and set it once."""
+    from pipeline_academic.vault import markdown, paper
+    q_md, s_md = mock_md
+    seed = paper.seed_of(s_md, q_md)
+    uid = paper.mock_uid("TEST1001", paper.session_label("2026_sc2"), 1, seed)
+    q_new, s_new = (markdown.add_property(t, "mock_uid", uid) for t in (q_md, s_md))
+    got, _, _ = sv.mock_results("TEST1001", "2026-S2", 1, q_new, s_new, tmp_path, "2026-11-25")
+    assert got == uid
+    exported = sv.set_front(q_new, "mock_uid", got)
+    assert exported == q_new and exported.count("mock_uid:") == 1
+
+
+def test_session_labels():
+    from pipeline_academic.vault import paper
+    assert paper.session_label("2026_sc2") == "2026-S2" and paper.session_label("2027_s1") == "2027-S1"
+    assert paper.session_label("odd") == "odd" and paper.session_label(None) == "session"

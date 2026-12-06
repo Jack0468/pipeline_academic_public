@@ -1,0 +1,23 @@
+{
+  "fetched": "2099-11-16T10:17:00+11:00",
+  "calendars": [
+    "main / Main [events]",
+    "main / Work [free/busy]",
+    "extra / Club [events]"
+  ],
+  "busy": [
+    {
+      "start": "2099-11-17T18:00:00+11:00",
+      "end": "2099-11-17T20:00:00+11:00",
+      "title": "Training",
+      "calendar": "Main",
+      "account": "main"
+    },
+    {
+      "start": "2099-11-18T09:00:00+11:00",
+      "end": "2099-11-18T21:00:00+11:00",
+      "calendar": "Work",
+      "account": "main"
+    }
+  ]
+}

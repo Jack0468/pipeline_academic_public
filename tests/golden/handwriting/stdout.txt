@@ -1,0 +1,4 @@
+ABCD1003: Lecture 3 notes.pdf: 2 chunks of ≤2 pages
+  ok p1-2
+  ok p3-3
+[written] <SANDBOX>\vault\units\2099_sc2_abcd1003\sources\handwritten_Lecture 3 notes.md  (2/2 chunks, 2 open questions)

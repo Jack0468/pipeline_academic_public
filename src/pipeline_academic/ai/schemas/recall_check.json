@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Recall check summary (prompts/grade_recall.md)",
+  "type": "object",
+  "required": ["total", "correct", "partial", "wrong", "items"],
+  "properties": {
+    "total": {"type": "integer", "minimum": 0},
+    "correct": {"type": "integer", "minimum": 0},
+    "partial": {"type": "integer", "minimum": 0},
+    "wrong": {"type": "integer", "minimum": 0},
+    "missing": {"type": "integer", "minimum": 0},
+    "deferred": {"type": "integer", "minimum": 0},
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["n", "verdict"],
+        "properties": {
+          "n": {"type": ["integer", "string"]},
+          "verdict": {"enum": ["correct", "partial", "wrong", "missing", "deferred"]},
+          "fix": {"type": "string"}
+        }
+      }
+    }
+  }
+}

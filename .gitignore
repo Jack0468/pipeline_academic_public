@@ -1,11 +1,12 @@
 # Your own settings and data: never committed
-config/
+# (anchored with / so the folders of the same name inside tests/golden/, recorded test output, are kept)
+/config/
 .env
 **/.env
 !**/.env.example
 .secrets/
-state/
-out/
+/state/
+/out/
 scratch/
 docs/private/
 
@@ -17,4 +18,8 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .ipynb_checkpoints/
+*.egg-info/
+.venv/
+build/
+dist/
 *.log

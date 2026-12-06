@@ -1,7 +1,7 @@
 """check_personal.py: the pre-commit personal-data check."""
 from __future__ import annotations
 
-import check_personal as cp
+from pipeline_academic import check_personal as cp
 
 # Built in pieces, so this file doesn't trip the very check it tests.
 FAKE_SID = "5" + "12345678"

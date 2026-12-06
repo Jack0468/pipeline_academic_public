@@ -1,0 +1,22 @@
+# To add your legal name later, add `given-names` and `family-names` fields under the author entry below.
+cff-version: 1.2.0
+type: software
+title: "pipeline_academic: a study system for university units"
+message: "If you use or build on this software, please cite it using the metadata in this file."
+version: "0.3.0"
+date-released: 2026-12-06
+license: MIT
+repository-code: "https://github.com/Jack0468/pipeline_academic_public"
+authors:
+  - given-names: <Given>
+    family-names: <Family>
+    alias: Jack0468
+abstract: "A Python study system and Obsidian plugin (Study loop) that turns lecture slides into recall questions, checks handwritten attempts against course material, generates gap-targeted practice papers, and builds rolling study plans."
+keywords:
+  - study-system
+  - retrieval-practice
+  - spaced-repetition
+  - obsidian-plugin
+  - university-study
+  - study-planning
+  - python

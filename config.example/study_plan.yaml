@@ -1,20 +1,29 @@
-# Settings for scripts/plan_study.py. All times are Australia/Sydney.
-timezone: Australia/Sydney
+# Settings for scripts/plan_study.py. Times are in your time zone: PIPELINE_TIMEZONE in .env (default
+# Australia/Sydney). Without this file the planner uses exactly these values.
 start_date: 2027-02-23          # earliest study day. The plan always starts from *now* (rolling re-plan)
 
-# Daily focus blocks [start, end]. Edit freely; re-run to regenerate the .ics.
+# Daily focus blocks [start, end]. Edit freely; re-run to regenerate the .ics. Three 90-minute blocks (4.5 h) plus
+# the evening review is a full day of deliberate study: more tends to lower the quality of each block.
 blocks:
   - ["09:00", "10:30"]
   - ["11:00", "12:30"]
-  - ["13:30", "15:00"]
-  - ["15:30", "17:00"]
+  - ["14:00", "15:30"]
 
 # Short evening spaced-review block (recall questions + error log from the last 3 days)
 review_block: ["19:30", "20:15"]
 
-# Weekday overrides: list of block indexes to keep (0-based). Example: lighter Sundays.
-day_overrides:
-  Sun: [0, 1, 2]
+# Weekday overrides: list of block indexes to keep (0-based). Example: lighter Saturdays: {Sat: [0, 1]}
+day_overrides: {}
+
+# Rest days: no blocks and no review, except in the 2 days before an exam. Sleep and rest consolidate what you
+# studied; a week without a day off wears you down before the exams do.
+rest_days: [Sun]
+
+# Calendar alerts. One before the first block of each day (it says how to start) and one before the evening
+# review; none on the other blocks, so the calendar reminds rather than nags. null turns one off.
+reminders:
+  first_block_min: 10
+  review_min: 5
 
 # Fixed commitments not in Google Calendar (most come from Google: see GCAL_BUSY_CALENDARS in .env).
 # - {start: 2027-03-06T17:00, end: 2027-03-06T23:00, label: "Work shift"}

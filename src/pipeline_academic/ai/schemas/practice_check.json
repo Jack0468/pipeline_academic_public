@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Practice check summary (prompts/grade_practice.md)",
+  "type": "object",
+  "required": ["awarded", "available", "parts"],
+  "properties": {
+    "awarded": {"type": "number", "minimum": 0},
+    "available": {"type": "number", "minimum": 0},
+    "allocated_min": {"type": ["number", "null"]},
+    "used_min": {"type": ["number", "null"]},
+    "parts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "verdict"],
+        "properties": {
+          "id": {"type": ["string", "integer"]},
+          "max": {"type": "number"},
+          "awarded": {"type": "number"},
+          "verdict": {"enum": ["correct", "partial", "wrong", "missing"]},
+          "fix": {"type": "string"}
+        }
+      }
+    },
+    "habits": {"type": "array", "items": {"type": "string"}},
+    "requests": {"type": "array", "items": {"type": "string"}},
+    "questions": {"type": "array", "items": {"type": "object"}}
+  }
+}

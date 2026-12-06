@@ -25,8 +25,11 @@ Do this:
     sheet", "open book") *and* wrote nothing wrong. The exam allows notes, so this is a strategy, not a
     failure: say exactly what must be on the notes sheet. If they also wrote incorrect claims, judge those
     claims (partial or wrong) instead.
+  - an answer marked with a circle with a cross through it (`⊗`) was written with notes open, so it is not
+    a recall: verdict **not attempted** (`missing`), with the fix "from notes: <what to learn>", even if the
+    content is right. Say so in its line.
 - Be precise about misconceptions: quote the wrong statement, say why it's wrong, and give the
-  correct statement with its slide page. Be strict about physics: a correct conclusion reached by
+  correct statement with its slide page. Be strict about the subject: a correct conclusion reached by
   a wrong reason is partial or wrong. Don't nitpick handwriting or wording.
 - Note anything extra the student wrote that wasn't asked, if it's wrong.
 

@@ -1,0 +1,10 @@
+unit,session,mock,question_id,question,part,version,marks_available,minutes_allocated,multiple_choice,marks_awarded,option_chosen,minutes_used,sat,marked_by,token
+ABCD1003,2099-S2,1,0de12e-Q1,1,a,aa1dfa,2,4,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q1,1,b.i,aa1dfa,3,6,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q1,1,b.ii,aa1dfa,5,10,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q2,2,,231210,1,2,yes,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q3,3,,d880a4,6,12,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q4,4,a,00bb0e,1,2,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q4,4,b.i,00bb0e,1,2,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q4,4,b.ii,00bb0e,2,4,,,,,,,
+ABCD1003,2099-S2,1,0de12e-Q4,4,c,00bb0e,3,6,,,,,,,

@@ -1,0 +1,4 @@
+  ABCD1003: reconstructing the 2099 exam from exam recall.md (0 lectures, 0 scope pages)
+  attempt 1: no solutions separator in the reply (saved as state\exam_reconstructions\2099_sc2_abcd1003\exam_2099_reply_20991116-101700.md); asking again
+  checking the solutions…
+  ok exam_2099_reconstructed.md + exam_2099_reconstructed_solutions.md: 1 question(s), 0 inferred value(s); solutions checked by a second Gemini pass

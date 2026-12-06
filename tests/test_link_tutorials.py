@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import link_tutorials as lt
+from pipeline_academic import link_tutorials as lt
 
 
 def test_tutorial_number_from_sheet_names():

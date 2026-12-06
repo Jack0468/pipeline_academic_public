@@ -1,0 +1,19 @@
+{
+  "name": "study-loop",
+  "version": "0.3.0",
+  "private": true,
+  "description": "Obsidian plugin for pipeline_academic: one panel and three actions",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "tsc --noEmit && node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "test": "node test/build.mjs && node --test test/"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "builtin-modules": "^3.3.0",
+    "esbuild": "^0.20.0",
+    "obsidian": "1.14.4",
+    "typescript": "^5.4.0"
+  }
+}

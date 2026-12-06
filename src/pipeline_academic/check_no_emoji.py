@@ -17,7 +17,8 @@ from pathlib import Path
 from pipeline_academic.common import EMOJI, REPO, VAULT, no_emoji
 
 EXT = {".py", ".md", ".ps1", ".yaml", ".yml", ".txt", ".json", ".tex", ".css", ".cfg", ".toml", ".example", ".sh"}
-SKIP = {".git", "state", "out", "slides", "_archive", ".obsidian", "__pycache__", "node_modules", ".trash"}
+SKIP = {".git", "state", "out", "slides", "_archive", ".obsidian", "__pycache__", "node_modules", ".trash",
+        "scratch", ".venv"}     # scratch/ and .venv/ are gitignored working files and installed packages
 
 
 def files(root: Path):

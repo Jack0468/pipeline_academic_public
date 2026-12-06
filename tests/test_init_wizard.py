@@ -305,3 +305,13 @@ def test_says_what_the_chosen_ai_still_needs(monkeypatch):
     assert '".[ai]"' in init_wizard._ai_needs("api")
     assert "GEMINI_SETUP" in init_wizard._ai_needs("agy")
     assert init_wizard._ai_needs("handoff") == ""
+
+
+def test_api_choice_on_a_clean_install_without_google_packages(monkeypatch):
+    """find_spec("google.genai") raises when no `google` package exists at all (a clean install): it must not crash."""
+    import importlib.util
+
+    def no_google(name, *a):
+        raise ModuleNotFoundError(name)
+    monkeypatch.setattr(importlib.util, "find_spec", no_google)
+    assert '".[ai]"' in init_wizard._ai_needs("api")

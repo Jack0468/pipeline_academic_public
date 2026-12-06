@@ -128,10 +128,13 @@ BACKENDS = ("api", "agy", "command", "handoff")
 def _package_checks() -> list[dict]:
     out = [check("Python 3.10 or newer", sys.version_info >= (3, 10), "Install Python 3.12 (python.org), then "
                  "run the command again with it.")]
-    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pymupdf", "pymupdf"),
-                      ("dotenv", "python-dotenv")):
+    for mod, what in (("yaml", "pyyaml"), ("openpyxl", "openpyxl"), ("pypdf", "pypdf"), ("dotenv", "python-dotenv")):
         out.append(check(f"package {what}", importlib.util.find_spec(mod) is not None,
                          f"Install it: python -m pip install {what}"))
+    out.append(check("optional: PyMuPDF for the printed handbook and notes sheet",
+                     importlib.util.find_spec("pymupdf") is not None,
+                     'Only the print tools need it (licence GNU AGPL-3.0, see THIRD_PARTY_LICENSES.md): '
+                     'python -m pip install -e ".[pdf]"', level="warn"))
     return out
 
 

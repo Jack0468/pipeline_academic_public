@@ -361,7 +361,13 @@ def _sync_loaded_paths(vault: Path, coursework: Path, timezone: str, outline_url
 def _ai_needs(ai: str) -> str:
     """What the chosen AI still needs on this computer, in one sentence ("" when it's ready)."""
     import importlib.util
-    if ai == "api" and importlib.util.find_spec("google.genai") is None:
+
+    def missing(mod: str) -> bool:      # a dotted name raises when its parent package isn't installed at all
+        try:
+            return importlib.util.find_spec(mod) is None
+        except ModuleNotFoundError:
+            return True
+    if ai == "api" and missing("google.genai"):
         py = Path(sys.executable).as_posix()
         return (f'The Gemini API needs its package: uv pip install --python "{py}" -e ".[ai]" '
                 '(or: python -m pip install -e ".[ai]").')

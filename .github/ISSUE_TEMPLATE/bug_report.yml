@@ -1,0 +1,98 @@
+name: Something went wrong
+description: A command or the panel did something unexpected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please do not paste your `.env`, your config files, your marks or any personal details: the `doctor` lines and
+        the error message are enough. `state/logs/pipeline.log` has sizes and timings only, so its last lines are safe
+        to share.
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+
+  - type: dropdown
+    id: ai_backend
+    attributes:
+      label: AI backend
+      description: Your `GEMINI_BACKEND` setting.
+      options:
+        - handoff
+        - api
+        - command
+        - agy
+    validations:
+      required: true
+
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happened
+      description: In the Obsidian panel (Study loop) or when running a command in a terminal.
+      options:
+        - panel
+        - command
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Python and pipeline version
+      description: >-
+        Optional: Python version (`.venv\Scripts\python --version` on Windows, `.venv/bin/python --version` on
+        macOS/Linux) and the version from `pyproject.toml` or the plugin settings.
+
+  - type: textarea
+    id: what_you_did
+    attributes:
+      label: What you did
+      description: The panel button you clicked or the command you ran.
+    validations:
+      required: true
+
+  - type: textarea
+    id: what_happened
+    attributes:
+      label: What happened
+      description: >-
+        The panel's sentence, or the last lines of the command's output. You may also paste the last lines of
+        `state/logs/pipeline.log` (sizes and timings only).
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: What you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: doctor
+    attributes:
+      label: Doctor lines
+      description: >-
+        The lines of `.venv\Scripts\python scripts/pipeline.py doctor` (Windows) or
+        `.venv/bin/python scripts/pipeline.py doctor` (macOS/Linux) that aren't ok.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: "I removed personal details: no .env, config, marks, names or student IDs"
+          required: true

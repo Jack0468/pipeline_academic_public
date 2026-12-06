@@ -2,3 +2,8 @@
 tests/golden/** -text
 tests/fixtures/handbook/** -text
 tests/fixtures/handbook_pdf/** -text
+
+# Shell scripts must keep LF line endings to run under bash; Windows batch files want CRLF.
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf

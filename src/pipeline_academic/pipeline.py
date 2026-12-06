@@ -534,6 +534,9 @@ def nightly_units(only: list[str] | None) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     sys.stdout.reconfigure(encoding="utf-8")
     args = sys.argv[1:] if argv is None else argv
+    if args[:1] == ["init"]:                         # guided first setup (init_wizard.py)
+        from pipeline_academic import init_wizard
+        return init_wizard.main(args[1:])
     if args[:1] == ["add-unit"]:                     # its own questions (add_unit.py)
         from pipeline_academic import add_unit
         return add_unit.main(args[1:])
@@ -541,8 +544,8 @@ def main(argv: list[str] | None = None) -> int:
         from pipeline_academic import settings
         return settings.main(args[1:])
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0],
-                                 epilog="Also: add-unit (add a unit; with no options it asks you) and settings "
-                                        "(every setting, and whether it is set).")
+                                 epilog="Also: init (guided first setup), add-unit (add a unit; with no options "
+                                        "it asks you) and settings (every setting, and whether it is set).")
     ap.add_argument("command", choices=["doctor", "status", "refresh", "refresh-marks", "mark", "practice",
                                         "nightly", "tool", "assignment", "gear", "quiz"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")

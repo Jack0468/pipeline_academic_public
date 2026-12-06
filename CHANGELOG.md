@@ -11,6 +11,12 @@ What changed in each release, for the people using it. Dates are when the releas
 - Authorship and credit: `CITATION.cff` (GitHub's "Cite this repository"), `AUTHORS.md`, `NOTICE`,
   `docs/AUTHORSHIP.md`, author and project links in the package and plugin metadata, and `THIRD_PARTY_LICENSES.md`.
 - Contributions need a Developer Certificate of Origin sign-off (`git commit -s`) and are credited in `AUTHORS.md`.
+- **Quick setup** for students who have never used a terminal: double-click `Setup (Windows).cmd` (or
+  `bash scripts/setup.sh`): it installs uv if needed (asking first), makes the Python environment, installs the
+  core and runs `pipeline.py init`, a guided setup that writes `.env` (with a backup), offers the first unit and
+  the panel, and runs the doctor. docs/SETUP.md leads with it; the manual steps follow.
+- `add-unit` asks its questions in a terminal; GitHub issue forms with a privacy checkbox; the user guide covers
+  the modes, assignments and quizzes.
 
 **Changed**
 - PyMuPDF (GNU AGPL-3.0) is now an optional extra, `.[pdf]`: everything except the printed handbook, notes sheet,
@@ -18,6 +24,8 @@ What changed in each release, for the people using it. Dates are when the releas
 - Assignment help follows each assignment's AI rule in both gears: hints (gear 1) also need `ai: allowed`.
 - The shared folder's default name is `course-notes` (an existing `usyd-course-notes` share is still found).
 - README and docs/PRIVACY_AND_AI.md describe assessed work by its AI rules (secure and open assessments).
+- New users: the AI defaults to `handoff` (no key needed); no default outline page or Canvas address (set them
+  in `init` or `.env`); `PIPELINE_EXTRA_ENV` unset means no extra key file; the core install has no AI SDK.
 
 ## 0.3.0 (2026-12-03)
 

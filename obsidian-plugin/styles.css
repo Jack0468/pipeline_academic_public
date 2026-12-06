@@ -34,3 +34,5 @@
 .study-loop-ai svg { width: var(--icon-xs); height: var(--icon-xs); }
 .study-loop-head { margin-bottom: var(--size-4-3); padding-bottom: var(--size-4-2);
   border-bottom: 1px solid var(--background-modifier-border); }
+.study-loop-task { margin-bottom: var(--size-4-2); }
+.study-loop-task button { margin: 0 var(--size-4-1) var(--size-4-1) 0; }

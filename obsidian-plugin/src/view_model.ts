@@ -17,6 +17,8 @@ export interface Unit {
   gaps?: Record<Status, string[]>;
   gaps_note?: string;
   recall_notes?: Record<string, string>;     // lecture label -> its recall note
+  assignments?: Assignment[];
+  quizzes?: Quiz[];
   retests?: Retest[];
 }
 
@@ -175,4 +177,32 @@ export function findActions(query: string, tools: Tool[]): PanelAction[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   return allActions(tools).filter((a) => words.every((w) => `${a.label} ${a.when}`.toLowerCase().includes(w)));
+}
+
+// --- Assignment help (docs/PLAN_MODES.md, sections 3 and 4) ---
+
+export interface Assignment { name: string; slug: string; due: string; days_left: number; ai: string; gear: number }
+export interface Quiz { name: string; slug: string; closes: string; open: boolean; ai: string; check_now: boolean }
+
+/** "Lab report 2: due in 9 days · AI allowed · gear 1, hints". */
+export function assignmentLine(a: Assignment): string {
+  const due = a.days_left <= 0 ? "due today" : a.days_left === 1 ? "due tomorrow" : `due in ${a.days_left} days`;
+  const rule = a.ai === "allowed" ? "AI allowed" : a.ai === "not allowed" ? "AI not allowed" : "AI rules not checked yet";
+  return `${a.name}: ${due} · ${rule} · ${a.gear === 2 ? "gear 2, full help" : "gear 1, hints"}`;
+}
+
+/** Why gear 2 can't be switched on, or "" when it can. */
+export function gear2Blocked(a: Assignment): string {
+  if (a.ai === "not allowed") return "Its rules don't allow AI: hints that explain the course content only.";
+  if (a.ai !== "allowed") return "Check the assignment's AI rules first; if they allow AI, set `ai: allowed` for it in the unit config.";
+  return "";
+}
+
+/** "Quiz 3: closes in 2 days · the checker runs after it closes" (the integrity gate, in words). */
+export function quizLine(q: Quiz, now: Date): string {
+  if (!q.open) return `${q.name}: closed · check your answers against the slides`;
+  const days = Math.max(0, Math.ceil((new Date(q.closes).getTime() - now.getTime()) / 86400000));
+  const when = days === 0 ? "closes today" : days === 1 ? "closes tomorrow" : `closes in ${days} days`;
+  return q.check_now ? `${q.name}: ${when} · AI allowed by its rules, so the checker can run now`
+    : `${q.name}: ${when} · the checker runs after it closes (its rules don't allow AI, or haven't been checked)`;
 }

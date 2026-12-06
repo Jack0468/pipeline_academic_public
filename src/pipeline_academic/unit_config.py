@@ -15,6 +15,8 @@ from pipeline_academic.ai.schema import errors
 
 STR, INT, NUM = {"type": "string"}, {"type": "integer"}, {"type": "number"}
 STRINGS = {"type": "array", "items": STR}
+STR_OR_NULL = {"type": ["string", "null"]}
+AI_RULE = {"enum": ["allowed", "not allowed", "unknown"]}
 UNIT = {
     "type": "object",
     "required": ["code", "name", "onedrive_folder", "exam"],
@@ -30,9 +32,9 @@ UNIT = {
             "properties": {
                 "reading_min": {"type": "integer", "minimum": 0}, "writing_min": {"type": "integer", "minimum": 1},
                 "total_marks": NUM, "minutes_per_mark": NUM,
-                "venue": {"type": ["string", "null"]}, "seat": {"type": ["string", "integer", "null"]},
-                "conditions": STR, "materials": STRINGS, "notes_sheet": {"type": ["string", "null"]},
-                "scope": {"type": ["string", "null"]}, "format": {"type": ["string", "null"]},
+                "venue": STR_OR_NULL, "seat": {"type": ["string", "integer", "null"]},
+                "conditions": STR, "materials": STRINGS, "notes_sheet": STR_OR_NULL,
+                "scope": STR_OR_NULL, "format": STR_OR_NULL,
             },
         },
         "sources": {"type": "object"},
@@ -40,6 +42,26 @@ UNIT = {
         "references": STRINGS,
         "notation": {"type": "array", "items": {"type": "object", "required": ["write"]}},
         "share": {"type": "object"},
+        "assignments": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name", "due"],
+                "properties": {
+                    "name": STR, "ai": AI_RULE, "brief": STR_OR_NULL, "working": STR_OR_NULL,
+                },
+            },
+        },
+        "quizzes": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["name", "closes"],
+                "properties": {
+                    "name": STR, "ai": AI_RULE, "files": STR_OR_NULL,
+                },
+            },
+        },
     },
 }
 # A unit code: any university's (BIOL1007, FIT1045, COMP1511, 6.006), letters, digits, '.', '_' or '-', up to 16.
@@ -64,6 +86,28 @@ def with_defaults(u: dict) -> dict:
     return u
 
 
+def _valid_iso(value: object) -> bool:
+    """True when value parses as an ISO date or date-time."""
+    s = str(value)
+    try:
+        datetime.fromisoformat(s[:-1] + "+00:00" if s.endswith(("Z", "z")) else s)
+        return True
+    except ValueError:
+        return False
+
+
+def _date_problems(u: dict, key: str, field: str, example: str) -> list[str]:
+    """Validate ISO date-time fields inside a list of config entries (assignments or quizzes)."""
+    items = u.get(key)
+    if not isinstance(items, list):
+        return []
+    out = []
+    for i, item in enumerate(items):
+        if isinstance(item, dict) and field in item and not _valid_iso(item[field]):
+            out.append(f"unit.{key}[{i}].{field}: {item[field]!r} is not a date and time like {example}")
+    return out
+
+
 def problems(u: dict) -> list[str]:
     """What is wrong with one unit config ([] if nothing)."""
     out = errors(u, UNIT, "unit")
@@ -71,11 +115,10 @@ def problems(u: dict) -> list[str]:
         out.append(f"unit.code: {u['code']!r} isn't a unit code (letters, digits, '.', '_' or '-', no spaces, "
                    "like BIOL1007 or FIT1045)")
     ex = u.get("exam") if isinstance(u.get("exam"), dict) else {}
-    if "start" in ex:
-        try:
-            datetime.fromisoformat(str(ex["start"]))
-        except ValueError:
-            out.append(f"unit.exam.start: {ex['start']!r} is not a date and time like 2027-06-14T09:00")
+    if "start" in ex and not _valid_iso(ex["start"]):
+        out.append(f"unit.exam.start: {ex['start']!r} is not a date and time like 2027-06-14T09:00")
+    out += _date_problems(u, "assignments", "due", "2027-04-10T23:59")
+    out += _date_problems(u, "quizzes", "closes", "2027-03-28T23:59")
     for kind, globs in (u.get("sources") or {}).items() if isinstance(u.get("sources"), dict) else []:
         if not (isinstance(globs, list) and all(isinstance(g, str) for g in globs)):
             out.append(f"unit.sources.{kind}: expected a list of globs")

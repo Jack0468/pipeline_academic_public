@@ -298,6 +298,19 @@ def retests(u: dict, now: datetime, days: int = 3) -> list[dict]:
     return out
 
 
+def tasks_of(u: dict, now: datetime) -> tuple[list[dict], list[dict]]:
+    """The unit's open assignments (due date, AI rule, gear) and its quizzes, with whether the quiz checker may
+    run now (after the quiz closes, or while open only when its rules allow AI)."""
+    from pipeline_academic import assignments
+    out = [{"name": a["name"], "slug": a["slug"], "due": a["due"].isoformat(timespec="minutes"),
+            "days_left": a["days_left"], "ai": a["ai"], "gear": a["gear"]}
+           for a in assignments.load(u, now=now) if a["due"] > now]
+    quizzes = [{"name": q["name"], "slug": q["slug"], "closes": q["closes"].isoformat(timespec="minutes"),
+                "open": q["open"], "ai": q["ai"], "check_now": not q["open"] or q["ai"] == "allowed"}
+               for q in assignments.load_quizzes(u, now=now)]
+    return out, quizzes
+
+
 def recall_notes(u: dict) -> dict[str, str]:
     """Each lecture's recall note, by label (for the panel's lecture chips)."""
     from pipeline_academic import common, paths
@@ -346,6 +359,7 @@ def status(now: datetime | None = None) -> dict:
             row["gaps_note"] = note.relative_to(paths.VAULT).as_posix() if note.exists() else ""
             row["recall_notes"] = recall_notes(u)
             row["retests"] = retests(u, now)
+            row["assignments"], row["quizzes"] = tasks_of(u, now)
         units.append(row)
     return {"now": now.isoformat(timespec="minutes"), "units": units, "next_blocks": upcoming_blocks(now),
             "week_hours": week_hours(now), "tools": tool_list(), "suggested_mode": suggest_mode(units),
@@ -526,8 +540,11 @@ def main(argv: list[str] | None = None) -> int:
         return settings.main(args[1:])
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__.split("\n\n")[0])
     ap.add_argument("command", choices=["doctor", "status", "refresh", "refresh-marks", "mark", "practice",
-                                        "nightly", "tool"])
+                                        "nightly", "tool", "assignment", "gear", "quiz"])
     ap.add_argument("name", nargs="?", help="with tool: which one (pipeline.py status --json lists them)")
+    ap.add_argument("--assignment", help="with assignment or gear: the assignment (its slug)")
+    ap.add_argument("--to", type=int, choices=(1, 2), help="with gear: 1 (hints) or 2 (full help, if allowed)")
+    ap.add_argument("--quiz", help="with quiz: the quiz (its slug)")
     ap.add_argument("--unit", nargs="*", help="limit to these unit codes")
     ap.add_argument("--json", action="store_true", help="one JSON answer on the last line")
     a = ap.parse_args(argv)
@@ -551,6 +568,10 @@ def main(argv: list[str] | None = None) -> int:
             for b in result["next_blocks"]:
                 print(f"  next: {b['start'][:16].replace('T', ' ')} {b['title']}")
     else:
+        if a.command in ("assignment", "gear") and not (a.unit and a.assignment):
+            ap.error(f"{a.command} needs --unit CODE and --assignment SLUG")
+        if a.command == "quiz" and not (a.unit and a.quiz):
+            ap.error("quiz needs --unit CODE and --quiz SLUG")
         if a.command == "practice" and not a.unit:
             ap.error("practice needs --unit CODE (one new mock for that unit)")
         if a.command == "tool" and (a.name not in TOOLS or (TOOLS[a.name].get("unit", True) and not a.unit)):
@@ -565,7 +586,11 @@ def main(argv: list[str] | None = None) -> int:
             res = run_nightly(nightly_units(a.unit), echo=not a.json,
                               runner=lambda s, args: run_script(s, args, not a.json, tee))
         else:
+            task = ["--assignment", a.assignment or ""]
             steps = {"mark": [(s, unit_args) for s in MARK], "refresh-marks": [("marks", [])],
+                     "assignment": [("assignment_help", unit_args + task)],
+                     "gear": [("assignments", unit_args + task + ["--gear", str(a.to or 1)])],
+                     "quiz": [("quiz_check", unit_args + ["--quiz", a.quiz or ""])],
                      "practice": [("gen_practice_exam", unit_args)],
                      "tool": [(TOOLS[a.name]["script"], TOOLS[a.name]["args"] + unit_args)] if a.name in TOOLS
                      else []}[a.command]

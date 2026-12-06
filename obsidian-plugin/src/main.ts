@@ -6,8 +6,9 @@ import {
 } from "obsidian";
 import { Answer, Found, Run, findPython, pipelineScript, run } from "./runner";
 import {
-  ACTIONS, Action, BLOCK_BUTTONS, Block, MODES, Mode, PanelAction, Result, Tool, Unit, actionsFor, blockButtons,
-  examLine, findActions, plural, progressLine, retestLine, summary, summaryFor, today,
+  ACTIONS, Action, Assignment, BLOCK_BUTTONS, Block, MODES, Mode, PanelAction, Quiz, Result, Tool, Unit, actionsFor,
+  assignmentLine, blockButtons, examLine, findActions, gear2Blocked, plural, progressLine, quizLine, retestLine, summary,
+  summaryFor, today,
 } from "./view_model";
 
 const VIEW = "study-loop-panel";
@@ -434,7 +435,7 @@ class StudyPanel extends ItemView {
     this.body.empty();
     if (mode === "study" || mode === "exam") this.todayCard(blocks);
     if (mode === "study") this.retestCard(open);
-    if (mode === "assignment") this.assignmentCard();
+    if (mode === "assignment") this.assignmentCard(open);
     this.body.createEl("h3", { text: "Your units", cls: "study-loop-heading" });
     if (!open.length) this.body.createEl("p", { text: "No unit with an exam still to come: Add a unit for the next one.",
       cls: "study-loop-muted" });
@@ -451,12 +452,61 @@ class StudyPanel extends ItemView {
     if (sat.length) this.body.createEl("p", { text: `Exams sat: ${sat.map((x) => x.code).join(", ")}`, cls: "study-loop-muted" });
   }
 
-  /** Assignment help (docs/PLAN_MODES.md, section 3): the open assignments and their two gears. */
-  assignmentCard() {
+  /** Assignment help (docs/PLAN_MODES.md, sections 3 and 4): each open assignment in its gear, and the quizzes. */
+  assignmentCard(units: Unit[]) {
     this.body.createEl("h3", { text: "Assignments", cls: "study-loop-heading" });
+    const items = units.flatMap((u) => (u.assignments ?? []).map((a) => ({ u, a })));
     const card = this.body.createDiv({ cls: "study-loop-card" });
-    card.createEl("p", { text: "No open assignments found yet. With Canvas set up, your open assignments appear here " +
-      "with their due dates and AI rules.", cls: "study-loop-muted" });
+    if (!items.length) card.createEl("p", { text: "No open assignments. List them under `assignments:` in the unit's " +
+      "config (name, due date, and whether its rules allow AI), and they appear here.", cls: "study-loop-muted" });
+    for (const { u, a } of items) this.assignmentRow(card, u, a);
+    const quizzes = units.flatMap((u) => (u.quizzes ?? []).map((q) => ({ u, q })));
+    if (!quizzes.length) return;
+    this.body.createEl("h3", { text: "Quizzes", cls: "study-loop-heading" });
+    const qc = this.body.createDiv({ cls: "study-loop-card" });
+    for (const { u, q } of quizzes) {
+      const row = qc.createDiv({ cls: "study-loop-task" });
+      row.createEl("p", { text: `${u.code} ${quizLine(q, new Date())}` });
+      if (!q.check_now) continue;
+      this.taskButton(row, "Check my answers", true, () => this.plugin.runAndShow(`Checking ${q.name}`,
+        ["quiz", "--unit", u.code, "--quiz", q.slug], (r, l) => summaryFor(`Check ${q.name}`, r, l), false));
+    }
+  }
+
+  assignmentRow(card: HTMLElement, u: Unit, a: Assignment) {
+    const row = card.createDiv({ cls: "study-loop-task" });
+    row.createEl("p", { text: `${u.code} ${assignmentLine(a)}` });
+    const run = (label: string, args: string[]) => this.plugin.runAndShow(label, args,
+      (r, l) => summaryFor(label, r, l), false);
+    const task = ["--unit", u.code, "--assignment", a.slug];
+    if (a.gear === 2) {
+      this.taskButton(row, "Help me finish (gear 2)", true, () => run(`Finishing ${a.name}`, ["assignment", ...task]));
+      this.taskButton(row, "Back to hints (gear 1)", false, () => run(`Back to hints for ${a.name}`, ["gear", ...task, "--to", "1"]));
+      return;
+    }
+    this.taskButton(row, "Hints on my working (gear 1)", true, () => run(`Hints for ${a.name}`, ["assignment", ...task]));
+    const blocked = gear2Blocked(a);
+    if (blocked) {
+      row.createEl("p", { text: blocked, cls: "study-loop-muted" });
+      return;
+    }
+    this.taskButton(row, "Switch to full help (gear 2)", false, async () => {
+      const go = await confirmModal(this.app, `Full help for ${a.name}?`, "Gear 1 makes you work it out (hints only), which " +
+        "is how the assignment teaches you the content. Gear 2 drafts from your working to get full marks, with an AI-use " +
+        "declaration that records when you switched. Switch once you've worked through it yourself.");
+      if (go) await run(`Gear 2 for ${a.name}`, ["gear", ...task, "--to", "2"]);
+    });
+  }
+
+  taskButton(parent: HTMLElement, label: string, ai: boolean, onClick: () => unknown) {
+    const b = parent.createEl("button", { attr: { title: ai ? "Uses your AI" : "No AI" } });
+    if (ai) {
+      const icon = b.createSpan({ cls: "study-loop-ai", attr: { "aria-label": "Uses your AI" } });
+      setIcon(icon, "sparkles");
+    }
+    b.appendText(label);
+    b.addEventListener("click", () => void onClick());
+    this.buttons.push(b);
   }
 
   /** First: what to do now (or next), step by step. */

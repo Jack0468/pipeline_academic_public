@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 FRONT = {"doctor", "status", "refresh", "refresh-marks", "mark", "practice", "nightly", "tool", "add-unit",
-         "settings"}
+         "settings", "assignment", "gear", "quiz"}
 
 
 def commands() -> list[str]:

@@ -15,6 +15,7 @@ Contents:
 6. [Bring your sources and notes](#6-bring-your-sources-and-notes)
 7. [First run](#7-first-run)
 8. [The Obsidian panel (Study loop)](#8-the-obsidian-panel-study-loop)
+   - 8a. [Modes, assignments and quizzes](#8a-modes-assignments-and-quizzes)
 9. [The daily loop](#9-the-daily-loop)
 10. [Checks, mocks and the exam room](#10-checks-mocks-and-the-exam-room)
 11. [Sharing with classmates](#11-sharing-with-classmates)
@@ -243,6 +244,37 @@ hand-off folder**), or didn't finish, with the reason. Every note it wrote or ch
 and **Open plugin settings** instead of the cards. If the status can't be read, it says so and offers **Try again**. All actions are also in the command palette (no default hotkeys). The plugin
 makes no network calls itself and stores no secrets: its only settings are two folder paths.
 
+## 8a. Modes, assignments and quizzes
+
+**Panel modes.** Four tabs at the top of the Study loop panel filter what you see to match the time of semester: **Semester planning**, **Regular study**, **Assignment help** and **Exam season**. The panel suggests a mode from the date of your first exam: **Exam season** within 28 days of it, **Semester planning** more than 98 days before it (or when no exams are configured), and **Regular study** otherwise. You can switch tabs at any time.
+
+Inside each mode, actions sit in two groups: **No AI** (nothing goes to an AI) and **Uses AI**. Every AI action carries a sparkles icon. A search box reaches every action from any mode, so nothing is hidden.
+
+**Marks page refresh buttons.** At the top of `00_dashboard/marks.md`, the plugin draws two buttons: **Refresh marks** (a few seconds: re-reads your results workbook and updates the marks page) and **Refresh marks and re-plan** (about a minute: does the same, then re-plans your study blocks). Neither uses AI.
+
+**Subject planner.** For University of Sydney degrees only, `pipeline.py tool planner` (or the panel in Semester planning mode) reads the public degree rules configured in `config/degree.yaml` and writes `00_dashboard/subject_planner.md` showing remaining requirements and eligible units. It uses no AI, and your completed units and results stay on your computer.
+
+**Assignments and quizzes in the unit config.** List assessed tasks in the unit's YAML file under `assignments:` and `quizzes:` with a name, an ISO date and time (`due` or `closes`), and whether the task's rules allow AI (`allowed`, `not allowed` or `unknown`; optional `brief`, `working` and `files` paths can point to task files):
+
+```yaml
+assignments:
+  - name: Assignment 1
+    due: 2027-04-10T23:59
+    ai: allowed
+quizzes:
+  - name: Quiz 1
+    closes: 2027-03-28T23:59
+    ai: not allowed
+```
+
+**Assignment help (two gears).** Run `pipeline.py assignment --unit X --assignment SLUG` (or open the task in Assignment help mode):
+- **Gear 1 (hints):** reviews your own working part by part and gives hints without full solutions, only where the assignment's rules allow AI (`ai: allowed`).
+- **Gear 2 (full help):** unlocks only after you switch with `pipeline.py gear --unit X --assignment SLUG --to 2` (never automatic) and only where `ai: allowed`. It writes an AI-use declaration recording when you switched.
+
+**Quiz checker.** Run `pipeline.py quiz --unit X --quiz SLUG` to compare your answers against your slides. It runs after the quiz `closes` time, or while the quiz is open only where its rules allow AI (`ai: allowed`). A check run while the quiz is still open is marked AI-assisted in its note.
+
+For what leaves your computer and the academic-integrity rules around assessed work, see [PRIVACY_AND_AI.md](PRIVACY_AND_AI.md).
+
 ## 9. The daily loop
 
 1. **Look at today's block** (the panel's Today card, `00_dashboard/study_plan.md`, or your calendar, whose reminder
@@ -344,7 +376,11 @@ Use this to try another AI agent or someone else's notes without touching your r
 |---|---|---|
 | `pipeline.py doctor / status / refresh / mark / practice` | setup checks; state; daily refresh; mark scans; a new mock | mark, practice |
 | `pipeline.py nightly` | the AI batch: new recall files, examples, transcriptions, checks, exam intel (resumable) | yes |
-| `pipeline.py add-unit` | a new unit from a few answers | no |
+| `pipeline.py init` | guided first setup: writes `.env`, offers the first unit and the panel | no |
+| `pipeline.py add-unit` | a new unit from a few answers (asks you when run with no options) | no |
+| `pipeline.py assignment --unit X --assignment SLUG` | assignment help in its current gear | yes |
+| `pipeline.py gear --unit X --assignment SLUG --to 1\|2` | switch gear (2 only where its rules allow AI) | no |
+| `pipeline.py quiz --unit X --quiz SLUG` | check a quiz against the slides (gated by its rules) | yes |
 | `pipeline.py tool <name> --unit X` | one toolbox tool (the panel's More...; `status --json` lists them) | some |
 | `pipeline.py settings` | every setting, and which are set (`--env-example` writes `.env.example`) | no |
 | `scaffold_vault.py` | vault structure and unit pages (never overwrites) | no |

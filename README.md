@@ -13,8 +13,9 @@ study plan in your calendar that goes after what you don't know yet. Inside Obsi
 Free to run: use a chat AI you already have (including your university's), an AI subscription, or a Gemini key.
 Your notes and marks stay on your computer.
 
-> **Get started in about 40 minutes:** [docs/SETUP.md](docs/SETUP.md) takes you from nothing to your first checked
-> attempt, step by step. No programming needed beyond copying a few commands.
+> **Get started in about 15 minutes:** download the code, double-click `Setup (Windows).cmd` (macOS and Linux:
+> `bash scripts/setup.sh`) and answer its questions. [docs/SETUP.md](docs/SETUP.md) walks you through it, with a
+> step-by-step manual setup if you prefer. No programming needed.
 
 ## A study day with it
 

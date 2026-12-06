@@ -1,0 +1,44 @@
+name: An idea
+description: Something that would help you study
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Ideas are weighed against the design: attempt first, evidence over feeling, AI for checking and hints rather
+        than doing the work, and a sustainable routine
+        ([docs/IDEAS_RESEARCH.md](https://github.com/Jack0468/pipeline_academic_public/blob/main/docs/IDEAS_RESEARCH.md)).
+        Please do not paste personal details, marks or config files.
+
+  - type: textarea
+    id: study_task
+    attributes:
+      label: What you're trying to do
+      description: The study task, not the feature.
+      placeholder: 'For example: "revise 100 anatomy lectures in 3 weeks"'
+    validations:
+      required: true
+
+  - type: textarea
+    id: obstacle
+    attributes:
+      label: What gets in the way now
+      description: What makes this study task hard or awkward at the moment.
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: What would help
+      description: Optional, if you have an idea in mind.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: "I removed personal details: no .env, config, marks, names or student IDs"
+          required: true

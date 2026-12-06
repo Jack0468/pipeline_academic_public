@@ -8,7 +8,9 @@ date-released: 2026-12-06
 license: MIT
 repository-code: "https://github.com/Jack0468/pipeline_academic_public"
 authors:
-  - alias: Jack0468
+  - given-names: <Given>
+    family-names: <Family>
+    alias: Jack0468
 abstract: "A Python study system and Obsidian plugin (Study loop) that turns lecture slides into recall questions, checks handwritten attempts against course material, generates gap-targeted practice papers, and builds rolling study plans."
 keywords:
   - study-system

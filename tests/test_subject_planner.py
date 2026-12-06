@@ -81,6 +81,7 @@ def test_the_page_shows_what_you_can_take_and_why_not(planned):
     assert "share: never" in page and "No marks were read" in page
     assert "| Stream Core | 12 cp | 12 cp | 0 cp |" in page                       # both core units done
     assert "| Stream Electives | 12 cp (up to 24) | 0 cp | 12 cp |" in page
+    assert "## Specialisations (optional)" not in page                            # the fixture has none
     assert "- ABCD4713" in page and "- ABCD4712" not in page                     # the year's fixed units, not done yet
     s1 = page.split("## Semester 1 2099")[1].split("## Semester 2 2099")[0]
     assert "| ABCD4505 | Digital Communication Systems | Stream Electives | yes |" in s1
@@ -101,3 +102,30 @@ def test_the_planner_is_a_no_ai_tool_without_a_unit():
     from pipeline_academic import pipeline
     t = {x["id"]: x for x in pipeline.tool_list()}["planner"]
     assert not t["ai"] and t["unit"] is False and t["modes"] == ["planning"]
+
+
+def test_a_block_with_only_a_maximum_is_an_optional_specialisation():
+    """CUSP gives specialisations only a maximum (Max CP: 18): optional, never listed as a requirement."""
+    degree = {
+        "blocks": [
+            {"n": 4, "name": "Stream Core", "min": 12, "max": 12, "units": [{"code": "ABCD3505", "cp": 6}]},
+            {
+                "n": 15,
+                "name": "Specialisation - Telecom Core",
+                "min": None,
+                "max": 18,
+                "units": [{"code": "ABCD3505", "cp": 6}],
+            },
+            {
+                "n": 13,
+                "name": "Specialisation - Power Core",
+                "min": None,
+                "max": 18,
+                "units": [{"code": "ABCD3203", "cp": 6}],
+            },
+        ]
+    }
+    req = "\n".join(sp.requirement_rows(degree, {"ABCD3505"}))
+    assert "Stream Core" in req and "Specialisation" not in req
+    opt = sp.optional_rows(degree, {"ABCD3505"})
+    assert opt[2] == "| Specialisation - Telecom Core | 6 cp | 18 cp |"          # started ones first

@@ -205,15 +205,26 @@ def interest_hits(name: str, interests: list[str]) -> list[str]:
 
 
 def requirement_rows(degree: dict, done: set[str]) -> list[str]:
+    """Blocks with a minimum: what the degree requires, and how much of it is still to do."""
     rows = ["| Requirement | Needed | Done | Still to do |", "|---|---|---|---|"]
-    for b in degree["blocks"]:
-        if b["min"] is None and b["max"] is None:
-            continue
+    for b in (x for x in degree["blocks"] if x["min"] is not None):
         have = sum(u["cp"] for u in b["units"] if u["code"] in done)
-        need = b["min"] if b["min"] is not None else b["max"]
-        rows.append(f"| {b['name']} | {need} cp" + (f" (up to {b['max']})" if b["max"] and b["max"] != need else "")
-                    + f" | {have} cp | {max(need - have, 0)} cp |")
+        rows.append(
+            f"| {b['name']} | {b['min']} cp"
+            + (f" (up to {b['max']})" if b["max"] and b["max"] != b["min"] else "")
+            + f" | {have} cp | {max(b['min'] - have, 0)} cp |"
+        )
     return rows
+
+
+def optional_rows(degree: dict, done: set[str]) -> list[str]:
+    """Blocks with only a maximum (specialisations): optional; how far you are into each, started ones first."""
+    blocks = [b for b in degree["blocks"] if b["min"] is None and b["max"] is not None]
+    have = {b["name"]: sum(u["cp"] for u in b["units"] if u["code"] in done) for b in blocks}
+    rows = ["| Specialisation part | Done | Up to |", "|---|---|---|"]
+    for b in sorted(blocks, key=lambda x: (-have[x["name"]], x["n"])):
+        rows.append(f"| {b['name']} | {have[b['name']]} cp | {b['max']} cp |")
+    return rows if blocks else []
 
 
 def semester_rows(cands: list[dict], session: str, year: int, interests: list[str]) -> list[str]:
@@ -242,6 +253,10 @@ def render(degree: dict, cands: list[dict], fixed: list[str], done: set[str], se
          "No marks were read and nothing left your computer. **Confirm your choices with your faculty**: a planner "
          "can be wrong, and the official rules are the authority.", "",
          "## What each requirement still needs", "", *requirement_rows(degree, done), ""]
+    optional = optional_rows(degree, done)
+    if optional:
+        L += ["## Specialisations (optional)", "", "Each is optional: completing one names it on your transcript. "
+              "Started ones first.", "", *optional, ""]
     if fixed:
         L += [f"## Already set for year {settings.get('degree_year', '?')} of your degree", "",
               *[f"- {c}" for c in fixed], ""]

@@ -370,6 +370,13 @@ def _move_aside(p: Path, dst: Path, h: str, rel: Path) -> bool:
         return False
 
 
+def _rel(p: Path, base: Path) -> Path:
+    """`p` relative to `base`, both resolved: the source index holds resolved paths, and on Windows one folder
+    can be spelled two ways (an 8.3 short name such as RUNNER~1, or the long name), which relative_to treats as
+    different."""
+    return p.resolve().relative_to(base.resolve())
+
+
 def _record_move(base: Path, rel: Path, repl: Path, why: str, log: list[str]) -> None:
     """A row in _superseded/MOVED.md (started with its explanation) and a line in the run log."""
     moved_log = base / "_superseded" / "MOVED.md"
@@ -380,8 +387,8 @@ def _record_move(base: Path, rel: Path, repl: Path, why: str, log: list[str]) ->
                     "(canvas/) is the source now. Nothing was deleted.\n\n| When | File | Replaced by |\n"
                     "|---|---|---|\n")
         f.write(f"| {datetime.now(TZ):%Y-%m-%d %H:%M} | {rel.as_posix()} | "
-                f"{repl.relative_to(base).as_posix()} ({why}) |\n")
-    log.append(f"- moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
+                f"{_rel(repl, base).as_posix()} ({why}) |\n")
+    log.append(f"- moved {rel.as_posix()} -> _superseded/ ({why}: {_rel(repl, base).as_posix()})")
 
 
 def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
@@ -406,12 +413,12 @@ def supersede(u: dict, globs: list[str], do: bool, log: list[str]) -> None:
                 continue
             why, repl = found
             if not do:
-                print(f"    would move {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
+                print(f"    would move {rel.as_posix()} -> _superseded/ ({why}: {_rel(repl, base).as_posix()})")
                 continue
             dst = base / "_superseded" / rel
             if not _move_aside(p, dst, h, rel):
                 continue
-            print(f"    moved {rel.as_posix()} -> _superseded/ ({why}: {repl.relative_to(base).as_posix()})")
+            print(f"    moved {rel.as_posix()} -> _superseded/ ({why}: {_rel(repl, base).as_posix()})")
             _record_move(base, rel, repl, why, log)
             replace_in_notes(u, file_uri(p), file_uri(dst), log, f"links to {rel.as_posix()} follow it to _superseded/")
 
